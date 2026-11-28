@@ -32,12 +32,27 @@ flow_proc load_design {
     read_db [oss_prev_odb [oss_upstream_node]]
 }
 
-# Die / core, rows, tracks; child hard-macro placement; IO pins, taps / endcaps
+# Die / core, rows, tracks; child hard-macro placement
 flow_proc floorplan {
     global blocks
     oss_fp_floorplan
     oss_fp_place_macros $blocks
-    oss_fp_pins_taps
+}
+
+# IO pins (fp(oss,pins,constraints|region|hor_layer|ver_layer))
+flow_proc place_pins {
+    oss_fp_pins
+}
+
+# Well taps every tech(<track>,well_tap_distance) um and endcaps
+# (tech(<track>,endcap)) at both ends of every row, kept off the macro halos;
+# then the macro-side placement blockages (clipped to the remaining rows)
+flow_proc tapcells {
+    set _halo [oss_get fp oss,macro,halo]
+    tapcell -distance [oss_trk well_tap_distance] \
+            -tapcell_master [oss_trk well_tap] -endcap_master [oss_trk endcap] \
+            -halo_width_x $_halo -halo_width_y $_halo
+    oss_fp_macro_blockages
 }
 
 # Reports: macro placement, IO pin placement, design area

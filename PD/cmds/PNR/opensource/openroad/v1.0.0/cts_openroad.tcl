@@ -30,16 +30,32 @@ flow_proc load_design { oss_load_stage [oss_upstream_node] 0 }
 flow_proc read_constraints {
     read_sdc [oss_sdc_file]
     oss_apply_derate
+    oss_path_groups                  ;# pnr(oss,path_groups): R2R / I2R / R2O / I2O
     oss_drv_limits                   ;# pnr(oss,drv,*) after the SDC
+}
+
+# Design constraints: don't-use cells, don't-touch objects, routing layers for signals / clocks (pnr(oss,route,*_layers);
+# power / ground = the FP PDN, never routed here), global-route capacity per
+# layer, wire RC for estimates
+flow_proc design_constraints {
+    set_dont_use [oss_pnr_dont_use]
+    oss_dont_touch                       ;# pnr(oss,dont_touch,instances|nets)
+    set_routing_layers -signal [oss_layer_range signal] -clock [oss_layer_range clock]
+    foreach {_l _a} [oss_get pnr oss,route,layer_adjustments] { set_global_routing_layer_adjustment $_l $_a }
+    oss_set_wire_rc
 }
 
 # Clock tree synthesis, clock net repair, legalization
 flow_proc clock_tree {
+    set _sc [oss_get pnr oss,cts,sink_clustering]
+    set _cl [expr {[dict get $_sc enable] ? [list -sink_clustering_enable -sink_clustering_size [dict get $_sc size] \
+                    -sink_clustering_max_diameter [dict get $_sc max_diameter]] : {}}]
+    # clock NDR: CTS's double-width / double-space rule on root_only | half | full of the tree
     clock_tree_synthesis -root_buf [oss_trk clock_root_buffer] -buf_list [oss_trk clock_buffers] \
-        -apply_ndr [oss_get pnr oss,cts,apply_ndr]
+        -apply_ndr [oss_get pnr oss,cts,apply_ndr] {*}$_cl
     set_propagated_clock [all_clocks]
-    repair_clock_nets
-    detailed_placement
+    repair_clock_nets {*}[oss_opt_nz -max_wire_length [oss_get pnr oss,cts,max_wire_length]]
+    detailed_placement -max_displacement [oss_get pnr oss,place,max_displacement]
     estimate_parasitics -placement
 }
 

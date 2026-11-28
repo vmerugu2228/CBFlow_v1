@@ -37,7 +37,19 @@ flow_proc load_design {
 flow_proc read_constraints {
     read_sdc [oss_sdc_file]
     oss_apply_derate
+    oss_path_groups                  ;# pnr(oss,path_groups): R2R / I2R / R2O / I2O
     oss_stage_clocks $::NODE_NAME
+}
+
+# Design constraints: don't-use cells, don't-touch objects, routing layers for signals / clocks (pnr(oss,route,*_layers);
+# power / ground = the FP PDN, never routed here), global-route capacity per
+# layer, wire RC for estimates
+flow_proc design_constraints {
+    set_dont_use [oss_pnr_dont_use]
+    oss_dont_touch                       ;# pnr(oss,dont_touch,instances|nets)
+    set_routing_layers -signal [oss_layer_range signal] -clock [oss_layer_range clock]
+    foreach {_l _a} [oss_get pnr oss,route,layer_adjustments] { set_global_routing_layer_adjustment $_l $_a }
+    oss_set_wire_rc
 }
 
 # Report: the checklist library reports of this stage

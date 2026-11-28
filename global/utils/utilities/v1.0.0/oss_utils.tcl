@@ -580,8 +580,8 @@ proc oss_load_stage {prev_node {sdc 1}} {
     if {$sdc} {
         read_sdc [oss_sdc_file]
         oss_drv_limits
+        set_dont_use [oss_pnr_dont_use]
     }
-    set_dont_use [oss_pnr_dont_use]
     oss_set_wire_rc
 }
 
@@ -599,8 +599,10 @@ proc oss_fp_load_netlist {design blocks {sdc 1}} {
     oss_read_corners $::NODE_NAME $blocks
     read_verilog [lindex [glob -nocomplain "$::NETLIST_DIR/${design}.v" "$::NETLIST_DIR/*.v"] 0]
     link_design $design
-    if {$sdc} { read_sdc [oss_sdc_file] }
-    set_dont_use [oss_pnr_dont_use]
+    if {$sdc} {
+        read_sdc [oss_sdc_file]
+        set_dont_use [oss_pnr_dont_use]
+    }
 }
 
 # Die / core (oss,fp,die_area wins over utilization sizing), rows, tracks.
@@ -802,6 +804,16 @@ proc oss_fp_macro_report {blocks} {
 
 # IO pins + well taps / endcaps. Report: oss_fp_io_report.
 proc oss_fp_pins_taps {} {
+    oss_fp_pins
+    set _halo [oss_get [oss_flow_arr] oss,macro,halo]
+    tapcell -distance [oss_trk well_tap_distance] \
+            -tapcell_master [oss_trk well_tap] -endcap_master [oss_trk endcap] \
+            -halo_width_x $_halo -halo_width_y $_halo
+    oss_fp_macro_blockages           ;# after tapcell: clipped to the remaining rows
+}
+
+# IO pins: <flow>(oss,pins,constraints) groups + oss,pins,region (place_pins).
+proc oss_fp_pins {} {
     set _arr [oss_flow_arr]
     # <flow>(oss,pins,constraints): per-group port placement — a list of
     # {region pin_glob ...} (region as set_io_pin_constraint: top:*,
@@ -836,11 +848,6 @@ proc oss_fp_pins_taps {} {
     }
     place_pins -hor_layers [oss_get $_arr oss,pins,hor_layer] \
                -ver_layers [oss_get $_arr oss,pins,ver_layer]
-    set _halo [oss_get $_arr oss,macro,halo]
-    tapcell -distance [oss_trk well_tap_distance] \
-            -tapcell_master [oss_trk well_tap] -endcap_master [oss_trk endcap] \
-            -halo_width_x $_halo -halo_width_y $_halo
-    oss_fp_macro_blockages           ;# after tapcell: clipped to the remaining rows
 }
 
 # io_placement.rpt: every placed IO pin with its direction, layer, location.
@@ -1029,6 +1036,146 @@ proc oss_load_node {node blocks {sdc 1}} {
         catch { estimate_parasitics -placement }
     }
     return $_odb
+}
+
+# Routing layer range "min-max" for kind signal | clock from
+# <flow>(oss,route,<kind>_layers): "tech" = the metal stack (a child block's
+# signals stop under the PDN's horizontal strap — oss_signal_layers; clocks
+# within tech clock_routing_layer_min/max, clipped to the signal range), or an
+# explicit "met1-met4".
+proc oss_layer_range {kind} {
+    global design_name blocks
+    set _v [oss_get [oss_flow_arr] oss,route,${kind}_layers]
+    set _layers [oss_ms metal_layers]
+    if {$_v ne "tech"} {
+        lassign [split $_v -] _a _b
+        foreach _l [list $_a $_b] {
+            if {[lsearch -exact $_layers $_l] < 0} { error "[oss_flow_arr](oss,route,${kind}_layers) $_v: $_l is not in [join $_layers]" }
+        }
+        return $_v
+    }
+    lassign [oss_signal_layers $design_name $blocks] _min _max
+    if {$kind eq "signal"} { return ${_min}-${_max} }
+    set _cmin [oss_ms clock_routing_layer_min]
+    set _cmax [oss_ms clock_routing_layer_max]
+    if {[lsearch -exact $_layers $_cmax] > [lsearch -exact $_layers $_max]} { set _cmax $_max }
+    if {[lsearch -exact $_layers $_cmin] > [lsearch -exact $_layers $_cmax]} { set _cmin $_cmax }
+    return ${_cmin}-${_cmax}
+}
+
+# Effort preset for kind place | timing | route: the option dict of the
+# level <flow>(oss,effort,<kind>) selects (config data, no defaults).
+proc oss_effort {kind} {
+    set _arr [oss_flow_arr]
+    set _lvl [oss_get $_arr oss,effort,$kind]
+    if {$_lvl ni {low medium high}} { error "${_arr}(oss,effort,$kind) must be low | medium | high, got '$_lvl'" }
+    set _d [oss_get $_arr oss,effort,$kind,$_lvl]
+    handle_info "effort $kind $_lvl: $_d"
+    return $_d
+}
+
+# "-flag" when the effort dict / config value is true, else nothing ({*} it).
+proc oss_flag {cond flag} { return [expr {[is_true $cond] ? [list $flag] : {}}] }
+
+# "-opt value" unless value is 0 (= let the tool derive it), else nothing.
+proc oss_opt_nz {opt value} { return [expr {$value == 0 ? {} : [list $opt $value]}] }
+
+# Standard-cell utilization (percent) over the core area hard macros leave
+# (the checklist's "Utilization", oss_checklist_metrics).
+proc oss_std_utilization {} {
+    set _blk [ord::get_db_block]
+    set _dbu [$_blk getDbUnitsPerMicron]
+    set _std 0.0; set _macro 0.0
+    foreach _i [$_blk getInsts] {
+        set _m [$_i getMaster]
+        set _ar [expr {[$_m getWidth] * double([$_m getHeight]) / ($_dbu * $_dbu)}]
+        if {[$_m isBlock]} { set _macro [expr {$_macro + $_ar}] } elseif {![$_m isFiller]} { set _std [expr {$_std + $_ar}] }
+    }
+    set _c [$_blk getCoreArea]
+    set _core [expr {([$_c xMax] - [$_c xMin]) * double([$_c yMax] - [$_c yMin]) / ($_dbu * $_dbu)}]
+    return [expr {100.0 * $_std / ($_core - $_macro)}]
+}
+
+# Placement utilization vs <flow>(oss,max_utilization) (percent): over the
+# limit is a violation (error with oss,fail_on_violations, else a warning).
+proc oss_check_utilization {} {
+    set _arr [oss_flow_arr]
+    set _max [oss_get $_arr oss,max_utilization]
+    set _u [format %.1f [oss_std_utilization]]
+    handle_info "standard-cell utilization ${_u}% (max ${_max}%)"
+    if {$_u > $_max} {
+        set _msg "utilization ${_u}% exceeds ${_arr}(oss,max_utilization) ${_max}%"
+        if {[is_true [oss_get $_arr oss,fail_on_violations]]} { error $_msg }
+        handle_warning "$_msg — reported, flow continues"
+    }
+}
+
+# Don't-touch: <flow>(oss,dont_touch,instances|nets) name patterns ({} = none;
+# the key must exist). A pattern that matches nothing is an error.
+proc oss_dont_touch {} {
+    set _arr [oss_flow_arr]
+    foreach {_k _get} {instances get_cells nets get_nets} {
+        if {![info exists ::${_arr}(oss,dont_touch,$_k)]} { error "${_arr}(oss,dont_touch,$_k) is not set — required by the opensource flow ({} = none)" }
+        foreach _p [set ::${_arr}(oss,dont_touch,$_k)] {
+            set _o [$_get -quiet $_p]
+            if {[llength $_o] == 0} { error "${_arr}(oss,dont_touch,$_k): '$_p' matches nothing" }
+            set_dont_touch $_o
+            handle_info "dont_touch $_k $_p ([llength $_o])"
+        }
+    }
+}
+
+# Path groups <flow>(oss,path_groups) (NAME {from to}, from / to:
+# all_registers | all_inputs | all_outputs) — defined after the SDC so
+# repair_timing and the reports see them.
+proc oss_path_groups {} {
+    foreach {_g _ft} [oss_get [oss_flow_arr] oss,path_groups] {
+        lassign $_ft _from _to
+        group_path -name $_g -from [$_from] -to [$_to]
+    }
+}
+
+# Low-power cell placement: every isolation / level-shifter instance
+# (tech(<track>,isolation|level_shifter) masters) is moved next to the
+# power-domain boundary pin it serves — the hard-macro pins (another domain's
+# block) and ports on its signal nets — before legalization; the detailed
+# placement that follows snaps it to the nearest legal site. Report:
+# <reports>/lp_placement.rpt. No LP cells: nothing to do.
+proc oss_place_lp_cells {} {
+    set _blk [ord::get_db_block]
+    set _dbu [$_blk getDbUnitsPerMicron]
+    set _masters [concat [oss_trk isolation] [oss_trk level_shifter]]
+    set L [list "Low-power cell placement (isolation / level shifters next to the domain boundary pin)"]
+    set _n 0; set _skip 0
+    foreach _i [$_blk getInsts] {
+        set _m [[$_i getMaster] getName]
+        if {$_m ni $_masters} continue
+        set _xs {}; set _ys {}; set _what {}
+        foreach _it [$_i getITerms] {
+            set _net [$_it getNet]
+            if {$_net eq "NULL" || [$_net getSigType] in {POWER GROUND}} continue
+            foreach _o [$_net getITerms] {
+                if {[$_o getInst] eq $_i || ![[[$_o getInst] getMaster] isBlock]} continue
+                lassign [$_o getAvgXY] _ok _x _y
+                if {$_ok} { lappend _xs $_x; lappend _ys $_y; lappend _what "[[$_o getInst] getName]/[[$_o getMTerm] getName]" }
+            }
+            foreach _bt [$_net getBTerms] {
+                lassign [$_bt getFirstPinLocation] _ok _x _y
+                if {$_ok} { lappend _xs $_x; lappend _ys $_y; lappend _what "port [$_bt getName]" }
+            }
+        }
+        if {![llength $_xs]} { incr _skip; lappend L "  [$_i getName] ($_m): no boundary pin on its nets — left to the placer"; continue }
+        set _x [expr {([tcl::mathop::+ {*}$_xs] / [llength $_xs]) / double($_dbu)}]
+        set _y [expr {([tcl::mathop::+ {*}$_ys] / [llength $_ys]) / double($_dbu)}]
+        lassign [$_i getLocation] _ox _oy
+        set _d [expr {(abs($_ox / double($_dbu) - $_x) + abs($_oy / double($_dbu) - $_y))}]
+        place_inst -name [$_i getName] -location [list $_x $_y] -status PLACED
+        lappend L [format "  %s (%s) -> %.1f %.1f um near %s (moved %.1f um)" [$_i getName] $_m $_x $_y [join [lsort -unique $_what] {, }] $_d]
+        incr _n
+    }
+    lappend L "Placed: $_n   no boundary pin: $_skip"
+    set _fh [open "$::REPORTS_DIR/lp_placement.rpt" w]; puts $_fh [join $L \n]; close $_fh
+    handle_info "low-power cells: $_n placed at their domain boundary pins, $_skip left to the placer (lp_placement.rpt)"
 }
 
 # Propagated clocks once the clock tree exists (cts and later stages).

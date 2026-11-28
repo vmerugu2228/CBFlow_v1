@@ -97,10 +97,14 @@ build_docker_args() {
     for m in "${MOUNTS[@]}"; do DOCKER_ARGS+=(-v "$m:$m"); done
     while IFS='=' read -r name _; do
         case "$name" in
+            CBFLOW_OSS_HOST_*) ;;    # set below by this launcher, never passed through
             CBFLOW_*|FLOW_DIR|*_VERSION|TECH_NAME|DISPLAY|USER|LOGNAME|GIT_SHA) DOCKER_ARGS+=(-e "$name") ;;
         esac
     done < <(env)
     DOCKER_ARGS+=(-e "PDK_ROOT=$PDK_ROOT_HOST" -e "PDK=${PDK:-sky130A}")
+    # the host identity (uid -> login, resolved here): the container's passwd
+    # has no entry for the host uid (core/access.py whoami)
+    DOCKER_ARGS+=(-e "CBFLOW_OSS_HOST_UID=$(id -u)" -e "CBFLOW_OSS_HOST_LOGIN=$(id -un)")
 }
 
 TOOL_PATH='export PATH=/foss/tools/bin:/foss/tools/klayout:/foss/tools/sak:$PATH; export LD_LIBRARY_PATH=/foss/tools/klayout:/foss/tools/iverilog/lib:${LD_LIBRARY_PATH:-};'

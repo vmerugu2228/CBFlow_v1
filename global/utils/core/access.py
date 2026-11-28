@@ -41,7 +41,17 @@ def whoami():
     CBFLOW_ACCESS_TEST=1 + CBFLOW_ACCESS_TEST_USER (never honoured otherwise)."""
     if os.environ.get('CBFLOW_ACCESS_TEST') == '1' and os.environ.get('CBFLOW_ACCESS_TEST_USER'):
         return os.environ['CBFLOW_ACCESS_TEST_USER']
-    return pwd.getpwuid(os.getuid()).pw_name
+    try:
+        return pwd.getpwuid(os.getuid()).pw_name
+    except KeyError:
+        # inside the open-source tool container (cbflow-oss) the host uid has
+        # no passwd entry: cbflow-oss resolves the login on the host and
+        # passes it with the uid; trusted only for that same uid in a container
+        if (os.path.exists('/.dockerenv') and os.environ.get('CBFLOW_OSS_HOST_LOGIN')
+                and os.environ.get('CBFLOW_OSS_HOST_UID') == str(os.getuid())):
+            return os.environ['CBFLOW_OSS_HOST_LOGIN']
+        from core.errors import AccessDenied
+        raise AccessDenied(f'uid {os.getuid()} has no login (passwd) — cannot identify the user')
 
 
 def roles_path():

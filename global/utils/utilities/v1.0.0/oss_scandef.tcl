@@ -19,6 +19,26 @@
 # script; the PNR flow reads the result with read_def -incremental.
 # ═══════════════════════════════════════════════════════════════════════════════
 
+# Nets reachable from net through buffer cells (liberty is_buffer), net included.
+proc oss_scandef_buffered_nets {net} {
+    set _out [list $net]; set _todo [list $net]
+    while {[llength $_todo]} {
+        set _n [lindex $_todo 0]; set _todo [lrange $_todo 1 end]
+        foreach _it [$_n getITerms] {
+            if {![$_it isInputSignal]} continue
+            set _i [$_it getInst]
+            set _lc [get_lib_cells -quiet [[$_i getMaster] getName]]
+            if {![llength $_lc] || [catch {get_property [lindex $_lc 0] is_buffer} _b] || !$_b} continue
+            foreach _o [$_i getITerms] {
+                if {[$_o isOutputSignal] && [$_o getNet] ne "NULL" && [$_o getNet] ni $_out} {
+                    lappend _out [$_o getNet]; lappend _todo [$_o getNet]
+                }
+            }
+        }
+    }
+    return $_out
+}
+
 proc oss_write_scandef {file max_bits} {
     set _blk [ord::get_db_block]
     if {$_blk eq "NULL"} { error "oss_write_scandef: no design loaded" }
@@ -49,13 +69,15 @@ proc oss_write_scandef {file max_bits} {
         if {$_start eq "" || $_stop eq "" || ![llength $_els]} {
             error "oss_write_scandef: chain '$_name' — START PIN / STOP PIN / elements not found (only pin-terminated chains are supported)"
         }
-        set _sn [[$_blk findBTerm $_start] getNet]
+        # the scan-in port's net and every net it reaches through buffers
+        # (port buffers / repair_design may sit between the port and the chain)
+        set _sn [oss_scandef_buffered_nets [[$_blk findBTerm $_start] getNet]]
         set _first [lindex $_els 0]; set _last [lindex $_els end]
         set _fn [[[$_blk findInst [lindex $_first 0]] findITerm [lindex $_first 1]] getNet]
         set _ln [[[$_blk findInst [lindex $_last 0]] findITerm [lindex $_last 1]] getNet]
-        if {$_fn ne "NULL" && $_fn eq $_sn} {
+        if {$_fn ne "NULL" && $_fn in $_sn} {
             # already scan-in first
-        } elseif {$_ln ne "NULL" && $_ln eq $_sn} {
+        } elseif {$_ln ne "NULL" && $_ln in $_sn} {
             set _els [lreverse $_els]
             puts "oss_write_scandef: chain $_name listed scan-out first by write_def — reversed to netlist order"
         } else {

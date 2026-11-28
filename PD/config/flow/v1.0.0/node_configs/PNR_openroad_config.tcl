@@ -62,7 +62,7 @@ array set pnr {
 # router did not repair (Magic met3.6) on sky130.
 array set pnr {
     oss,threads              6
-    oss,cts,apply_ndr        "none"
+    oss,cts,apply_ndr        "root_only"
     oss,repair,setup_margin  0.0
     oss,repair,hold_margin   0.05
     oss,route,max_drc        0
@@ -77,6 +77,59 @@ array set pnr {
 # whose undersized routing polygons are grown to the minimum at stream-out
 # (sky130 met2 / met3 / met4 drawing: {69 20 0.0676 70 20 0.24 71 20 0.24}).
 # Empty = off: violations are left in the layout and reported by PV DRC.
+# ┌─ Design constraints + effort (every PNR command file reads these) ────────┐
+# Layers: "tech" = the metal stack's tech(<stack>,min/max_routing_layer) and
+# clock_routing_layer_min/max (a child block's signals stop under the PDN's
+# horizontal strap; clocks are clipped to the signal max), else "met1-met4".
+# Power / ground nets are the FP PDN on tech(<stack>,pdn_*) layers — PNR never
+# routes them. Utilization limits are percent of the core area.
+array set pnr {
+    oss,max_utilization           70
+    oss,route,signal_layers       "tech"
+    oss,route,clock_layers        "tech"
+    oss,route,layer_adjustments   {met1 0.25 met2 0.15 met3 0.15 met4 0.10 met5 0.10}
+    oss,place,padding             {2 2}
+    oss,place,detail_padding      {1 1}
+    oss,place,max_displacement    {500 100}
+    oss,repair,slew_margin        10
+    oss,repair,cap_margin         10
+    oss,repair,max_wire_length    0
+    oss,repair,max_buffer_percent 20
+    oss,tie,separation            0
+    oss,buffer_ports              "inputs outputs"
+    oss,cts,sink_clustering       {enable 1 size 30 max_diameter 100}
+    oss,cts,max_wire_length       0
+    oss,antenna,repair            true
+    oss,antenna,iterations        5
+    oss,antenna,ratio_margin      10
+    oss,dont_touch,instances      {}
+    oss,dont_touch,nets           {}
+}
+# dont_touch: instance / net name patterns no PNR optimization may size,
+# buffer or remove ({} = none). dont_use: tech(<track>,dont_use_pnr) + Vts
+# outside project(vt_flavors) (oss_pnr_dont_use).
+# max_wire_length 0 = the tool derives it from the slew limits.
+# buffer_ports: "inputs outputs" | "inputs" | "outputs" | "none".
+#
+# Effort: OpenROAD has no single effort switch — each level is the option set
+# the command files apply (place: global_placement / improve_placement; timing:
+# repair_timing + repair after global route; route: global / detailed route).
+array set pnr {
+    oss,effort,place              high
+    oss,effort,timing             high
+    oss,effort,route              medium
+    oss,effort,place,low          {timing_driven 0 routability_driven 1 improve 0}
+    oss,effort,place,medium       {timing_driven 1 routability_driven 1 improve 0}
+    oss,effort,place,high         {timing_driven 1 routability_driven 1 improve 1}
+    oss,effort,timing,low         {repair_tns 0   max_passes 5   skip_last_gasp 1 grt_repair 0}
+    oss,effort,timing,medium      {repair_tns 50  max_passes 10  skip_last_gasp 0 grt_repair 1}
+    oss,effort,timing,high        {repair_tns 100 max_passes 20  skip_last_gasp 0 grt_repair 1}
+    oss,effort,route,low          {congestion_iterations 30  droute_end_iter 20  critical_nets_percentage 0}
+    oss,effort,route,medium       {congestion_iterations 50  droute_end_iter 64  critical_nets_percentage 10}
+    oss,effort,route,high         {congestion_iterations 100 droute_end_iter 100 critical_nets_percentage 20}
+}
+# └────────────────────────────────────────────────────────────────────────────┘
+
 array set pnr {
     oss,export,min_area_layers {}
 }

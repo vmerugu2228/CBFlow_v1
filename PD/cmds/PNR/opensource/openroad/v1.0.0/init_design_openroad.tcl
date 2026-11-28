@@ -50,14 +50,25 @@ flow_proc load_design {
         if {$_nc == 0} { error "scandef $_sd read but no scan chain in the database" }
         handle_info "Scan chains: $_nc from $_sd"
     }
-    set_dont_use [oss_pnr_dont_use]
 }
 
 # Constraints: SDC + OCV derate (project mmmc_config timing_derate_early / late)
 flow_proc read_constraints {
     read_sdc [oss_sdc_file]
     oss_apply_derate
+    oss_path_groups                  ;# pnr(oss,path_groups): R2R / I2R / R2O / I2O
     oss_drv_limits                   ;# pnr(oss,drv,max_fanout) from overrides
+}
+
+# Design constraints: don't-use cells, don't-touch objects, routing layers for signals / clocks (pnr(oss,route,*_layers);
+# power / ground = the FP PDN, never routed here), global-route capacity per
+# layer, wire RC for estimates
+flow_proc design_constraints {
+    set_dont_use [oss_pnr_dont_use]
+    oss_dont_touch                       ;# pnr(oss,dont_touch,instances|nets)
+    set_routing_layers -signal [oss_layer_range signal] -clock [oss_layer_range clock]
+    foreach {_l _a} [oss_get pnr oss,route,layer_adjustments] { set_global_routing_layer_adjustment $_l $_a }
+    oss_set_wire_rc
 }
 
 # Power intent (UPF supplies / global connections) + connectivity check
@@ -65,6 +76,18 @@ flow_proc power_intent {
     global design_name
     oss_apply_upf $design_name
     oss_check_power
+}
+
+# Netlist preparation: one tie cell per tie pin (pnr(oss,tie,separation)) and
+# port buffers (pnr(oss,buffer_ports)) within pnr(oss,max_utilization)
+flow_proc netlist_prep {
+    foreach _p [lsort -unique [list [oss_trk tie_hi] [oss_trk tie_lo]]] {
+        repair_tie_fanout -separation [oss_get pnr oss,tie,separation] $_p
+    }
+    set _bp [oss_get pnr oss,buffer_ports]
+    if {$_bp ne "none"} {
+        buffer_ports {*}[lmap _x $_bp {string cat - $_x}] -max_utilization [oss_get pnr oss,max_utilization]
+    }
 }
 
 # Save the database — before report: the checklist's first timing update

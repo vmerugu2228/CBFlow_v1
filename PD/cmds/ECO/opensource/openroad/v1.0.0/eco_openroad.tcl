@@ -356,13 +356,15 @@ flow_proc legalize_route {
         if {$_w ne "NULL"} { odb::dbWire_destroy $_w; incr _n }
     }
     handle_info "re-route ($_scope): removed the wiring of $_n signal / clock nets"
+    set_routing_layers -signal [oss_layer_range signal] -clock [oss_layer_range clock]
     oss_report "$::REPORTS_DIR/eco_grt.rpt" global_route -allow_congestion
     if {$::eco_antenna} {
-        oss_report "$::REPORTS_DIR/eco_repair_antennas.rpt" repair_antennas
+        oss_report "$::REPORTS_DIR/eco_repair_antennas.rpt" repair_antennas [oss_trk diode_cell]
         detailed_placement -max_displacement [oss_get eco oss,place,max_displacement]
     }
     estimate_parasitics -global_routing
-    detailed_route -output_drc "$::REPORTS_DIR/eco_route_drc.rpt" -verbose 1
+    detailed_route -output_drc "$::REPORTS_DIR/eco_route_drc.rpt" -verbose 1 \
+        -droute_end_iter [oss_get eco oss,route,droute_end_iter]
     oss_report "$::REPORTS_DIR/eco_check_antennas.rpt" check_antennas
 }
 

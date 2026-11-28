@@ -34,28 +34,56 @@ flow_proc load_design {
 flow_proc read_constraints {
     read_sdc [oss_sdc_file]
     oss_apply_derate
+    oss_path_groups                  ;# pnr(oss,path_groups): R2R / I2R / R2O / I2O
     oss_drv_limits                   ;# pnr(oss,drv,*) after the SDC
+}
+
+# Design constraints: don't-use cells, don't-touch objects, routing layers for signals / clocks (pnr(oss,route,*_layers);
+# power / ground = the FP PDN, never routed here), global-route capacity per
+# layer, wire RC for estimates
+flow_proc design_constraints {
+    set_dont_use [oss_pnr_dont_use]
+    oss_dont_touch                       ;# pnr(oss,dont_touch,instances|nets)
+    set_routing_layers -signal [oss_layer_range signal] -clock [oss_layer_range clock]
+    foreach {_l _a} [oss_get pnr oss,route,layer_adjustments] { set_global_routing_layer_adjustment $_l $_a }
+    oss_set_wire_rc
 }
 
 # Global + detailed routing. The router's own logs land in reports/:
 # route_grt.rpt (global route + congestion table), route_congestion.rpt,
 # route_drc.rpt (detailed-route DRC).
 flow_proc global_detailed_route {
-    global design_name blocks pnr
-    lassign [oss_signal_layers $design_name $blocks] _min _max
-    # Clock layers from the stack, clamped to this block's signal range.
-    set _layers [oss_ms metal_layers]
-    set _cmin [oss_ms clock_routing_layer_min]
-    set _cmax [oss_ms clock_routing_layer_max]
-    if {[lsearch -exact $_layers $_cmax] > [lsearch -exact $_layers $_max]} { set _cmax $_max }
-    if {[lsearch -exact $_layers $_cmin] > [lsearch -exact $_layers $_cmax]} { set _cmin $_cmax }
-    set_routing_layers -signal ${_min}-${_max} -clock ${_cmin}-${_cmax}
+    set _r [oss_effort route]
+    set _t [oss_effort timing]
     # -verbose prints the final congestion table (overflow per layer + total)
     oss_report "$::REPORTS_DIR/route_grt.rpt" global_route -allow_congestion -verbose \
+        -congestion_iterations [dict get $_r congestion_iterations] \
+        -critical_nets_percentage [dict get $_r critical_nets_percentage] \
         -congestion_report_file "$::REPORTS_DIR/route_congestion.rpt"
-    # Wire RC from the global route for this stage's timing / clock metrics
     estimate_parasitics -global_routing
-    detailed_route -output_drc "$::REPORTS_DIR/route_drc.rpt" -verbose 1
+    # timing repair on global-route parasitics (effort timing grt_repair)
+    if {[dict get $_t grt_repair]} {
+        set _lim [list -max_utilization [oss_get pnr oss,max_utilization] -max_buffer_percent [oss_get pnr oss,repair,max_buffer_percent]]
+        global_route -start_incremental
+        repair_timing -setup -setup_margin [oss_get pnr oss,repair,setup_margin] {*}$_lim \
+            -repair_tns [dict get $_t repair_tns] -max_passes [dict get $_t max_passes]
+        repair_timing -hold -hold_margin [oss_get pnr oss,repair,hold_margin] {*}$_lim
+        detailed_placement -max_displacement [oss_get pnr oss,place,max_displacement]
+        global_route -end_incremental -congestion_report_file "$::REPORTS_DIR/route_congestion_incr.rpt"
+        estimate_parasitics -global_routing
+    }
+    # antennas: diodes / jumpers on the global route (pnr(oss,antenna,*))
+    if {[is_true [oss_get pnr oss,antenna,repair]]} {
+        oss_report "$::REPORTS_DIR/route_repair_antennas.rpt" repair_antennas [oss_trk diode_cell] \
+            -iterations [oss_get pnr oss,antenna,iterations] -ratio_margin [oss_get pnr oss,antenna,ratio_margin]
+        detailed_placement -max_displacement [oss_get pnr oss,place,max_displacement]
+    }
+    # wire RC from the global route for this stage's timing / clock metrics, then
+    # detailed route (layers from set_routing_layers in design_constraints;
+    # effort route droute_end_iter)
+    detailed_route -output_drc "$::REPORTS_DIR/route_drc.rpt" -verbose 1 \
+        -droute_end_iter [dict get $_r droute_end_iter]
+    oss_report "$::REPORTS_DIR/route_antennas.rpt" check_antennas -report_violating_nets
 }
 
 # Reports: route checklist metrics (reads route_drc.rpt / route_grt.rpt)
@@ -79,6 +107,12 @@ flow_proc check_drc {
         close $_fh
     }
     handle_info "Detailed-route DRC violations: $_n"
+    if {[file exists "$::REPORTS_DIR/route_antennas.rpt"]} {
+        set _fh [open "$::REPORTS_DIR/route_antennas.rpt"]; set _at [read $_fh]; close $_fh
+        if {[regexp {Found (\d+) net violations} $_at -> _na] && $_na > 0} {
+            handle_warning "antenna: $_na net(s) still violate after repair — see $::REPORTS_DIR/route_antennas.rpt"
+        }
+    }
     set _max [oss_get pnr oss,route,max_drc]
     if {$_n > $_max} {
         set _msg "detailed route left $_n DRC violations (max $_max) — see $::REPORTS_DIR/route_drc.rpt"

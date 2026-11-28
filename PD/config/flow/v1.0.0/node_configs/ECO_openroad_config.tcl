@@ -133,6 +133,9 @@ array set eco {
 array set eco {
     oss,drc,allowed            {eco_reroute_nets eco_move_inst set_placement_padding set_global_routing_layer_adjustment repair_antennas_after_grt}
     oss,route,scope            full
+    oss,route,signal_layers    "tech"
+    oss,route,clock_layers     "tech"
+    oss,route,droute_end_iter  64
 }
 # oss,repair,*: repair_timing knobs (repair mode). sequence: move list
 # (e.g. "unbuffer,sizeup,swap,buffer"; empty = OpenROAD default); skip:

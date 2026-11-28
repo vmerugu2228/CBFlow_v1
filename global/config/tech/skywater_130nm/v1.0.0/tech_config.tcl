@@ -174,8 +174,10 @@ set tech(hd,icg_cells)       "sky130_fd_sc_hd__dlclkp_1 sky130_fd_sc_hd__dlclkp_
 # [/<test enable>] — the scan ICG when DFT is on (test enable -> scan enable)
 set tech(hd,icg_cell)        "sky130_fd_sc_hd__dlclkp_1/GATE/CLK/GCLK"
 set tech(hd,icg_scan_cell)   "sky130_fd_sc_hd__sdlclkp_1/GATE/CLK/GCLK/SCE"
-set tech(hd,isolation)       ""
-set tech(hd,level_shifter)   ""
+# Low-power cells (sky130_fd_sc_hd lpflow): isolation (input-iso clamps / iso
+# buffers), level shifters; no header / footer power-switch cell in the hd lib
+set tech(hd,isolation)       "sky130_fd_sc_hd__lpflow_inputiso0n_1 sky130_fd_sc_hd__lpflow_inputiso0p_1 sky130_fd_sc_hd__lpflow_inputiso1n_1 sky130_fd_sc_hd__lpflow_inputiso1p_1 sky130_fd_sc_hd__lpflow_inputisolatch_1 sky130_fd_sc_hd__lpflow_isobufsrc_1 sky130_fd_sc_hd__lpflow_isobufsrc_2 sky130_fd_sc_hd__lpflow_isobufsrc_4 sky130_fd_sc_hd__lpflow_isobufsrc_8 sky130_fd_sc_hd__lpflow_isobufsrc_16"
+set tech(hd,level_shifter)   "sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_1 sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_2 sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_4 sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4 sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_1 sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_2 sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_4"
 set tech(hd,power_switch)    ""
 set tech(hd,tie_cells)       "sky130_fd_sc_hd__conb_1"
 set tech(hd,tie_hi)          "sky130_fd_sc_hd__conb_1/HI"
