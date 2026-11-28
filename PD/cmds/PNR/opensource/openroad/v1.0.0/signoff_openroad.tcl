@@ -25,10 +25,30 @@ set blocks      [hier_children $design_name]
 if {![namespace exists ::flow]} { namespace eval ::flow { variable exec_mode "auto"; variable start_time [clock seconds]; variable flow_errors {} } }
 set ::flow::exec_mode "auto"
 
-# Load: previous stage's database + timing views + SDC, propagated clocks,
+# Load: timing views + previous stage's database (SDC: read_constraints), propagated clocks,
 # the pro node's SPEF per view
 flow_proc load_design {
-    oss_load_stage [oss_upstream_node] 0
+    global blocks
+    set _prev [oss_upstream_node]
+    set_thread_count [oss_get pnr oss,threads]
+    # Timing views: one corner per MMMC view of the node — the lib set's
+    # liberty, the memory macros' libs and each child block's timing model —
+    # read BEFORE the database: OpenSTA binds liberty cells to the LEF masters when
+    # the block is loaded (CTS/repair need the physical masters)
+    set _views [oss_node_views $::NODE_NAME]
+    define_corners {*}$_views
+    foreach _v $_views {
+        set _ls [oss_view_attr $_v lib_set_ref]
+        foreach _lib [oss_lib_set_files $_ls] { read_liberty -corner $_v $_lib }
+        foreach _lib [oss_memory_libs $_ls] { read_liberty -corner $_v $_lib }
+        foreach _b $blocks {
+            read_liberty -corner $_v [hier_block_lib [hier_block_views $_b] $_b $_ls]
+        }
+    }
+    read_db [oss_prev_odb $_prev]
+    # Placement-stage wire RC from the metal stack's representative layers
+    set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
+    set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
     set_propagated_clock [all_clocks]
     foreach _v [oss_node_views $::NODE_NAME] {
         read_spef -corner $_v [oss_node_output [oss_upstream_node] final_[oss_view_attr $_v rc_corner].spef]
@@ -38,9 +58,28 @@ flow_proc load_design {
 # Constraints: SDC + OCV derate (project mmmc_config timing_derate_early / late)
 flow_proc read_constraints {
     read_sdc [oss_sdc_file]
-    oss_apply_derate
-    oss_path_groups                  ;# pnr(oss,path_groups): R2R / I2R / R2O / I2O
-    oss_drv_limits                   ;# pnr(oss,drv,*) after the SDC
+    # OCV derate on cell and net delays — not stored in the database: every
+    # session that times the design sets it after read_sdc; no default
+    foreach _k {early late} {
+        if {![info exists ::mmmc_config(timing_derate_$_k)]} {
+            error "mmmc_config(timing_derate_$_k) is not set — project mmmc_config.tcl"
+        }
+    }
+    set_timing_derate -early $::mmmc_config(timing_derate_early)
+    set_timing_derate -late  $::mmmc_config(timing_derate_late)
+    handle_info "OCV derate early $::mmmc_config(timing_derate_early) late $::mmmc_config(timing_derate_late)"
+    # Path groups pnr(oss,path_groups): R2R / I2R / R2O / I2O (NAME {from to},
+    # from / to: all_registers | all_inputs | all_outputs)
+    foreach {_g _ft} [oss_get pnr oss,path_groups] {
+        lassign $_ft _from _to
+        group_path -name $_g -from [$_from] -to [$_to]
+    }
+    # Design-rule limits: pnr(oss,drv,max_fanout) from overrides, when set,
+    # becomes a design max-fanout constraint (unset = SDC / library limits only)
+    if {[info exists ::pnr(oss,drv,max_fanout)] && $::pnr(oss,drv,max_fanout) ne ""} {
+        set_max_fanout $::pnr(oss,drv,max_fanout) [current_design]
+        handle_info "max fanout $::pnr(oss,drv,max_fanout) (pnr(oss,drv,max_fanout))"
+    }
 }
 
 # Design constraints: don't-use cells, don't-touch objects, routing layers for signals / clocks (pnr(oss,route,*_layers);
@@ -48,10 +87,22 @@ flow_proc read_constraints {
 # layer, wire RC for estimates
 flow_proc design_constraints {
     set_dont_use [oss_pnr_dont_use]
-    oss_dont_touch                       ;# pnr(oss,dont_touch,instances|nets)
+    # Don't-touch: pnr(oss,dont_touch,instances|nets) name patterns ({} = none;
+    # the key must exist) — a pattern that matches nothing is an error
+    foreach {_k _get} {instances get_cells nets get_nets} {
+        if {![info exists ::pnr(oss,dont_touch,$_k)]} { error "pnr(oss,dont_touch,$_k) is not set — required by the opensource flow ({} = none)" }
+        foreach _p $::pnr(oss,dont_touch,$_k) {
+            set _o [$_get -quiet $_p]
+            if {[llength $_o] == 0} { error "pnr(oss,dont_touch,$_k): '$_p' matches nothing" }
+            set_dont_touch $_o
+            handle_info "dont_touch $_k $_p ([llength $_o])"
+        }
+    }
     set_routing_layers -signal [oss_layer_range signal] -clock [oss_layer_range clock]
     foreach {_l _a} [oss_get pnr oss,route,layer_adjustments] { set_global_routing_layer_adjustment $_l $_a }
-    oss_set_wire_rc
+    # Wire RC for estimates: the metal stack's representative layers
+    set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
+    set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
 }
 
 # Power intent check: every UPF supply one connected network
@@ -60,7 +111,26 @@ flow_proc check_power_intent {
     set _upf "$::UPF_DIR/${design_name}.upf"
     if {![file exists $_upf]} { error "UPF not staged: $_upf (pnr(input,upf_file))" }
     oss_upf_parse $_upf
-    oss_check_power
+    # Per-net check that every supply is one connected network (feedthrough
+    # rails — no instance pin — skipped)
+    if {![oss_pdn_enabled]} {
+        handle_info "PDN off (project(pdn,enable)) — power grid check skipped"
+    } else {
+        set _bad {}
+        foreach _n [lsort -unique [concat $oss_upf(nets) [oss_get project power,rail_nets]]] {
+            set _net [[ord::get_db_block] findNet $_n]
+            if {$_net eq "NULL"} continue
+            if {[llength [$_net getITerms]] == 0} { continue }    ;# feedthrough rail
+            if {[catch {check_power_grid -net $_n} _e]} { lappend _bad $_n }
+        }
+        if {[llength $_bad] > 0} {
+            set _msg "power grid not connected for: $_bad (see the PSM warnings above)"
+            if {[is_true [oss_get pnr oss,fail_on_violations]]} { error $_msg }
+            handle_warning "$_msg — reported, flow continues"
+        } else {
+            handle_info "Power grid connectivity OK"
+        }
+    }
 }
 
 # Reports: QoR, timing, area, checklist metrics, timing snapshot, DRV,

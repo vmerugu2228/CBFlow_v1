@@ -26,19 +26,70 @@ set blocks      [hier_children $design_name]
 if {![namespace exists ::flow]} { namespace eval ::flow { variable exec_mode "auto"; variable start_time [clock seconds]; variable flow_errors {} } }
 set ::flow::exec_mode "auto"
 
-# Load: this node's database (outputs/<stage>.odb, else final.odb), timing
-# views, SDC; propagated clocks from CTS on; SPEF from pro on.
+# Load: timing views (the node's MMMC views; FP nodes: the FP run's
+# init_design node's) + this node's database (outputs/<stage>.odb, else
+# final.odb, else any .odb)
 flow_proc load_design {
     global blocks
-    oss_load_node $::NODE_NAME $blocks 0
+    set _st [cbflow_node_type $::NODE_NAME]
+    set_thread_count [oss_get [oss_flow_arr] oss,threads]
+    set _vn [oss_view_node $::NODE_NAME]
+    set _views [oss_node_views $_vn]
+    define_corners {*}$_views
+    foreach _v $_views {
+        set _ls [oss_view_attr $_v lib_set_ref]
+        foreach _lib [oss_lib_set_files $_ls] { read_liberty -corner $_v $_lib }
+        foreach _lib [oss_memory_libs $_ls] { read_liberty -corner $_v $_lib }
+        foreach _b $blocks {
+            read_liberty -corner $_v [hier_block_lib [hier_block_views $_b] $_b $_ls]
+        }
+    }
+    set _out "[cbflow_node_dir $::NODE_NAME]/outputs"
+    set _odb [lindex [glob -nocomplain "$_out/$_st.odb" "$_out/final.odb" "$_out/*.odb"] 0]
+    if {$_odb eq ""} { error "no database in $_out — did $::NODE_NAME complete?" }
+    read_db $_odb
+}
+
+# Parasitics: the pro SPEF per view from pro on (signoff: its pro node's),
+# else placement-estimated parasitics with the metal stack's wire RC
+flow_proc load_parasitics {
+    set _st [cbflow_node_type $::NODE_NAME]
+    set _vn [oss_view_node $::NODE_NAME]
+    set _pro ""
+    if {$_st eq "pro"} { set _pro $::NODE_NAME } elseif {$_st eq "signoff"} { set _pro [lindex [cbflow_node_deps $::NODE_NAME] 0] }
+    if {$_pro ne ""} {
+        foreach _v [oss_node_views $_vn] {
+            set _s "[cbflow_node_dir $_pro]/outputs/final_[oss_view_attr $_v rc_corner].spef"
+            if {[file exists $_s]} { read_spef -corner $_v $_s }
+        }
+    } else {
+        set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
+        set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
+        catch { estimate_parasitics -placement }
+    }
 }
 
 # Constraints: SDC + OCV derate (project mmmc_config timing_derate_early / late)
 flow_proc read_constraints {
     read_sdc [oss_sdc_file]
-    oss_apply_derate
-    oss_path_groups                  ;# pnr(oss,path_groups): R2R / I2R / R2O / I2O
-    oss_stage_clocks $::NODE_NAME
+    # OCV derate on cell and net delays — not stored in the database: every
+    # session that times the design sets it after read_sdc; no default
+    foreach _k {early late} {
+        if {![info exists ::mmmc_config(timing_derate_$_k)]} {
+            error "mmmc_config(timing_derate_$_k) is not set — project mmmc_config.tcl"
+        }
+    }
+    set_timing_derate -early $::mmmc_config(timing_derate_early)
+    set_timing_derate -late  $::mmmc_config(timing_derate_late)
+    handle_info "OCV derate early $::mmmc_config(timing_derate_early) late $::mmmc_config(timing_derate_late)"
+    # Path groups <flow>(oss,path_groups): R2R / I2R / R2O / I2O (NAME {from to},
+    # from / to: all_registers | all_inputs | all_outputs)
+    foreach {_g _ft} [oss_get [oss_flow_arr] oss,path_groups] {
+        lassign $_ft _from _to
+        group_path -name $_g -from [$_from] -to [$_to]
+    }
+    # Propagated clocks once the clock tree exists (cts and later stages)
+    if {[cbflow_node_type $::NODE_NAME] in {cts cts_opt route pro signoff}} { set_propagated_clock [all_clocks] }
 }
 
 # Design constraints: don't-use cells, don't-touch objects, routing layers for signals / clocks (pnr(oss,route,*_layers);
@@ -46,10 +97,23 @@ flow_proc read_constraints {
 # layer, wire RC for estimates
 flow_proc design_constraints {
     set_dont_use [oss_pnr_dont_use]
-    oss_dont_touch                       ;# pnr(oss,dont_touch,instances|nets)
+    # Don't-touch: <flow>(oss,dont_touch,instances|nets) name patterns ({} =
+    # none; the key must exist) — a pattern that matches nothing is an error
+    set _fa [oss_flow_arr]
+    foreach {_k _get} {instances get_cells nets get_nets} {
+        if {![info exists ::${_fa}(oss,dont_touch,$_k)]} { error "${_fa}(oss,dont_touch,$_k) is not set — required by the opensource flow ({} = none)" }
+        foreach _p [set ::${_fa}(oss,dont_touch,$_k)] {
+            set _o [$_get -quiet $_p]
+            if {[llength $_o] == 0} { error "${_fa}(oss,dont_touch,$_k): '$_p' matches nothing" }
+            set_dont_touch $_o
+            handle_info "dont_touch $_k $_p ([llength $_o])"
+        }
+    }
     set_routing_layers -signal [oss_layer_range signal] -clock [oss_layer_range clock]
     foreach {_l _a} [oss_get pnr oss,route,layer_adjustments] { set_global_routing_layer_adjustment $_l $_a }
-    oss_set_wire_rc
+    # Wire RC for estimates: the metal stack's representative layers
+    set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
+    set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
 }
 
 # Report: the checklist library reports of this stage

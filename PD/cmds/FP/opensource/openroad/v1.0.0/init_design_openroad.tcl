@@ -27,13 +27,38 @@ set ::flow::exec_mode "auto"
 # Load: synthesized netlist linked against the LEF / liberty views + SDC
 flow_proc load_design {
     global design_name blocks
-    oss_fp_load_netlist $design_name $blocks 0
+    set_thread_count [oss_get fp oss,threads]
+    # LEFs: tech LEF, cell LEFs (track + memory macros), child-block LEFs
+    read_lef [oss_ms "[oss_track],lef_tech"]
+    foreach _l [oss_cell_lefs] { read_lef $_l }
+    foreach _b $blocks { read_lef [dict get [hier_block_views $_b] lef] }
+    # Corners: one per MMMC view of this node; liberty per lib set
+    # (standard cells, memory macros, child-block timing models)
+    set _views [oss_node_views $::NODE_NAME]
+    define_corners {*}$_views
+    foreach _v $_views {
+        set _ls [oss_view_attr $_v lib_set_ref]
+        foreach _lib [oss_lib_set_files $_ls] { read_liberty -corner $_v $_lib }
+        foreach _lib [oss_memory_libs $_ls] { read_liberty -corner $_v $_lib }
+        foreach _b $blocks {
+            read_liberty -corner $_v [hier_block_lib [hier_block_views $_b] $_b $_ls]
+        }
+    }
+    read_verilog [lindex [glob -nocomplain "$::NETLIST_DIR/${design_name}.v" "$::NETLIST_DIR/*.v"] 0]
+    link_design $design_name
 }
 
 # Constraints: SDC + OCV derate (project mmmc_config timing_derate_early / late)
 flow_proc read_constraints {
     read_sdc [oss_sdc_file]
-    oss_apply_derate
+    foreach _k {early late} {
+        if {![info exists ::mmmc_config(timing_derate_$_k)]} {
+            error "mmmc_config(timing_derate_$_k) is not set — project mmmc_config.tcl"
+        }
+    }
+    set_timing_derate -early $::mmmc_config(timing_derate_early)
+    set_timing_derate -late  $::mmmc_config(timing_derate_late)
+    handle_info "OCV derate early $::mmmc_config(timing_derate_early) late $::mmmc_config(timing_derate_late)"
 }
 
 # No operation / report step: init_design only loads and links the netlist.

@@ -27,8 +27,10 @@ set ::flow::exec_mode "auto"
 
 flow_proc simulate {
     set _ex "[cbflow_node_dir [oss_chain_node export_patterns]]/outputs"
-    set _log [dft_simulate [concat [dft_cell_models] [list "$_ex/macro_stubs.v" [dft_input netlist] "$_ex/scan_tb.v"]] \
-                  cbflow_scan_tb "$::WORK_DIR/run/zd_sim.vvp" "$::REPORTS_DIR/zd_sim.log"]
+    set _log "$::REPORTS_DIR/zd_sim.log"
+    dft_run "$_log.compile" iverilog -g2012 -DFUNCTIONAL -DUNIT_DELAY=#1 -s cbflow_scan_tb -o "$::WORK_DIR/run/zd_sim.vvp" \
+        {*}[dft_cell_models] "$_ex/macro_stubs.v" [dft_input netlist] "$_ex/scan_tb.v"
+    dft_run $_log vvp -n "$::WORK_DIR/run/zd_sim.vvp"
     set _fh [open $_log]; set _t [read $_fh]; close $_fh
     if {![regexp {Mismatches:\s*(\d+)} $_t -> _mm] || ![regexp {Checks:\s*(\d+)} $_t -> _ck]} {
         dft_write [oss_stage_out zd_sim.status] "FAIL\n"

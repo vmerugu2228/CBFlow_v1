@@ -109,10 +109,42 @@ flow_proc synthesize {
     set _flat [expr {[is_true [oss_get synth oss,synth,flatten]] ? "-flatten" : ""}]
     # begin + coarse (memories inferred), report them, then the rest
     yosys synth -top $design_name {*}$_flat -run :fine
-    synth_memory_report
+    # Memories (register arrays) inferred in the coarse pass: synthesis_memory.rpt.
+    # Synthesis maps them to flops (memory_map), clock-gated with the other flops.
+    set _mem_rpt "$::REPORTS_DIR/synthesis_memory.rpt"
+    yosys tee -q -o $_mem_rpt select -list t:\$mem_v2
+    set _mem_fh [open $_mem_rpt]; set _mem_m [string trim [read $_mem_fh]]; close $_mem_fh
+    set _mem_n [expr {$_mem_m eq "" ? 0 : [llength [split $_mem_m \n]]}]
+    set _mem_fh [open $_mem_rpt w]
+    puts $_mem_fh "# Memories inferred (mapped to register arrays): $_mem_n"
+    if {$_mem_n > 0} { puts $_mem_fh $_mem_m }
+    close $_mem_fh
+    handle_info "Memories inferred: $_mem_n (register arrays)"
     yosys synth -top $design_name {*}$_flat -run fine:
     yosys opt_clean -purge
-    synth_clock_gating
+    # Clock gating (synth(oss,clock_gating,enable)): flops sharing clock + enable
+    # -> ICG + enable-less flops. With DFT the scan ICG, its test enable tied low
+    # here and connected to scan enable by dft_insert.
+    if {![is_true [oss_get synth oss,clock_gating,enable]]} {
+        handle_info "Clock gating off (synth(oss,clock_gating,enable))"
+    } else {
+        set _cg_dft [is_true [oss_get project dft,enable]]
+        set _cg_spec [oss_trk [expr {$_cg_dft ? "icg_scan_cell" : "icg_cell"}]]
+        lassign [split $_cg_spec /] _cg_cell _cg_en _cg_clk _cg_gclk _cg_te
+        if {$_cg_gclk eq "" || ($_cg_dft && $_cg_te eq "")} {
+            error "tech key [oss_track],[expr {$_cg_dft ? "icg_scan_cell" : "icg_cell"}] must be <cell>/<enable>/<clock>/<gated clock>[expr {$_cg_dft ? "/<test enable>" : ""}], got '$_cg_spec'"
+        }
+        set _cg_args [list -pos $_cg_cell $_cg_en:$_cg_clk:$_cg_gclk -min_net_size [oss_get synth oss,clock_gating,min_ffs]]
+        if {$_cg_dft} { lappend _cg_args -tie_lo $_cg_te }
+        yosys clockgate {*}$_cg_args
+        set _cg_rpt "$::REPORTS_DIR/synthesis_clock_gating.rpt"
+        yosys tee -q -o $_cg_rpt select -count t:$_cg_cell
+        set _cg_fh [open $_cg_rpt]; set _cg_t [read $_cg_fh]; close $_cg_fh
+        set _cg_n 0
+        regexp {(\d+) objects} $_cg_t -> _cg_n
+        set _cg_fh [open $_cg_rpt w]; puts $_cg_fh "ICG cell : $_cg_cell\nICG count : $_cg_n"; close $_cg_fh
+        handle_info "Clock gating: $_cg_n $_cg_cell"
+    }
     set _dont_use {}
     foreach _c [concat [oss_trk dont_use] [oss_vt_dont_use]] { lappend _dont_use -dont_use $_c }
     set _lib_args {}
@@ -133,46 +165,6 @@ flow_proc synthesize {
     yosys insbuf -buf $_buf_cell $_buf_in $_buf_out
     yosys opt_clean -purge
     yosys check -assert
-}
-
-# Memories (register arrays) inferred in the coarse pass: synthesis_memory.rpt.
-# Synthesis maps them to flops (memory_map), clock-gated with the other flops.
-proc synth_memory_report {} {
-    set _rpt "$::REPORTS_DIR/synthesis_memory.rpt"
-    yosys tee -q -o $_rpt select -list t:\$mem_v2
-    set _fh [open $_rpt]; set _m [string trim [read $_fh]]; close $_fh
-    set _n [expr {$_m eq "" ? 0 : [llength [split $_m \n]]}]
-    set _fh [open $_rpt w]
-    puts $_fh "# Memories inferred (mapped to register arrays): $_n"
-    if {$_n > 0} { puts $_fh $_m }
-    close $_fh
-    handle_info "Memories inferred: $_n (register arrays)"
-}
-
-# Clock gating (synth(oss,clock_gating,enable)): flops sharing clock + enable
-# -> ICG + enable-less flops. With DFT the scan ICG, its test enable tied low
-# here and connected to scan enable by dft_insert.
-proc synth_clock_gating {} {
-    if {![is_true [oss_get synth oss,clock_gating,enable]]} {
-        handle_info "Clock gating off (synth(oss,clock_gating,enable))"
-        return
-    }
-    set _dft [is_true [oss_get project dft,enable]]
-    set _spec [oss_trk [expr {$_dft ? "icg_scan_cell" : "icg_cell"}]]
-    lassign [split $_spec /] _cell _en _clk _gclk _te
-    if {$_gclk eq "" || ($_dft && $_te eq "")} {
-        error "tech key [oss_track],[expr {$_dft ? "icg_scan_cell" : "icg_cell"}] must be <cell>/<enable>/<clock>/<gated clock>[expr {$_dft ? "/<test enable>" : ""}], got '$_spec'"
-    }
-    set _args [list -pos $_cell $_en:$_clk:$_gclk -min_net_size [oss_get synth oss,clock_gating,min_ffs]]
-    if {$_dft} { lappend _args -tie_lo $_te }
-    yosys clockgate {*}$_args
-    set _rpt "$::REPORTS_DIR/synthesis_clock_gating.rpt"
-    yosys tee -q -o $_rpt select -count t:$_cell
-    set _fh [open $_rpt]; set _t [read $_fh]; close $_fh
-    regexp {(\d+) objects} $_t -> _n
-    if {![info exists _n]} { set _n 0 }
-    set _fh [open $_rpt w]; puts $_fh "ICG cell : $_cell\nICG count : $_n"; close $_fh
-    handle_info "Clock gating: $_n $_cell"
 }
 
 # Reports of the mapped design

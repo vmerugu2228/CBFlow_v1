@@ -74,7 +74,14 @@ flow_proc load_design {
 # Constraints: SDC + OCV derate (project mmmc_config timing_derate_early / late)
 flow_proc read_constraints {
     read_sdc $::SDC_FILE
-    oss_apply_derate
+    foreach _k {early late} {
+        if {![info exists ::mmmc_config(timing_derate_$_k)]} {
+            error "mmmc_config(timing_derate_$_k) is not set — project mmmc_config.tcl"
+        }
+    }
+    set_timing_derate -early $::mmmc_config(timing_derate_early)
+    set_timing_derate -late  $::mmmc_config(timing_derate_late)
+    handle_info "OCV derate early $::mmmc_config(timing_derate_early) late $::mmmc_config(timing_derate_late)"
     set_propagated_clock [all_clocks]
 }
 

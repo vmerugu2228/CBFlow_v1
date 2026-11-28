@@ -40,7 +40,15 @@ flow_proc load_design {
 flow_proc read_design {
     global design_name
     dft_py "$::REPORTS_DIR/cells.log" cells {*}[concat {*}[lmap _l $::libs {list --lib $_l}]] -o [oss_stage_out cells.json]
-    dft_netlist_json $::netlist $design_name $::libs [oss_stage_out netlist.json] "$::REPORTS_DIR/netlist_json.log"
+    set _ys "[file rootname [oss_stage_out netlist.json]].ys"
+    set _fh [open $_ys w]
+    foreach _l $::libs { puts $_fh "read_liberty -lib $_l" }
+    foreach _m [dft_macro_models $design_name] { puts $_fh "read_verilog -lib $_m" }
+    puts $_fh "read_verilog $::netlist"
+    puts $_fh "hierarchy -top $design_name"
+    puts $_fh "write_json [oss_stage_out netlist.json]"
+    close $_fh
+    dft_run "$::REPORTS_DIR/netlist_json.log" yosys -q -s $_ys
     dft_py "$::REPORTS_DIR/census.log" census --json [oss_stage_out netlist.json] --top $design_name \
         --cells [oss_stage_out cells.json] --scan-in [oss_get project dft,scan_in_pattern] \
         --scan-enable [oss_get project dft,scan_enable_pattern] -o "$::REPORTS_DIR/census.rpt"

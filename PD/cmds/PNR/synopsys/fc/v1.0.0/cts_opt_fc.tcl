@@ -165,7 +165,28 @@ flow_proc set_qor_strategy {
 flow_proc configure_opto {
     handle_info "Configuring clock_opt_opto settings..."
     global flow cfg tech
-    apply_vt_dont_use
+    # VT flavor selection: project(vt_flavors) allowed; cells of excluded VT
+    # patterns tech(vt_pattern,<vt>) get set_lib_cell_purpose -exclude
+    # optimization (existing dont_use / dont_touch kept)
+    if {[info exists ::project(vt_flavors)] && [info exists ::tech(vt_variants_available)]} {
+        set _vt_use $::project(vt_flavors)
+        set _vt_excluded 0
+        foreach _vt $::tech(vt_variants_available) {
+            if {[lsearch -exact $_vt_use $_vt] < 0 && [info exists ::tech(vt_pattern,$_vt)]} {
+                set _vt_pattern $::tech(vt_pattern,$_vt)
+                set _vt_cells [get_lib_cells $_vt_pattern -quiet]
+                if {$_vt_cells ne "" && [sizeof_collection $_vt_cells] > 0} {
+                    set_lib_cell_purpose -exclude optimization $_vt_cells
+                    set _vt_count [sizeof_collection $_vt_cells]
+                    puts "INFO: VT dont_use: $_vt ($_vt_pattern) — $_vt_count cells excluded"
+                    incr _vt_excluded $_vt_count
+                }
+            }
+        }
+        if {$_vt_excluded > 0} {
+            puts "INFO: VT selection: using {$_vt_use}, excluded $_vt_excluded cells/patterns"
+        }
+    }
 
     # FC-RM: IR-driven placement (IRDP)
     if {[info exists cfg(synthesis,compile,enable_irdp)] && $cfg(synthesis,compile,enable_irdp) ne "" && $cfg(synthesis,compile,enable_irdp)} {

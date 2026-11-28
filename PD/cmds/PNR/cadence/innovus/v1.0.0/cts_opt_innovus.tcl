@@ -80,7 +80,23 @@ flow_proc enable_mmmc {
 flow_proc optimize_clock_tree {
     handle_info "Running clock tree optimization..."
     
-    apply_vt_dont_use
+    # VT flavor selection: project(vt_flavors) allowed; excluded VT patterns
+    # tech(vt_pattern,<vt>) get setDontUse (existing dont_use / dont_touch kept)
+    if {[info exists ::project(vt_flavors)] && [info exists ::tech(vt_variants_available)]} {
+        set _vt_use $::project(vt_flavors)
+        set _vt_excluded 0
+        foreach _vt $::tech(vt_variants_available) {
+            if {[lsearch -exact $_vt_use $_vt] < 0 && [info exists ::tech(vt_pattern,$_vt)]} {
+                set _vt_pattern $::tech(vt_pattern,$_vt)
+                catch { setDontUse $_vt_pattern true }
+                puts "INFO: VT dont_use (Innovus): $_vt ($_vt_pattern)"
+                incr _vt_excluded
+            }
+        }
+        if {$_vt_excluded > 0} {
+            puts "INFO: VT selection: using {$_vt_use}, excluded $_vt_excluded cells/patterns"
+        }
+    }
     # Advanced CTS optimization
     global pnr
     set optimization_effort [cbflow_require pnr cts_opt,effort]

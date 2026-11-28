@@ -28,16 +28,6 @@ set ::flow::exec_mode "auto"
 # magic (drc style pv(oss,drc,style)). Both write outputs/drc.rpt
 # ("drc_errors N") and reports/drc_<engine>_why.rpt (count per rule).
 
-# KLayout: run the deck -> reports/drc_klayout.lyrdb
-proc pv_drc_klayout {gds} {
-    global design_name
-    set _rdb "$::REPORTS_DIR/drc_klayout.lyrdb"
-    set _rd [list -rd input=$gds -rd top_cell=$design_name -rd report=$_rdb \
-                  -rd thr=[oss_get pv oss,drc,klayout_threads]]
-    foreach {_k _v} [oss_get pv oss,drc,klayout_options] { lappend _rd -rd $_k=$_v }
-    oss_exec_tool klayout [oss_get tech klayout,drc] "$::REPORTS_DIR/drc_klayout.log" $_rd
-}
-
 # KLayout: report database (lyrdb) -> error count + per-rule counts (why)
 proc pv_drc_klayout_count {why} {
     set _rdb "$::REPORTS_DIR/drc_klayout.lyrdb"
@@ -54,27 +44,6 @@ proc pv_drc_klayout_count {why} {
     foreach _c [lsort [array names _cnt]] { puts $_fh "$_cnt($_c) $_c" }
     close $_fh
     return $_n
-}
-
-# Magic: drc style check; per-rule counts written by Magic itself (why)
-proc pv_drc_magic {gds why} {
-    global design_name
-    set _script "$::WORK_DIR/drc_magic.tcl"
-    set _fh [open $_script w]
-    puts $_fh "gds read $gds"
-    puts $_fh "load $design_name"
-    puts $_fh "select top cell"
-    puts $_fh "drc euclidean on"
-    puts $_fh "drc style [oss_get pv oss,drc,style]"
-    puts $_fh "drc check"
-    puts $_fh "drc catchup"
-    puts $_fh "drc count total"
-    puts $_fh "set _fh \[open $why w\]"
-    puts $_fh "foreach {_why _boxes} \[drc listall why\] { puts \$_fh \"\[llength \$_boxes\] \$_why\" }"
-    puts $_fh "close \$_fh"
-    puts $_fh "quit -noprompt"
-    close $_fh
-    oss_exec_tool magic $_script "$::REPORTS_DIR/drc_magic.log"
 }
 
 # Magic: total error count from the log
@@ -115,9 +84,37 @@ flow_proc load_design {
 
 # Run the DRC engine on the GDS
 flow_proc drc {
+    global design_name
     switch -- $::drc_eng {
-        klayout { pv_drc_klayout $::drc_gds;           set ::drc_deck [oss_get tech klayout,drc] }
-        magic   { pv_drc_magic $::drc_gds $::drc_why;  set ::drc_deck [oss_get pv oss,drc,style] }
+        klayout {
+            # KLayout: run the deck -> reports/drc_klayout.lyrdb
+            set _rdb "$::REPORTS_DIR/drc_klayout.lyrdb"
+            set _rd [list -rd input=$::drc_gds -rd top_cell=$design_name -rd report=$_rdb \
+                          -rd thr=[oss_get pv oss,drc,klayout_threads]]
+            foreach {_k _v} [oss_get pv oss,drc,klayout_options] { lappend _rd -rd $_k=$_v }
+            oss_exec_tool klayout [oss_get tech klayout,drc] "$::REPORTS_DIR/drc_klayout.log" $_rd
+            set ::drc_deck [oss_get tech klayout,drc]
+        }
+        magic {
+            # Magic: drc style check; per-rule counts written by Magic itself (why)
+            set _script "$::WORK_DIR/drc_magic.tcl"
+            set _fh [open $_script w]
+            puts $_fh "gds read $::drc_gds"
+            puts $_fh "load $design_name"
+            puts $_fh "select top cell"
+            puts $_fh "drc euclidean on"
+            puts $_fh "drc style [oss_get pv oss,drc,style]"
+            puts $_fh "drc check"
+            puts $_fh "drc catchup"
+            puts $_fh "drc count total"
+            puts $_fh "set _fh \[open $::drc_why w\]"
+            puts $_fh "foreach {_why _boxes} \[drc listall why\] { puts \$_fh \"\[llength \$_boxes\] \$_why\" }"
+            puts $_fh "close \$_fh"
+            puts $_fh "quit -noprompt"
+            close $_fh
+            oss_exec_tool magic $_script "$::REPORTS_DIR/drc_magic.log"
+            set ::drc_deck [oss_get pv oss,drc,style]
+        }
         default { error "pv(oss,drc,engine) '$::drc_eng' — expected klayout or magic" }
     }
 }

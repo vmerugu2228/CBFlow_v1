@@ -48,19 +48,6 @@ proc eco_floating_inputs {} {
     return $_n
 }
 
-# Remove only the tech's filler cells (tech(<track>,fillers), what signoff
-# re-inserts). OpenROAD remove_fillers deletes every spacer-class cell —
-# decaps included — and signoff refills with fill_* only: decaps were lost
-# and the changed geometry made new DRC (met1 spacing).
-proc eco_remove_fillers {} {
-    set _fill [oss_trk fillers]
-    set _n 0
-    foreach _i [[ord::get_db_block] getInsts] {
-        if {[[$_i getMaster] getName] in $_fill} { odb::dbInst_destroy $_i; incr _n }
-    }
-    handle_info "removed $_n filler cells ([join $_fill { }]); decaps / taps / endcaps kept"
-}
-
 proc eco_inst_names {} {
     set _n {}
     foreach _i [[ord::get_db_block] getInsts] { dict set _n [$_i getName] 1 }
@@ -207,12 +194,25 @@ proc eco_parse_changes {file {allowed_key oss,changes,allowed}} {
 flow_proc load_design {
     global design_name blocks
     set_thread_count [oss_get eco oss,threads]
-    oss_read_corners $::NODE_NAME $blocks
+    # Corners: one per MMMC view of this node; liberty per lib set
+    # (standard cells, memory macros, child-block timing models)
+    set _views [oss_node_views $::NODE_NAME]
+    define_corners {*}$_views
+    foreach _v $_views {
+        set _ls [oss_view_attr $_v lib_set_ref]
+        foreach _lib [oss_lib_set_files $_ls] { read_liberty -corner $_v $_lib }
+        foreach _lib [oss_memory_libs $_ls] { read_liberty -corner $_v $_lib }
+        foreach _b $blocks {
+            read_liberty -corner $_v [hier_block_lib [hier_block_views $_b] $_b $_ls]
+        }
+    }
     set _odb "$::run_dir/work/ECO/odb1/odb/${design_name}.odb"
     if {![file exists $_odb]} { error "released database not staged: $_odb (eco(input,release_tag))" }
     handle_info "ECO source database: $_odb"
     read_db $_odb
-    oss_set_wire_rc
+    # Placement-stage wire RC from the metal stack's representative layers
+    set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
+    set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
     lassign [oss_signal_layers $design_name $blocks] _min _max
     set _layers [oss_ms metal_layers]
     set _cmin [oss_ms clock_routing_layer_min]
@@ -225,7 +225,14 @@ flow_proc load_design {
 # Constraints: SDC + OCV derate (project mmmc_config timing_derate_early / late)
 flow_proc read_constraints {
     read_sdc [oss_sdc_file]
-    oss_apply_derate
+    foreach _k {early late} {
+        if {![info exists ::mmmc_config(timing_derate_$_k)]} {
+            error "mmmc_config(timing_derate_$_k) is not set — project mmmc_config.tcl"
+        }
+    }
+    set_timing_derate -early $::mmmc_config(timing_derate_early)
+    set_timing_derate -late  $::mmmc_config(timing_derate_late)
+    handle_info "OCV derate early $::mmmc_config(timing_derate_early) late $::mmmc_config(timing_derate_late)"
     set_propagated_clock [all_clocks]
 }
 
@@ -233,7 +240,16 @@ flow_proc read_constraints {
 # guided repair, every change listed in eco_changes.rpt
 flow_proc apply_changes {
     global design_name
-    eco_remove_fillers
+    # Remove only the tech's filler cells (tech(<track>,fillers), what signoff
+    # re-inserts). OpenROAD remove_fillers deletes every spacer-class cell —
+    # decaps included — and signoff refills with fill_* only: decaps were lost
+    # and the changed geometry made new DRC (met1 spacing).
+    set _fill [oss_trk fillers]
+    set _n 0
+    foreach _i [[ord::get_db_block] getInsts] {
+        if {[[$_i getMaster] getName] in $_fill} { odb::dbInst_destroy $_i; incr _n }
+    }
+    handle_info "removed $_n filler cells ([join $_fill { }]); decaps / taps / endcaps kept"
     set _float0 [eco_floating_inputs]
     set _before [eco_inst_names]
     set _masters {}

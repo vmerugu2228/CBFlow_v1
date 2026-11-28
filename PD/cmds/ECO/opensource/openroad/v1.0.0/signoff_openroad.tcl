@@ -30,14 +30,32 @@ set ::flow::exec_mode "auto"
 flow_proc load_design {
     global blocks
     set_thread_count [oss_get eco oss,threads]
-    oss_read_corners $::NODE_NAME $blocks
+    # Corners: one per MMMC view of this node; liberty per lib set
+    # (standard cells, memory macros, child-block timing models)
+    set _views [oss_node_views $::NODE_NAME]
+    define_corners {*}$_views
+    foreach _v $_views {
+        set _ls [oss_view_attr $_v lib_set_ref]
+        foreach _lib [oss_lib_set_files $_ls] { read_liberty -corner $_v $_lib }
+        foreach _lib [oss_memory_libs $_ls] { read_liberty -corner $_v $_lib }
+        foreach _b $blocks {
+            read_liberty -corner $_v [hier_block_lib [hier_block_views $_b] $_b $_ls]
+        }
+    }
     read_db [oss_node_output [oss_upstream_node] eco.odb]
 }
 
 # Constraints: SDC + OCV derate (project mmmc_config timing_derate_early / late)
 flow_proc read_constraints {
     read_sdc [oss_sdc_file]
-    oss_apply_derate
+    foreach _k {early late} {
+        if {![info exists ::mmmc_config(timing_derate_$_k)]} {
+            error "mmmc_config(timing_derate_$_k) is not set — project mmmc_config.tcl"
+        }
+    }
+    set_timing_derate -early $::mmmc_config(timing_derate_early)
+    set_timing_derate -late  $::mmmc_config(timing_derate_late)
+    handle_info "OCV derate early $::mmmc_config(timing_derate_early) late $::mmmc_config(timing_derate_late)"
     set_propagated_clock [all_clocks]
 }
 
@@ -62,7 +80,15 @@ flow_proc extract {
     foreach _v [oss_node_views $::NODE_NAME] {
         set _rc [oss_view_attr $_v rc_corner]
         if {[lsearch -exact $_done $_rc] < 0} {
-            oss_rcx_extract $_rc
+            # OpenRCX: the corner's deck tech(rcx,<rc>,openrcx), then its scaling
+            # tech(rcx,<rc>,openrcx_adjust) {res <f> cc <f> gndc <f>} when declared
+            extract_parasitics -ext_model_file [oss_get tech rcx,$_rc,openrcx]
+            set _k "rcx,$_rc,openrcx_adjust"
+            if {[info exists ::tech($_k)] && $::tech($_k) ne ""} {
+                set _a $::tech($_k)
+                adjust_rc -res_factor [dict get $_a res] -cc_factor [dict get $_a cc] -gndc_factor [dict get $_a gndc]
+                handle_info "RC corner $_rc: adjust_rc res [dict get $_a res] cc [dict get $_a cc] gndc [dict get $_a gndc]"
+            }
             write_spef [oss_stage_out final_${_rc}.spef]
             oss_spef_check [oss_stage_out final_${_rc}.spef] $_rc
             lappend _done $_rc

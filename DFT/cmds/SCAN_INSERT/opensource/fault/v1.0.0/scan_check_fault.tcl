@@ -57,8 +57,10 @@ flow_proc flush_sim {
         --cells "$::init/cells.json" -o "$_w/macro_stubs.v"
     dft_py "$::REPORTS_DIR/flush_tb.log" flush-tb --scan "$::stitch/outputs/scan.json" --top $design_name \
         -o "$_w/scan_flush_tb.v"
-    set _log [dft_simulate [concat [dft_cell_models] [list "$_w/macro_stubs.v" $::netlist "$_w/scan_flush_tb.v"]] \
-                  cbflow_scan_flush_tb "$_w/scan_flush.vvp" "$::REPORTS_DIR/scan_flush_sim.log"]
+    set _log "$::REPORTS_DIR/scan_flush_sim.log"
+    dft_run "$_log.compile" iverilog -g2012 -DFUNCTIONAL -DUNIT_DELAY=#1 -s cbflow_scan_flush_tb -o "$_w/scan_flush.vvp" \
+        {*}[dft_cell_models] "$_w/macro_stubs.v" $::netlist "$_w/scan_flush_tb.v"
+    dft_run $_log vvp -n "$_w/scan_flush.vvp"
     set _fh [open $_log]; set _t [read $_fh]; close $_fh
     if {![regexp {Mismatches:\s*(\d+)} $_t -> _mm] || ![regexp {Flush checks:\s*(\d+)} $_t -> _ck]} {
         lappend ::fails "flush simulation did not complete — $_log"

@@ -26,8 +26,17 @@ if {![namespace exists ::flow]} { namespace eval ::flow { variable exec_mode "au
 set ::flow::exec_mode "auto"
 flow_proc build {
     set _tbf "[cbflow_node_dir [oss_chain_node tb_gen]]/outputs/tb/tb.f"
-    set _sim [dv_build tb_setup $_tbf "$::WORK_DIR/build" "$::REPORTS_DIR/build.log"]
-    file copy -force $_sim [oss_stage_out sim]
+    if {![info exists ::env(UVM_HOME)] || ![file isdirectory "$::env(UVM_HOME)/src"]} {
+        error "UVM_HOME not set / no UVM sources — install with global/utils/oss/install_uvm.sh (cbflow-oss exports UVM_HOME)"
+    }
+    set _u "$::env(UVM_HOME)/src"
+    file mkdir "$::WORK_DIR/build/obj"                 ;# Verilator creates only the last -Mdir level
+    oss_run "$::REPORTS_DIR/build.log" env OBJCACHE=ccache verilator --binary --timing --coverage \
+        -j [oss_get tb_setup oss,verilator,jobs] {*}[oss_get_opt tb_setup oss,verilator,flags] \
+        +define+UVM_NO_DPI +incdir+$_u $_u/uvm_pkg.sv -f $_tbf \
+        --top-module ${::design_name}_tb_top -Mdir "$::WORK_DIR/build/obj" -o sim
+    file copy -force "$::WORK_DIR/build/obj/sim" "$::WORK_DIR/build/sim"
+    file copy -force "$::WORK_DIR/build/sim" [oss_stage_out sim]
     handle_info "testbench built -> [oss_stage_out sim]"
 }
 

@@ -30,7 +30,9 @@ set ::flow::exec_mode "auto"
 flow_proc load_design {
     global design_name blocks
     set_thread_count [oss_get sta oss,threads]
-    oss_read_lefs $blocks
+    read_lef [oss_ms "[oss_track],lef_tech"]
+    foreach _l [oss_cell_lefs] { read_lef $_l }
+    foreach _b $blocks { read_lef [dict get [hier_block_views $_b] lef] }
     set _def "$::DEF_DIR/${design_name}.def"
     if {![file exists $_def]} { error "DEF not staged: $_def (sta(input,def_file) / release_tag)" }
     read_def $_def
@@ -39,7 +41,15 @@ flow_proc load_design {
 # OpenRCX extraction for this RC corner
 flow_proc extract {
     define_process_corner -ext_model_index 0 X
-    oss_rcx_extract $::RC_CORNER
+    # deck tech(rcx,<rc>,openrcx), then its scaling tech(rcx,<rc>,openrcx_adjust)
+    # {res <f> cc <f> gndc <f>} when declared
+    extract_parasitics -ext_model_file [oss_get tech rcx,$::RC_CORNER,openrcx]
+    set _k "rcx,$::RC_CORNER,openrcx_adjust"
+    if {[info exists ::tech($_k)] && $::tech($_k) ne ""} {
+        set _a $::tech($_k)
+        adjust_rc -res_factor [dict get $_a res] -cc_factor [dict get $_a cc] -gndc_factor [dict get $_a gndc]
+        handle_info "RC corner $::RC_CORNER: adjust_rc res [dict get $_a res] cc [dict get $_a cc] gndc [dict get $_a gndc]"
+    }
 }
 
 # No report step: extraction writes only the SPEF.
