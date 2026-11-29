@@ -46,7 +46,8 @@ Tiers: 1 mandatory FAIL, 2 missing mandatory file, 3 critical library FAIL,
 4 mandatory not run, 5 non-blocking FAIL (TAPE-OUT REVIEW at BTO/MTO),
 6 no data. Per item: report + evidence line, value vs check threshold, the
 phase policy threshold, node state (BYPASSED / job status), cause, remediation
-text, waiver eligibility, learned entries. Then confirm each tier 1–4 cause in
+text, waiver eligibility, learned entries, verified fixes
+(`FX=.claude/skills/checklist/scripts/fixdb.py; $FX lookup --run-dir <run> --sig kind=checklist check=<check>`). Then confirm each tier 1–4 cause in
 the run (drill-down table in reference.md): open the per-scenario / per-stage
 report, the stage log, the DB job. Separate **design problems** (real QoR) from
 **checklist problems** (wrong report, other flow's path, bypassed stage,
@@ -90,6 +91,9 @@ by the user — nothing inferred):
 python3 $SK/scripts/learn.py add --run-dir <run> --milestone <M> --check <check> --kind <kind> --text "<fact>"
 python3 $SK/scripts/learn.py add --run-dir <run> --tech-wide --milestone <M> --check <check> --kind note --text "<tech-wide fact>"
 ```
+A fix that was applied and re-checked also goes into the verified-fix store,
+with the new status JSON as evidence:
+`$FX record --run-dir <run> --skill checklist --sig kind=checklist check=<check> --fix "<one line>" --evidence <run>/logs/checklist_status_<M>_<ts>.json --check <check>`
 kinds: `failure` (value, scenario), `cause` (confirmed root cause), `fix` /
 `fix-failed` (what was applied, result), `waiver` (id, expiry, approver),
 `missing-accepted` / `missing-rejected` (suggested check name + user reason),

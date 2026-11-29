@@ -73,7 +73,7 @@ $CB/bin/cbflow run status --details
 ```
 Re-run one scenario (after a fix, or a failed one):
 `$CB/bin/cbflow run force --stages timing1:<scenario>` then `$CB/bin/cbflow run all`.
-A failing scenario: `work/STA/timing1/<scenario>/run/<scenario>.log` (missing
+A failing scenario: `python3 global/utils/commands/log_triage.py work/STA/timing1/<scenario>/run/<scenario>.log` (missing
 lib set / child model / SPEF — the inventory ERRORs predict these).
 Adding scenarios to an existing run (`setup/override_config.timing1.tcl`,
 see reference.md) changes that run and its release — only on the user's explicit yes.

@@ -42,9 +42,14 @@ Keep `<work>` = `workarea/<block>/eco/<tag>/` (the change files and JSONs live t
   are part of the same decision.
 
 ### 3. Propose — minimal, under the caps
+Known fixes first (verified outcomes on this tech / block; `+` accepted by a
+gate, `-` rejected — don't repeat those):
 ```bash
+FX=.claude/skills/checklist/scripts/fixdb.py; $FX lookup --run-dir <sta run> --sig kind=timing check=<setup|hold|max_slew> stage=<source stage> scenario=<worst scenario>
 python3 $SK/scripts/candidate_fixes.py <work>/before.json -o <work>/candidates.json
 ```
+An accepted entry that fits these paths is the first candidate. It still
+goes through the caps, the user's approval and the gate.
 It lists the legal options per violating path (upsize in the family, buffer a
 high-fanout or slow net, hold delay cell at the capture pin), already filtered
 by the post-route dont_use list. Pick the **smallest set** that should clear
@@ -68,7 +73,8 @@ $CB/bin/cbflow workspace create --config uc_ECO_<phase>_<exit>_ECO<n>.tcl
 cd <phase>_run_ECO_<block>_<run> && $CB/bin/cbflow run all
 ```
 eco1 fails if the change file breaks a rule (unknown command, cap, dont_use,
-missing instance) or the re-route leaves DRC — read `work/ECO/eco1/run/eco1_run.log`
+missing instance) or the re-route leaves DRC — `python3 global/utils/commands/log_triage.py --run <eco run> --node eco1`
+(first error + context; the raw `work/ECO/eco1/run/eco1_run.log` only if that is not enough)
 and `reports/eco_changes.rpt`, fix the change file, `cbflow run retrace --from eco1`,
 `cbflow run all`.
 
@@ -95,6 +101,9 @@ reports themselves are cut, the user decides — never treat 3 as ACCEPT silentl
   can PASS with `result NOT EQUIVALENT` (`lec(oss,fail_on_violations)` false), so
   never accept on the run status alone.
 A REJECT never becomes the starting point of the next iteration.
+Record the outcome either way (the gate JSON is the evidence; ACCEPT =
+known fix, REJECT = dead end; exit 3 only with the user's reason):
+`$FX record --run-dir <sta run> --skill timing-eco --sig <the lookup signature> --fix "<one line: what changed>" --evidence <work>/compare_eco<n>.json [--accepted-by-user "<reason>"]`
 
 ### 6. Iterate / report
 Up to 3 iterations (ECO1..ECO3) unless the user asks for more; each starts

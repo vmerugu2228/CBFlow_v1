@@ -227,6 +227,10 @@ set flow(release,signoff_flows) {STA PV LEC CLP EMIR ECO POPT}
 set flow(release,size_margin)      1.2
 set flow(release,disk_min_free_gb) 5
 set flow(release,disk_policy)      "sticky"
+
+# Verified-fix store (skills' learnings, .claude/skills/checklist/learned/<tech>/fixes.jsonl):
+# an entry older than this is not offered any more (flow / library changes age it).
+set flow(learned,expiry_days)      180
 # cbflow flow release cleanup (dry run unless --apply). Never removed:
 # candidates (pinned / latest), published releases, library-tag sources,
 # releases a kept release consumed.

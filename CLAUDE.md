@@ -363,6 +363,11 @@ cbflow run db-manage --check                                  # Session count vs
 - Command-file style: flow_procs write the tool commands inline — no tool-command helper procs called inside a
   flow_proc (config access `oss_get` / `oss_trk` / `oss_ms` …, report / checklist / release machinery and framework
   procs stay as calls). The oss_utils helpers remain for the released v2.0.0 command files and the interactive session.
+- Skill economy: `global/utils/commands/log_triage.py <log>|--run <run> [--node N]` (first error + flow step +
+  call chain + warning codes, ≤60 lines; `--full` = raw) is what skills read instead of raw logs;
+  `.claude/skills/checklist/scripts/fixdb.py lookup|record` = verified-fix store (`learned/<tech>/fixes.jsonl`, gate
+  evidence required, `flow(learned,expiry_days)`); `global/utils/commands/skill_usage.py [--since D]` = tokens per
+  skill from the Claude Code transcripts.
 - Constraints: every open-source FP / PNR / ECO / STA command file that times the design has `flow_proc read_constraints`
   after `load_design`: `read_sdc`, `set_timing_derate` from `mmmc_config(timing_derate_early|late)` (0.95 / 1.05; no
   default), path groups (PNR: `pnr(oss,path_groups)` R2R / I2R / R2O / I2O) + stage extras (DRV limits, propagated

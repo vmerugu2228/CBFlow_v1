@@ -53,6 +53,8 @@ repairs on them need scope `full` (the whole block re-routed); newer
 releases can use `nets`.
 
 ## 3. Propose
+Known fixes first, per top rule (`+` accepted by a gate, `-` rejected — don't repeat):
+`FX=.claude/skills/checklist/scripts/fixdb.py; $FX lookup --run-dir <pv run> --sig kind=drc rule=<rule> layer=<layer>`
 Write `<work>/drc<n>_changes.tcl` (one command per line, a `#` comment per
 hotspot: rule, count, why this fix) and the uc settings (scope,
 min_area_layers, padding). Stay within the caps (reference.md). **Show the
@@ -81,7 +83,10 @@ show them to the user, who accepts or has the next iteration fix them **and**
 the new PV run's LVS `Circuits match uniquely` **and**, when anything was
 re-routed or moved, timing not regressed (STA on the release + timing-eco's
 `compare_qor.py` against the STA of the source release). Router DRC of eco1
-must be 0 (eco1 fails otherwise).
+must be 0 (eco1 fails otherwise; `python3 global/utils/commands/log_triage.py --run <eco run> --node eco1` shows why).
+Record each targeted rule's outcome with the compare JSON as evidence:
+`$FX record --run-dir <pv run> --skill drc-fix --sig kind=drc rule=<rule> layer=<layer> --fix "<one line>" --evidence <work>/compare_drc<n>.json [--accepted-by-user "<reason>"]`
+(save compare_drc's JSON with `-o <work>/compare_drc<n>.json`).
 
 ## 6. Iterate / report
 Up to 3 iterations, each from the last ACCEPTed release. `<work>/drc_log.md`:

@@ -59,9 +59,10 @@ Runs use the project's launch settings (xterm / LSF). The run dashboard
 (`cbflow run gui` in a run dir) and SmartGrid show detail.
 
 ## 4. On a failure (the dependents wait; other blocks continue)
-Read the step's log (`<plan dir>/logs/<block>_<FLOW>.log`, then the run's
-`work/<FLOW>/<node>/run/*.log`), find the first error, and pick the playbook in
-reference.md:
+Triage first, not the raw logs: `python3 global/utils/commands/log_triage.py <plan dir>/logs/<block>_<FLOW>.log`
+then `python3 global/utils/commands/log_triage.py --run <run dir>` (failing job logs first: flow step, first error +
+context, call chain, warning codes; `--full` / the raw log only when that is not
+enough). Then pick the playbook in reference.md:
 - **FP** (congestion, die size, macros) → floorplan skill.
 - **PNR** timing / DRV at PRO → timing-eco skill after signoff STA.
 - **STA verdict FAIL** → timing-eco skill.
