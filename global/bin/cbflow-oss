@@ -266,6 +266,9 @@ TCL
             python3)  line="python3 $cf $extra" ;;
             *)        die "unknown tool '$tool' (yosys|openroad|sta|magic|netgen|klayout|tclsh|fault|iverilog|verilator|rtlcheck|vplan|python3)" ;;
         esac
-        run_in_container "$line 2>&1 | tee $lf"
+        # compute record for lsf-manager: <log>.rusage (GNU time -v: peak RSS,
+        # CPU, wall time, exit status of the tool and the processes it waits on)
+        rf="$(q "$log_file.rusage")"
+        run_in_container "if [ -x /usr/bin/time ]; then /usr/bin/time -v -o $rf $line; else $line; fi 2>&1 | tee $lf"
         ;;
 esac

@@ -65,6 +65,71 @@ except ImportError:
 # DAG NODE
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
+# ── LSF accounting (lsf-manager data) ───────────────────────────────────────
+_LSF_UNIT_MB = {'K': 1 / 1024, 'KB': 1 / 1024, 'M': 1, 'MB': 1, 'G': 1024, 'GB': 1024, 'T': 1024 * 1024, 'TB': 1024 * 1024}
+
+
+def _lsf_mem_mb(v):
+    """'3.2 Gbytes' / '512 Mbytes' / '1.5G' / '2048' (MB) -> MB, or None."""
+    m = re.match(r'\s*([\d.]+)\s*([KMGT]?B?)(?:ytes)?', str(v or ''), re.I)
+    if not m:
+        return None
+    return round(float(m.group(1)) * _LSF_UNIT_MB.get(m.group(2).upper() or 'MB', 1), 1)
+
+
+def _lsf_seconds(v):
+    m = re.match(r'\s*([\d.]+)', str(v or ''))
+    return float(m.group(1)) if m else None
+
+
+def parse_bjobs_json(text):
+    """bjobs -o '...' -json output -> accounting dict ({} when unusable)."""
+    try:
+        rec = (json.loads(text).get('RECORDS') or [{}])[0]
+    except (ValueError, AttributeError):
+        return {}
+    out = {'mem_peak_mb': _lsf_mem_mb(rec.get('MAX_MEM')), 'cpu_time_sec': _lsf_seconds(rec.get('CPU_USED')),
+           'walltime_sec': _lsf_seconds(rec.get('RUN_TIME')), 'requested_mem_mb': _lsf_mem_mb(rec.get('MEMLIMIT')),
+           'exec_host': (rec.get('EXEC_HOST') or '').split(':')[0] or None}
+    try:
+        out['requested_cpu'] = int(rec.get('NALLOC_SLOT') or 0) or None
+    except ValueError:
+        out['requested_cpu'] = None
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def parse_bacct(text):
+    """bacct -l <id> output -> accounting dict (MAX MEM, CPU_T, run time)."""
+    out = {}
+    m = re.search(r'MAX MEM:\s*([\d.]+\s*\w+)', text)
+    if m:
+        out['mem_peak_mb'] = _lsf_mem_mb(m.group(1))
+    m = re.search(r'^\s*CPU_T\s+WAIT\s+TURNAROUND.*\n\s*([\d.]+)\s+[\d.]+\s+[\d.]+', text, re.M)
+    if m:
+        out['cpu_time_sec'] = float(m.group(1))
+    m = re.search(r'Completed <\w+>.*?(?:run time|RUN_TIME)[^\d]*([\d.]+)', text, re.S)
+    if m:
+        out['walltime_sec'] = float(m.group(1))
+    return out
+
+
+def lsf_job_accounting(job_id):
+    """Accounting of a finished LSF job ({} without LSF / record)."""
+    import shutil
+    if not job_id or not shutil.which('bjobs'):
+        return {}
+    try:
+        r = subprocess.run(['bjobs', '-o', 'max_mem cpu_used run_time memlimit nalloc_slot exec_host', '-json', str(job_id)],
+                           capture_output=True, text=True, timeout=20)
+        acct = parse_bjobs_json(r.stdout) if r.returncode == 0 else {}
+        if 'mem_peak_mb' not in acct and shutil.which('bacct'):
+            r = subprocess.run(['bacct', '-l', str(job_id)], capture_output=True, text=True, timeout=30)
+            acct.update({k: v for k, v in parse_bacct(r.stdout).items() if k not in acct})
+        return acct
+    except (OSError, subprocess.SubprocessError):
+        return {}
+
 class Job:
     """A single executable unit — corresponds to a subnode handler invocation."""
 
@@ -1713,19 +1778,25 @@ class RaceEngine:
             logger.warning(f"_record_log_summary({job_name}): skipped: {e}")
 
     def _record_lsf_details(self, job_name: str, job):
-        """Record LSF resource details for a completed job."""
+        """Record LSF resource details for a completed job: requested vs
+        actual memory / CPU / walltime from bjobs (bacct when purged) — the
+        lsf-manager skill's data (unknown values stay NULL)."""
         if not self.db or not getattr(job, 'lsf_job_id', None):
             return
+        acct = lsf_job_accounting(job.lsf_job_id)
         try:
             conn = _sqlite_connect(self.db.db_path)
             conn.execute(
                 "INSERT INTO lsf_details (job_name, lsf_job_id, queue, resource_tier, "
+                "requested_mem_mb, requested_cpu, actual_mem_peak_mb, actual_cpu_time_sec, actual_walltime_sec, "
                 "exec_host, start_time, end_time, exit_code) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (job_name, job.lsf_job_id,
                  getattr(job, 'lsf_queue', None),
                  getattr(job, 'resource_tier', None),
-                 getattr(job, 'hostname', None),
+                 acct.get('requested_mem_mb'), acct.get('requested_cpu'),
+                 acct.get('mem_peak_mb'), acct.get('cpu_time_sec'), acct.get('walltime_sec'),
+                 acct.get('exec_host') or getattr(job, 'hostname', None),
                  getattr(job, 'start_time', None),
                  getattr(job, 'end_time', None),
                  getattr(job, 'exit_code', None))

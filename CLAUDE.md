@@ -363,6 +363,11 @@ cbflow run db-manage --check                                  # Session count vs
 - Command-file style: flow_procs write the tool commands inline — no tool-command helper procs called inside a
   flow_proc (config access `oss_get` / `oss_trk` / `oss_ms` …, report / checklist / release machinery and framework
   procs stay as calls). The oss_utils helpers remain for the released v2.0.0 command files and the interactive session.
+- Compute: cbflow-oss writes `<tool log>.rusage` (GNU time: peak RSS / CPU / wall / exit) per tool run; LSF jobs
+  fill `lsf_details` requested vs actual (bjobs -json / bacct) in the engine. lsf-manager skill
+  (`.claude/skills/lsf-manager/scripts/lsfm.py jobs|stats|recommend|apply`): per-job requested (resolved as
+  launch_utils sizes bsub) vs used, efficiency per project / company, right-sizing per block × flow × stage
+  (`flow(lsf,sizing_margin|sizing_min_samples|lookback_days)`), apply = `lsf(block,<b>,<stage>,memory)` in the PD overlay.
 - Skill economy: `global/utils/commands/log_triage.py <log>|--run <run> [--node N]` (first error + flow step +
   call chain + warning codes, ≤60 lines; `--full` = raw) is what skills read instead of raw logs;
   `.claude/skills/checklist/scripts/fixdb.py lookup|record` = verified-fix store (`learned/<tech>/fixes.jsonl`, gate
