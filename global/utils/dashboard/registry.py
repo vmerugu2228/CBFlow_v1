@@ -62,7 +62,10 @@ def register(run_dir):
 
     run_project = _read_env_field(canonical, 'CBFLOW_PROJECT_NAME')
     daemon_project = state_paths.get_project()
-    if daemon_project and run_project and run_project != daemon_project:
+    if daemon_project and not run_project:
+        raise ValueError(f"run {run_dir} has no CBFLOW_PROJECT_NAME — the {daemon_project} dashboard "
+                         f"shows only {daemon_project} runs")
+    if daemon_project and run_project != daemon_project:
         raise ValueError(
             f"run's project '{run_project}' doesn't match this daemon's "
             f"scope '{daemon_project}'. Use the {run_project} daemon: "

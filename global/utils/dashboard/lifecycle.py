@@ -197,6 +197,12 @@ def autoregister(run_dir, flow_type=None):
         if flow_type:
             import run_dash_config
             state_paths.set_discipline(run_dash_config.flow_discipline(flow_type))
+        # the run's own project daemon (one per user x project x discipline)
+        import registry as _reg
+        proj = _reg._read_env_field(os.path.realpath(run_dir), 'CBFLOW_PROJECT_NAME')
+        if not proj:
+            return None
+        state_paths.set_project(proj)
         if not is_running():
             return None
         return send_register(run_dir)

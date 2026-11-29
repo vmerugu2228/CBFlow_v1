@@ -418,8 +418,11 @@ cbflow run db-manage --check                                  # Session count vs
   scan_out_pattern|atpg,*_min)` (DFT overlay); MMMC nodes init_scan / init_atpg / init_sim.
 
 ## Dashboards
-- Run dashboard: per-user daemon, port `flow(dashboard,port_base,<DISC>) + uid % flow(dashboard,port_width)`
-  (PD 9000, width 300). Action bar, Shift+click / Shift+drag multi-select, MMMC dialog, release-node form
+- Run dashboard: one daemon per user × project × discipline (`cbflow run gui` opens the run's own project's daemon;
+  header, title and run list are that project; runs of another project — or with no project — are refused), port
+  `flow(dashboard,project_port_base,<DISC>) + md5(uid:project) % flow(dashboard,project_port_width)`. SmartGrid
+  `/dashboard/<DISC>` opens this user's daemon of the SmartGrid project; `?run=<run dir>` (the `run ↗` link on
+  published runs) registers that run and lands on its page (403 for another project's run). Action bar, Shift+click / Shift+drag multi-select, MMMC dialog, release-node form
   (Save → `setup/override_config.<node>.tcl` with `project(release,tag|publish|publish_override)`; publishes
   on re-run), Set Dependencies…, runs table with Block / Total runtime / Age, sortable, running first.
 - SmartGrid: `cbflow smartgrid start --project <p>` (port `flow(smartgrid,port_base)` + md5(uid:project) %

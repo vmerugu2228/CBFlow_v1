@@ -4204,18 +4204,25 @@ def _cmd_gui_daemon(no_browser, public=False, bind_addr=None):
     # the run dir. A flow without flow(discipline,<FLOW>) is an error.
     discipline = None
     flow_type = os.environ.get('CBFLOW_FLOW_TYPE', '').strip().upper()
-    if not flow_type:
-        env_file = os.path.join(os.getcwd(), '.run.cbflow.env')
-        if os.path.exists(env_file):
-            try:
-                with open(env_file) as _f:
-                    for _line in _f:
-                        _line = _line.strip()
-                        if _line.startswith('export CBFLOW_FLOW_TYPE='):
-                            flow_type = _line.split('=', 1)[1].strip().strip('"').upper()
-                            break
-            except OSError:
-                pass
+    project = ''
+    env_file = os.path.join(os.getcwd(), '.run.cbflow.env')
+    if os.path.exists(env_file):
+        try:
+            with open(env_file) as _f:
+                for _line in _f:
+                    _line = _line.strip()
+                    if _line.startswith('export CBFLOW_FLOW_TYPE=') and not flow_type:
+                        flow_type = _line.split('=', 1)[1].strip().strip('"').upper()
+                    elif _line.startswith('export CBFLOW_PROJECT_NAME='):
+                        project = _line.split('=', 1)[1].strip().strip('"')
+        except OSError:
+            pass
+    # One dashboard per user x project x discipline: the run opens in its own
+    # project's daemon (header, run list and SmartGrid links stay one project)
+    if not project:
+        logger.error('run_cmd: the run has no CBFLOW_PROJECT_NAME (.run.cbflow.env) — cannot pick its '
+                     "project's dashboard")
+        return 1
     if flow_type:
         # flow(discipline,<FLOW>) in flow_registry.tcl — required, no PD default.
         try:
@@ -4226,7 +4233,7 @@ def _cmd_gui_daemon(no_browser, public=False, bind_addr=None):
 
     try:
         lifecycle.ensure_daemon(public=public, bind_addr=bind_addr,
-                                discipline=discipline)
+                                discipline=discipline, project=project)
         reply = lifecycle.send_register(os.getcwd())
     except (RuntimeError, OSError) as e:
         logger.error(f'dashboard daemon error: {e}')

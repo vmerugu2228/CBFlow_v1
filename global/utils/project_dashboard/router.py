@@ -245,18 +245,33 @@ def _run_dash_url(project, disc):
         return ''
 
 
-def _run_dash_start(disc):
-    """Start the per-user run dashboard daemon of a discipline (the same
-    lifecycle `cbflow run gui` / `cbflow dashboard start` uses) and return
-    its URL, or raise RuntimeError with the launcher's message."""
-    import subprocess as _sp
+def _cbflow_bin():
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-    cbflow = os.path.join(root, 'bin', 'cbflow')
-    r = _sp.run([cbflow, 'dashboard', 'start', '--discipline', disc],
+    return os.path.join(root, 'bin', 'cbflow')
+
+
+def _run_dash_start(project, disc):
+    """Start this user's run dashboard daemon for (project, discipline) — the
+    same lifecycle `cbflow run gui` uses — and return its URL, or raise
+    RuntimeError with the launcher's message."""
+    import subprocess as _sp
+    r = _sp.run([_cbflow_bin(), 'run', 'dashboard', 'start', '--discipline', disc, '--project', project],
                 capture_output=True, text=True, timeout=60)
     if r.returncode != 0:
         raise RuntimeError((r.stderr or r.stdout).strip()[-600:])
-    return _run_dash_url('', disc)
+    return _run_dash_url(project, disc)
+
+
+def _run_dash_register(project, disc, run_dir):
+    """Register run_dir with the (project, discipline) daemon; its deep link
+    (/run/<id>/). The daemon refuses a run of another project."""
+    import subprocess as _sp
+    r = _sp.run([_cbflow_bin(), 'run', 'dashboard', 'register', run_dir, '--discipline', disc, '--project', project],
+                capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout).strip()[-600:])
+    m = re.search(r'(http://\S+/run/[^/\s]+/)', r.stdout + r.stderr)
+    return m.group(1) if m else ''
 
 
 def make_handler(project):
@@ -324,22 +339,38 @@ def make_handler(project):
             self._send(200 if ok else 400, 'application/json',
                        json.dumps({'ok': ok, 'errors': errors}))
 
-        def _open_run_dashboard(self, disc):
+        def _open_run_dashboard(self, disc, run_dir=''):
             from core import registry as _reg
             known = tuple(_reg.flow_disciplines())     # flow(disciplines)
             if disc not in known:
                 return self._send(404, 'text/plain', f'unknown discipline {disc!r} (flow(disciplines): {" ".join(known)})')
+            if run_dir:
+                # one run: it must be a run of this SmartGrid's project
+                rd = os.path.realpath(run_dir)
+                envf = os.path.join(rd, '.run.cbflow.env')
+                rp = ''
+                if os.path.isfile(envf):
+                    for _l in open(envf, errors='replace'):
+                        if _l.startswith('export CBFLOW_PROJECT_NAME='):
+                            rp = _l.split('=', 1)[1].strip().strip('"')
+                if rp != project:
+                    return self._send(403, 'text/plain', f'{rd} is not a {project} run (project {rp or "unknown"})')
             url = _run_dash_url(project, disc)
             if not url:
                 try:
-                    url = _run_dash_start(disc)
+                    url = _run_dash_start(project, disc)
                 except Exception as e:
                     return self._send(500, 'text/html',
                                       f'<p>Could not start the {html.escape(disc)} run dashboard:</p>'
                                       f'<pre>{html.escape(str(e))}</pre>'
-                                      f'<p>Start it from a shell: <code>cbflow run dashboard start --discipline {html.escape(disc)}</code></p>')
+                                      f'<p>Start it from a shell: <code>cbflow run dashboard start --discipline {html.escape(disc)} --project {html.escape(project)}</code></p>')
             if not url:
                 return self._send(500, 'text/plain', f'{disc} run dashboard did not come up')
+            if run_dir:
+                try:
+                    url = _run_dash_register(project, disc, os.path.realpath(run_dir)) or url
+                except Exception as e:
+                    return self._send(500, 'text/plain', f'could not open the run in the {project} {disc} dashboard: {e}')
             self.send_response(302)
             self.send_header('Location', url)
             self.end_headers()
@@ -357,7 +388,8 @@ def make_handler(project):
             # /dashboard/<DISC> — the discipline's run dashboard (per-user
             # daemon); started on demand when it is not running
             if path.startswith('/dashboard/'):
-                return self._open_run_dashboard(unquote(path[len('/dashboard/'):].strip('/')).upper())
+                return self._open_run_dashboard(unquote(path[len('/dashboard/'):].strip('/')).upper(),
+                                                (query.get('run') or [''])[0])
             # ── Tier 2+ routes ──
             # /project/<name>                       Tier 2
             # /project/<name>/<disc>                Tier 3
@@ -5581,6 +5613,31 @@ def _render_tier3(project, info, discipline, filtered_pubs, v_filter=None,
     ])
 
 
+def _run_dash_link(r):
+    """' · run ↗' to open this published run in its own project's run
+    dashboard (this user's daemon for the run's discipline), '' when the run
+    dir is gone or the flow has no discipline."""
+    rd = r.get('run_dir') or ''
+    if not rd or not os.path.isdir(rd):
+        return ''
+    flow = r.get('flow') or ''
+    if not flow:        # published_runs has no flow column: the run's own env
+        try:
+            for _l in open(os.path.join(rd, '.run.cbflow.env'), errors='replace'):
+                if _l.startswith('export CBFLOW_FLOW_TYPE='):
+                    flow = _l.split('=', 1)[1].strip().strip('"')
+        except OSError:
+            return ''
+    try:
+        from core import registry as _reg
+        disc = _reg.flow_discipline(flow).upper()
+    except Exception:
+        return ''
+    from urllib.parse import quote as _q
+    return (f' · <a href="/dashboard/{html.escape(disc, quote=True)}?run={_q(rd, safe="")}" target="_blank" '
+            f'rel="noopener" title="open this run in your {html.escape(disc)} run dashboard">run ↗</a>')
+
+
 def _render_index(project, info, blocks, published_rows):
     """Dense metrics-dashboard landing page.
 
@@ -5720,7 +5777,7 @@ def _render_index(project, info, blocks, published_rows):
             f'<td class="mono">{html.escape(r.get("release_tag") or "—")}</td>'
             f'<td>{html.escape(r.get("released_by") or "—")}</td>'
             f'<td class="mono">{html.escape((r.get("published_at") or "")[:19])}</td>'
-            f'<td><a href="/published/{r["id"]}">open →</a></td>'
+            f'<td><a href="/published/{r["id"]}">open →</a>{_run_dash_link(r)}</td>'
             f'</tr>')
     parts.append('</tbody></table></div>')
 
@@ -6432,7 +6489,7 @@ def _render_block(project, info, block_name, block_meta, block_pubs):
             f'<td class="mono">{html.escape(r.get("release_tag") or "—")}</td>'
             f'<td>{html.escape(r.get("released_by") or "—")}</td>'
             f'<td class="mono">{html.escape((r.get("published_at") or "")[:19])}</td>'
-            f'<td><a href="/published/{r["id"]}">open →</a></td>'
+            f'<td><a href="/published/{r["id"]}">open →</a>{_run_dash_link(r)}</td>'
             f'</tr>')
     parts.append('</tbody></table></div>')
 

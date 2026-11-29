@@ -201,15 +201,12 @@ def daemon_url_for(project, discipline):
     """Return the running daemon's URL for `(discipline, project)` or '' if
     no daemon is up for this discipline.
 
-    Lookup order:
-      1. Project-scoped daemon at ~/.cbflow/dashboard/<DISC>/projects/<proj>/
-         — spawned via `cbflow run gui --project <proj>` (when supported)
-         or `cbflow dashboard start --discipline <disc> --project <proj>`.
-         This is the preferred target per operator decision.
-      2. Unscoped (per-user) daemon at ~/.cbflow/dashboard/<DISC>/
-         — spawned by `cbflow run gui`. Serves all registered runs for
-         that discipline across every project. Acceptable fallback when
-         a project-scoped daemon hasn't been started yet.
+    With a project: only that project's daemon
+    (~/.cbflow/dashboard/<DISC>/projects/<proj>/ — `cbflow run gui` in one of
+    its runs, SmartGrid's /dashboard/<DISC>, or `cbflow run dashboard start
+    --discipline <disc> --project <proj>`). Never the unscoped daemon: it
+    mixes projects under one header. Without a project: the unscoped
+    per-user daemon (~/.cbflow/dashboard/<DISC>/).
 
     Returns '' when neither is up — the caller renders an inline hint
     telling the operator how to start one.
@@ -220,10 +217,9 @@ def daemon_url_for(project, discipline):
         return ''   # not a discipline in flow(disciplines) → no daemon
 
     base = _root_base()
-    scoped_candidates = []
-    if proj:
-        scoped_candidates.append(os.path.join(base, disc, 'projects', proj))
-    scoped_candidates.append(os.path.join(base, disc))
+    # a project asks only for its own daemon (the unscoped all-projects daemon
+    # mixes projects under one header); no project = the unscoped one
+    scoped_candidates = [os.path.join(base, disc, 'projects', proj)] if proj else [os.path.join(base, disc)]
 
     for scoped_root in scoped_candidates:
         portf = os.path.join(scoped_root, 'dashboard.port')
