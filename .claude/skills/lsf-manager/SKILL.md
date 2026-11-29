@@ -1,6 +1,6 @@
 ---
 name: lsf-manager
-description: Track CBflow compute — every job's requested vs used memory, CPU and wall time (LSF via bjobs / bacct, local and container runs via the tool's measured peak), compute-efficiency stats per project and company-wide (memory efficiency in GB-hours, CPU efficiency, waste, compute lost to failed jobs, by project / block / flow / stage / user), right-sizing recommendations per block × flow × stage from measured peaks (reduce over-requests, raise near-OOM requests), and applying the per-block LSF sizing to the project config. Use when the user asks about LSF / compute / memory usage, queues or tiers, why a job was killed for memory, how efficient a project's or the company's compute is, or to right-size the memory of blocks or stages.
+description: Track and watch CBflow compute — stuck runs (orphaned / stalled / idle / overrunning RUNNING jobs) and interactive sessions left open (GUIs, tool shells, xterms, LSF -Is), every job's requested vs used memory, CPU and wall time (LSF via bjobs / bacct, local and container runs via the tool's measured peak), compute-efficiency stats per project and company-wide (memory efficiency in GB-hours, CPU efficiency, waste, compute lost to failed jobs, by project / block / flow / stage / user), right-sizing recommendations per block × flow × stage from measured peaks (reduce over-requests, raise near-OOM requests), and applying the per-block LSF sizing to the project config. Use when the user asks about LSF / compute / memory usage, stuck or hung runs, forgotten GUI / interactive sessions, queues or tiers, why a job was killed for memory, how efficient a project's or the company's compute is, or to right-size the memory of blocks or stages.
 ---
 
 # LSF manager (compute tracking and right-sizing)
@@ -31,6 +31,36 @@ $L jobs  --project P [--block B] [--flow F]                     # every measured
 - **Runs older than the measurement have no data.** Say so rather than guessing.
 - **A memory kill:** `jobs` shows that stage's peak against its request. Check
   the triage too: `global/utils/commands/log_triage.py --run <run>`.
+
+## Watch — stuck runs and sessions left open
+```bash
+$L watch [--project P | --all]        # findings only; exit 1 when any (cron / /loop / CI)
+$L monitor [--project P | --all]      # every RUNNING job with its state
+$L sessions [--all]                   # open GUIs / tool shells / xterms / LSF -Is
+```
+The default scope is your own runs and sessions. `--project` needs read access;
+`--all` is cad_admin only.
+
+Job states (`flow(monitor,*)` thresholds):
+- **ORPHAN:** RACE says RUNNING but no process of the run exists (no wrapper,
+  xterm or container; the LSF job is gone). Fix: `cbflow run status`, then
+  `cbflow run retrace --from <node>`.
+- **STALLED:** the node's files haven't changed for `log_stall_min`. The first
+  error from log_triage is shown when there is one.
+- **IDLE:** under `cpu_idle_pct` of one core.
+- **OVERRUN:** past `runtime_factor` × the measured median of that block × flow ×
+  stage, or past the tier's runtime limit.
+
+Session states:
+- **ABANDONED?:** open at least `session_idle_hours` and idle.
+- **LEFT OPEN:** an xterm whose job already ended.
+- **UNKNOWN:** a tool container without CBflow labels (started before the labels
+  existed, or not through cbflow-oss).
+
+Report ORPHAN / STALLED first, then sessions. **Never stop or kill anything
+yourself:** show the close command (`docker stop` / `kill` / `bkill`) and run it
+only on the user's yes, and only for their own job or session. Others' go to
+their owner or lead.
 
 ## 3. Recommend
 ```bash

@@ -237,6 +237,17 @@ set flow(learned,expiry_days)      180
 set flow(lsf,sizing_margin)        1.3
 set flow(lsf,sizing_min_samples)   2
 set flow(lsf,lookback_days)        90
+
+# Run monitoring (lsf-manager monitor / sessions / watch): a RUNNING job whose
+# log has not moved for log_stall_min is STALLED; below cpu_idle_pct of one core
+# over cpu_sample_sec is IDLE; past runtime_factor x its measured median is
+# OVERRUN; an interactive session open longer than session_idle_hours and idle
+# is reported as possibly abandoned. The monitor never kills anything.
+set flow(monitor,log_stall_min)       60
+set flow(monitor,cpu_idle_pct)        2
+set flow(monitor,cpu_sample_sec)      10
+set flow(monitor,runtime_factor)      3
+set flow(monitor,session_idle_hours)  4
 # cbflow flow release cleanup (dry run unless --apply). Never removed:
 # candidates (pinned / latest), published releases, library-tag sources,
 # releases a kept release consumed.

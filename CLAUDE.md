@@ -368,6 +368,8 @@ cbflow run db-manage --check                                  # Session count vs
   (`.claude/skills/lsf-manager/scripts/lsfm.py jobs|stats|recommend|apply`): per-job requested (resolved as
   launch_utils sizes bsub) vs used, efficiency per project / company, right-sizing per block × flow × stage
   (`flow(lsf,sizing_margin|sizing_min_samples|lookback_days)`), apply = `lsf(block,<b>,<stage>,memory)` in the PD overlay.
+  `lsfm.py watch|monitor|sessions`: RUNNING jobs ORPHAN / STALLED / IDLE / OVERRUN and interactive sessions left open
+  (ABANDONED? / LEFT OPEN / UNKNOWN) — containers carry `cbflow.kind|user|tool|run|node|started` labels; `flow(monitor,*)`.
 - Skill economy: `global/utils/commands/log_triage.py <log>|--run <run> [--node N]` (first error + flow step +
   call chain + warning codes, ≤60 lines; `--full` = raw) is what skills read instead of raw logs;
   `.claude/skills/checklist/scripts/fixdb.py lookup|record` = verified-fix store (`learned/<tech>/fixes.jsonl`, gate

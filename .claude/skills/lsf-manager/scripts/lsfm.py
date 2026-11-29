@@ -5,6 +5,9 @@
     lsfm.py stats     (--project P | --all) [--since D] [--by project|block|flow|stage|user]
     lsfm.py recommend --project P [--block B] [--flow F] [--since D] [--json]
     lsfm.py apply     --project P --block B --flow F [--stage S ...] --reason "…" [--apply]
+    lsfm.py monitor   [--project P | --all | --mine] [--json]   RUNNING jobs: ORPHAN / STALLED / IDLE / OVERRUN
+    lsfm.py sessions  [--all | --mine] [--json]                open GUIs / tool shells / xterms / LSF -Is: ABANDONED?
+    lsfm.py watch     [--project P | --all | --mine]           findings only; exit 1 when any (cron / loop)
 
 Per job (one tool run): requested memory / CPU — resolved exactly as
 launch_utils.tcl sizes bsub (lsf(block,<b>,<stage>,memory|cpu) > lsf(block,<b>,
@@ -117,15 +120,21 @@ foreach s {{{st}}} {{
     }} else {{ set q - }}
     set m [expr {{[info exists lsf(queue_types,$q,memory)] ? $lsf(queue_types,$q,memory) : "-"}}]
     set c [expr {{[info exists lsf(queue_types,$q,cpu)] ? $lsf(queue_types,$q,cpu) : 1}}]
+    set r [expr {{[info exists lsf(queue_types,$q,runtime_limit)] ? $lsf(queue_types,$q,runtime_limit) : "-"}}]
     if {{[info exists lsf(block,$d,$s,memory)]}} {{ set m $lsf(block,$d,$s,memory) }}
     if {{[info exists lsf(block,$d,$s,cpu)]}} {{ set c $lsf(block,$d,$s,cpu) }}
-    puts "$s $q $m $c"
+    if {{[info exists lsf(block,$d,$s,runtime)]}} {{ set r $lsf(block,$d,$s,runtime) }}
+    puts "$s $q $m $c $r"
 }}
 ''')
     res = {}
     for ln in out.splitlines():
-        s, q, m, c = ln.split()
-        res[s] = (q, gb(m) if m != '-' else None, int(c) if c.isdigit() else 1)
+        s, q, m, c, r = ln.split()
+        hrs = None
+        if r != '-':
+            hh, _, mm = r.partition(':')
+            hrs = float(hh) + (float(mm) / 60 if mm else 0)
+        res[s] = (q, gb(m) if m != '-' else None, int(c) if c.isdigit() else 1, hrs)
     return res
 
 
@@ -182,7 +191,7 @@ def run_jobs(run, disc_of):
     user = owner(run)
     out = []
     for r in raw:
-        tier, mem, cpu = req.get(r['stage'], ('-', None, 1))
+        tier, mem, cpu, _lim = req.get(r['stage'], ('-', None, 1, None))
         out.append({'project': project, 'block': block, 'flow': flow, 'phase': e.get('CBFLOW_PROJECT_PHASE', ''),
                     'run': os.path.basename(run), 'user': user, 'tier': tier,
                     'req_gb': r.pop('req_mem_lsf', None) or mem, 'req_cpu': r.pop('req_cpu_lsf', None) or cpu, **r})
@@ -345,9 +354,424 @@ def cmd_apply(a):
     return rc
 
 
+# ── live monitoring: stuck runs and open interactive sessions ───────────────
+def monitor_policy():
+    out = tcl(f'source {{{REGISTRY}}}\nforeach k {{log_stall_min cpu_idle_pct cpu_sample_sec runtime_factor session_idle_hours}} '
+              f'{{ if {{![info exists flow(monitor,$k)]}} {{ puts stderr "flow(monitor,$k) not set ({REGISTRY})"; exit 1 }}; '
+              f'puts "$k $flow(monitor,$k)" }}\n')
+    return {k: float(v) for k, v in (ln.split() for ln in out.splitlines())}
+
+
+def me():
+    sys.path.insert(0, os.path.join(ROOT, 'global', 'utils'))
+    from core import access
+    return access.whoami(), access
+
+
+def scope_projects(a):
+    """(projects, owner filter) — engineers see their own jobs; --project needs read
+    access on it; --all needs cad_admin."""
+    user, access = me()
+    if getattr(a, 'all', False):
+        if 'cad_admin' not in access.roles_of(user):
+            die('--all (company-wide) is for cad_admin; use --project <p> or --mine')
+        return projects(), None
+    if getattr(a, 'project', None):
+        ok, why = access.can('read', a.project, user=user)
+        if not ok:
+            die(f'no read access to {a.project}: {why}')
+        return [a.project], None
+    return projects(), user
+
+
+def all_runs(projs):
+    for p in projs:
+        wa = workarea(p)
+        if not wa or not os.path.isdir(wa):
+            continue
+        for envf in glob.glob(os.path.join(wa, '*', '*_run_*', '.run.cbflow.env')):
+            run = os.path.dirname(envf)
+            e = env_of(run)
+            if e.get('CBFLOW_PROJECT_NAME') == p:
+                yield p, run, e
+
+
+def run_db(run):
+    try:
+        return open(os.path.join(run, '.race_db_pointer')).read().strip()
+    except OSError:
+        return ''
+
+
+def ps_snapshot():
+    """{pid: (ppid, cpu seconds)} of every host process (+ start epochs in PS_START)."""
+    r = subprocess.run(['ps', '-A', '-o', 'pid=,ppid=,time=,lstart='], capture_output=True, text=True)
+    snap = {}
+    for ln in r.stdout.splitlines():
+        p = ln.split()
+        if len(p) < 3:
+            continue
+        try:
+            PS_START[int(p[0])] = datetime.datetime.strptime(' '.join(p[3:8]), '%a %b %d %H:%M:%S %Y').timestamp()
+        except ValueError:
+            pass
+        secs = 0.0
+        tm = p[2]
+        days, _, tm = tm.rpartition('-')
+        for part in tm.split(':'):
+            secs = secs * 60 + float(part)
+        snap[int(p[0])] = (int(p[1]), secs + (int(days) * 86400 if days else 0))
+    return snap
+
+
+PS_START = {}
+PROC_CMDS = []
+
+
+def pid_is_job(pid, start_iso):
+    """The pid is alive AND started no later than the job (a reused pid is not the job)."""
+    if pid not in PS_START:
+        return False
+    try:
+        js = datetime.datetime.fromisoformat(start_iso).timestamp()
+    except ValueError:
+        return True
+    return PS_START[pid] <= js + 60
+
+
+def tree_cpu(snap, pid):
+    kids = collections.defaultdict(list)
+    for p, (pp, _) in snap.items():
+        kids[pp].append(p)
+    tot, todo = 0.0, [pid]
+    while todo:
+        x = todo.pop()
+        if x in snap:
+            tot += snap[x][1]
+        todo += kids.get(x, [])
+    return tot
+
+
+def containers():
+    """[{id, labels, image, created, status, cpu, mem}] of running containers."""
+    r = subprocess.run(['docker', 'ps', '--no-trunc', '--format', '{{json .}}'], capture_output=True, text=True)
+    out = []
+    if r.returncode:
+        return out
+    st = subprocess.run(['docker', 'stats', '--no-stream', '--format', '{{.ID}} {{.CPUPerc}} {{.MemUsage}}'],
+                        capture_output=True, text=True)
+    cpu = {}
+    for ln in st.stdout.splitlines():
+        p = ln.split(None, 2)
+        if len(p) >= 2:
+            cpu[p[0][:12]] = (float(p[1].rstrip('%') or 0), p[2] if len(p) > 2 else '')
+    for ln in r.stdout.splitlines():
+        try:
+            d = json.loads(ln)
+        except ValueError:
+            continue
+        labels = dict(kv.split('=', 1) for kv in (d.get('Labels') or '').split(',') if '=' in kv)
+        c, m = cpu.get(d['ID'][:12], (None, ''))
+        out.append({'id': d['ID'][:12], 'labels': labels, 'image': d.get('Image', ''), 'created': d.get('CreatedAt', ''),
+                    'running_for': d.get('RunningFor', ''), 'cpu': c, 'mem': m})
+    return out
+
+
+def started_epoch(c):
+    s = c['labels'].get('cbflow.started') or ''
+    for fmt, val in (('%Y-%m-%dT%H:%M:%SZ', s), ('%Y-%m-%d %H:%M:%S %z', ' '.join(c['created'].split()[:3]))):
+        try:
+            dt = datetime.datetime.strptime(val, fmt)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=datetime.timezone.utc)
+            return dt.timestamp()
+        except ValueError:
+            continue
+    return None
+
+
+def bjobs(fields, ids=None, all_users=False):
+    import shutil
+    if not shutil.which('bjobs'):
+        return []
+    cmd = ['bjobs', '-o', fields, '-json'] + (['-u', 'all'] if all_users else []) + [str(i) for i in (ids or [])]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    return parse_bjobs_records(r.stdout)
+
+
+def parse_bjobs_records(text):
+    try:
+        return json.loads(text).get('RECORDS') or []
+    except (ValueError, AttributeError):
+        return []
+
+
+def tree_mtime(path, limit=4000):
+    newest, n = 0.0, 0
+    for dp, _, fns in os.walk(path):
+        for fn in fns:
+            try:
+                newest = max(newest, os.path.getmtime(os.path.join(dp, fn)))
+            except OSError:
+                pass
+            n += 1
+            if n > limit:
+                return newest
+    return newest
+
+
+def stage_medians(runs_of_block):
+    """{(stage, job): median runtime_sec} of DONE jobs over the block x flow's runs."""
+    vals = collections.defaultdict(list)
+    for run in runs_of_block:
+        db = run_db(run)
+        if not db:
+            continue
+        try:
+            con = sqlite3.connect(f'file:{db}?mode=ro', uri=True)
+            for st, jn, rt in con.execute("SELECT stage, job_name, runtime_sec FROM jobs WHERE status='DONE' AND runtime_sec > 0"):
+                vals[(st, jn)].append(rt)
+        except sqlite3.Error:
+            pass
+    return {k: sorted(v)[len(v) // 2] for k, v in vals.items() if v}
+
+
+def monitor_rows(a):
+    import socket
+    pol = monitor_policy()
+    _, disc_of = policy()
+    projs, owner_only = scope_projects(a)
+    host = socket.gethostname()
+    now = datetime.datetime.now().timestamp()
+    runs = list(all_runs(projs))
+    by_block = collections.defaultdict(list)
+    for p, run, e in runs:
+        by_block[(p, e.get('CBFLOW_DESIGN_NAME', ''), e.get('CBFLOW_FLOW_TYPE', ''))].append(run)
+    jobs = []
+    for p, run, e in runs:
+        if owner_only and owner(run) != owner_only:
+            continue
+        db = run_db(run)
+        if not db:
+            continue
+        try:
+            con = sqlite3.connect(f'file:{db}?mode=ro', uri=True)
+            rows = con.execute("SELECT job_name, stage, pid, hostname, lsf_job_id, start_time FROM jobs WHERE status='RUNNING'").fetchall()
+        except sqlite3.Error:
+            continue
+        for jn, st, pid, hn, lid, start in rows:
+            jobs.append({'project': p, 'run': run, 'env': e, 'job': jn, 'node': st, 'pid': pid, 'host': hn or '',
+                         'lsf': lid or '', 'start': start or ''})
+    if not jobs:
+        return [], pol
+    ctrs = containers()
+    snap0 = ps_snapshot()
+    PROC_CMDS[:] = subprocess.run(['ps', '-A', '-o', 'command='], capture_output=True, text=True).stdout.splitlines()
+    lsf0 = {r['JOBID']: r for r in bjobs('jobid stat cpu_used run_time', [j['lsf'] for j in jobs if j['lsf']])} \
+        if any(j['lsf'] for j in jobs) else {}
+    import time
+    time.sleep(pol['cpu_sample_sec'])
+    snap1 = ps_snapshot()
+    lsf1 = {r['JOBID']: r for r in bjobs('jobid stat cpu_used run_time', [j['lsf'] for j in jobs if j['lsf']])} \
+        if lsf0 else {}
+    out = []
+    medians = {}
+    for j in jobs:
+        e = j['env']
+        flow, block = e.get('CBFLOW_FLOW_TYPE', ''), e.get('CBFLOW_DESIGN_NAME', '')
+        key = (j['project'], block, flow)
+        if key not in medians:
+            medians[key] = stage_medians(by_block[key])
+        node_dir = os.path.join(j['run'], 'work', flow, j['node'])
+        log_idle_min = (now - tree_mtime(node_dir)) / 60 if os.path.isdir(node_dir) else None
+        try:
+            age_s = now - datetime.datetime.fromisoformat(j['start']).timestamp()
+        except ValueError:
+            age_s = None
+        ctr = [c for c in ctrs if c['labels'].get('cbflow.run') == j['run'] and c['labels'].get('cbflow.node') in (j['node'], '')]
+        alive, cpu = None, None
+        if j['lsf']:
+            r1 = lsf1.get(str(j['lsf'])) or {}
+            alive = r1.get('STAT') in ('RUN', 'PEND', 'PSUSP', 'USUSP', 'SSUSP')
+            try:
+                d_cpu = float(str(r1.get('CPU_USED', '0')).split()[0]) - float(str((lsf0.get(str(j['lsf'])) or {}).get('CPU_USED', '0')).split()[0])
+                cpu = 100 * d_cpu / pol['cpu_sample_sec']
+            except ValueError:
+                cpu = None
+        elif j['host'] in ('', host):
+            # a process of this run: its launch wrapper / xterm (<run>::<node>) / the
+            # docker client mounting the run dir carry the run path or name; the
+            # engine fills pid late, so a pid is only extra proof (and must predate the job)
+            rname = os.path.basename(j['run'])
+            alive = bool(ctr) or any(j['run'] in c or f'{rname}::' in c for c in PROC_CMDS) or \
+                (bool(j['pid']) and pid_is_job(j['pid'], j['start']))
+            cpu = (100 * (tree_cpu(snap1, j['pid']) - tree_cpu(snap0, j['pid'])) / pol['cpu_sample_sec']) if j['pid'] else None
+            ccpu = [c['cpu'] for c in ctr if c['cpu'] is not None]
+            if ccpu:
+                cpu = max(cpu or 0, max(ccpu))
+        med = medians[key].get((j['node'], j['job']))
+        req = requested(j['run'], j['project'], disc_of.get(flow, 'PD'), flow, block, [re.sub(r'\d+$', '', j['node'])])
+        lim_h = next(iter(req.values()))[3] if req else None
+        states, hint = [], ''
+        if alive is False:
+            states.append('ORPHAN')
+            hint = f'process gone but RACE says RUNNING: cd {j["run"]} && cbflow run status; then cbflow run retrace --from {j["node"]}'
+        if alive is None and j['host'] not in ('', host):
+            states.append('REMOTE?')
+            hint = hint or f'running on {j["host"]} — check there'
+        if log_idle_min is not None and log_idle_min >= pol['log_stall_min']:
+            states.append('STALLED')
+        if cpu is not None and alive and cpu < pol['cpu_idle_pct']:
+            states.append('IDLE')
+        if age_s is not None and ((med and age_s > pol['runtime_factor'] * med) or (lim_h and age_s > lim_h * 3600)):
+            states.append('OVERRUN')
+        if ('STALLED' in states or 'IDLE' in states) and not hint:
+            tri = subprocess.run([sys.executable, os.path.join(ROOT, 'global', 'utils', 'commands', 'log_triage.py'),
+                                  '--run', j['run'], '--node', j['node'], '--max-lines', '6'], capture_output=True, text=True)
+            first = next((l.strip() for l in tri.stdout.splitlines() if l.startswith('> ')), '')
+            hint = f'first error: {first[2:][:120]}' if first else f'log idle {log_idle_min:.0f} min, no error yet — look at the node log'
+        if 'OVERRUN' in states and not hint:
+            hint = f'runtime {age_s / 3600:.1f} h vs median {(med or 0) / 3600:.1f} h / limit {lim_h or "-"} h'
+        out.append({'state': '+'.join(states) or 'OK', 'project': j['project'], 'run': os.path.basename(j['run']),
+                    'node': j['job'], 'user': owner(j['run']), 'age_h': round(age_s / 3600, 2) if age_s else None,
+                    'log_idle_min': round(log_idle_min, 1) if log_idle_min is not None else None,
+                    'cpu_pct': round(cpu, 1) if cpu is not None else None, 'hint': hint})
+    rank = lambda r: (r['state'] == 'OK', 'ORPHAN' not in r['state'], 'STALLED' not in r['state'])
+    return sorted(out, key=rank), pol
+
+
+def session_rows(a):
+    pol = monitor_policy()
+    user, access = me()
+    see_all = getattr(a, 'all', False)
+    if see_all and 'cad_admin' not in access.roles_of(user):
+        die('--all sessions is for cad_admin')
+    now = datetime.datetime.now(datetime.timezone.utc).timestamp()
+    rows = []
+    image_repo = 'iic-osic-tools'
+    for c in containers():
+        kind = c['labels'].get('cbflow.kind')
+        if not kind and image_repo not in c['image']:
+            continue                                   # not a CBflow container
+        if kind == 'batch':
+            continue                                   # tool runs belong to the run monitor
+        who = c['labels'].get('cbflow.user', '?')
+        if not see_all and who not in (user, '?'):
+            continue
+        t0 = started_epoch(c)
+        age_h = (now - t0) / 3600 if t0 else None
+        idle = c['cpu'] is not None and c['cpu'] < pol['cpu_idle_pct']
+        state = ('UNKNOWN (no labels — started before the monitor, or not by cbflow-oss)' if not kind else
+                 'ABANDONED?' if age_h is not None and age_h >= pol['session_idle_hours'] and idle else 'OPEN')
+        rows.append({'state': state, 'kind': kind or '?', 'user': who, 'tool': c['labels'].get('cbflow.tool', ''),
+                     'run': os.path.basename(c['labels'].get('cbflow.run', '') or ''), 'age_h': round(age_h, 2) if age_h else None,
+                     'cpu_pct': c['cpu'], 'mem': c['mem'], 'close': f'docker stop {c["id"]}'})
+    # xterm windows of jobs that ended (title "<run>::<node>")
+    r = subprocess.run(['ps', '-A', '-o', 'pid=,etime=,user=,command='], capture_output=True, text=True)
+    runs_by_name = {os.path.basename(run): run for _, run, _ in all_runs(projects())}
+    for ln in r.stdout.splitlines():
+        m = re.match(r'\s*(\d+)\s+(\S+)\s+(\S+)\s+(.*\bxterm\b.*)', ln)
+        if not m:
+            continue
+        mt = re.search(r'-T\s+"?([^\s"]+)::([^\s"]+)', m.group(4))
+        if not mt or (not see_all and m.group(3) != user):
+            continue
+        run = runs_by_name.get(mt.group(1))
+        st = ''
+        if run and run_db(run):
+            try:
+                con = sqlite3.connect(f'file:{run_db(run)}?mode=ro', uri=True)
+                st = (con.execute("SELECT status FROM jobs WHERE stage=? ORDER BY id DESC LIMIT 1", (mt.group(2),)).fetchone() or [''])[0]
+            except sqlite3.Error:
+                pass
+        if st and st != 'RUNNING':
+            rows.append({'state': f'LEFT OPEN (job {st})', 'kind': 'xterm', 'user': m.group(3), 'tool': '', 'run': mt.group(1),
+                         'age_h': None, 'cpu_pct': None, 'mem': '', 'close': f'kill {m.group(1)}'})
+    # LSF interactive / leftover cbflow jobs
+    for rec in bjobs('jobid user stat run_time cpu_used job_name', all_users=see_all):
+        if not str(rec.get('JOB_NAME', '')).startswith('cbflow_') or rec.get('STAT') != 'RUN':
+            continue
+        try:
+            rt = float(str(rec.get('RUN_TIME', '0')).split()[0]); cu = float(str(rec.get('CPU_USED', '0')).split()[0])
+        except ValueError:
+            rt = cu = 0
+        idle = rt > 0 and 100 * cu / rt < pol['cpu_idle_pct']
+        rows.append({'state': 'ABANDONED?' if rt / 3600 >= pol['session_idle_hours'] and idle else 'OPEN', 'kind': 'lsf',
+                     'user': rec.get('USER', ''), 'tool': rec.get('JOB_NAME', ''), 'run': '', 'age_h': round(rt / 3600, 2),
+                     'cpu_pct': round(100 * cu / rt, 1) if rt else None, 'mem': '', 'close': f'bkill {rec.get("JOBID")}'})
+    rows.sort(key=lambda r: (not r['state'].startswith(('ABANDONED', 'LEFT', 'UNKNOWN')), -(r['age_h'] or 0)))
+    return rows, pol
+
+
+def print_monitor(rows, pol, only_findings=False):
+    show = [r for r in rows if r['state'] != 'OK'] if only_findings else rows
+    if not show:
+        if not only_findings:
+            print('no RUNNING jobs in scope')
+        return
+    print(f'running jobs (stall >= {pol["log_stall_min"]:.0f} min log idle, idle < {pol["cpu_idle_pct"]:g}% CPU over '
+          f'{pol["cpu_sample_sec"]:.0f} s, overrun > {pol["runtime_factor"]:g}x median):')
+    print(f'{"state":16s} {"project":9s} {"run":34s} {"node":24s} {"user":9s} {"age h":>6s} {"log idle":>8s} {"cpu %":>6s}  next step')
+    for r in show:
+        print(f'{r["state"]:16s} {r["project"]:9s} {r["run"][:34]:34s} {r["node"][:24]:24s} {r["user"][:9]:9s} '
+              f'{(r["age_h"] if r["age_h"] is not None else 0):6.2f} {(r["log_idle_min"] if r["log_idle_min"] is not None else 0):8.1f} '
+              f'{(r["cpu_pct"] if r["cpu_pct"] is not None else 0):6.1f}  {r["hint"]}')
+
+
+def print_sessions(rows, pol, only_findings=False):
+    show = [r for r in rows if r['state'] != 'OPEN'] if only_findings else rows
+    if not show:
+        if not only_findings:
+            print('no interactive sessions open')
+        return
+    print(f'interactive sessions (abandoned? = open >= {pol["session_idle_hours"]:g} h and < {pol["cpu_idle_pct"]:g}% CPU):')
+    print(f'{"state":20s} {"kind":12s} {"user":9s} {"tool":10s} {"run":30s} {"age h":>6s} {"cpu %":>6s}  close (ask first)')
+    for r in show:
+        print(f'{r["state"][:20]:20s} {r["kind"]:12s} {r["user"][:9]:9s} {r["tool"][:10]:10s} {r["run"][:30]:30s} '
+              f'{(r["age_h"] if r["age_h"] is not None else 0):6.2f} {(r["cpu_pct"] if r["cpu_pct"] is not None else 0):6.1f}  {r["close"]}')
+
+
+def cmd_monitor(a):
+    rows, pol = monitor_rows(a)
+    if a.json:
+        print(json.dumps(rows, indent=1))
+    else:
+        print_monitor(rows, pol)
+    return 0
+
+
+def cmd_sessions(a):
+    rows, pol = session_rows(a)
+    if a.json:
+        print(json.dumps(rows, indent=1))
+    else:
+        print_sessions(rows, pol)
+    return 0
+
+
+def cmd_watch(a):
+    mrows, pol = monitor_rows(a)
+    srows, _ = session_rows(a)
+    bad_m = [r for r in mrows if r['state'] != 'OK']
+    bad_s = [r for r in srows if r['state'] != 'OPEN']
+    print_monitor(mrows, pol, only_findings=True)
+    print_sessions(srows, pol, only_findings=True)
+    if not bad_m and not bad_s:
+        print(f'ok — {len(mrows)} running job(s), {len(srows)} open session(s), nothing stuck or abandoned')
+        return 0
+    return 1
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
+    for name in ('monitor', 'sessions', 'watch'):
+        p = sub.add_parser(name)
+        g = p.add_mutually_exclusive_group()
+        g.add_argument('--project')
+        g.add_argument('--all', action='store_true')
+        g.add_argument('--mine', action='store_true', help='only your own runs / sessions (the default)')
+        p.add_argument('--json', action='store_true')
     for name in ('jobs', 'stats', 'recommend', 'apply'):
         p = sub.add_parser(name)
         g = p.add_mutually_exclusive_group(required=True)
@@ -368,7 +792,8 @@ def main():
     a = ap.parse_args()
     if not hasattr(a, 'all'):
         a.all = False
-    return {'jobs': cmd_jobs, 'stats': cmd_stats, 'recommend': cmd_recommend, 'apply': cmd_apply}[a.cmd](a)
+    return {'jobs': cmd_jobs, 'stats': cmd_stats, 'recommend': cmd_recommend, 'apply': cmd_apply,
+            'monitor': cmd_monitor, 'sessions': cmd_sessions, 'watch': cmd_watch}[a.cmd](a)
 
 
 if __name__ == '__main__':

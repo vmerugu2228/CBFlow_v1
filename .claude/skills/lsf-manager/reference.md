@@ -41,6 +41,36 @@ Policy keys (`global/config/flow/v1.0.0/flow_registry.tcl`):
   sourced last).
 - To restore the tier default, remove the key with config-manager.
 
+## Monitoring
+- **Containers:** cbflow-oss labels every container with `cbflow.kind`
+  (batch | gui | interactive), `cbflow.user`, `cbflow.tool`, `cbflow.run`,
+  `cbflow.node` and `cbflow.started`.
+- **monitor:**
+  - **Scope:** RACE `jobs` rows with status RUNNING, in the runs of the
+    projects in scope.
+  - **Liveness:**
+    - **Local:** a labelled container for the run, a process whose command line
+      carries the run path or `<run>::`, or the recorded pid (only when that
+      process started no later than the job; a reused pid doesn't count).
+    - **LSF:** `bjobs` STAT.
+  - **CPU:** sampled once over `cpu_sample_sec` for all jobs (`ps` tree / `docker
+    stats` / bjobs CPU_USED delta).
+  - **Log idle:** the newest file under `work/<FLOW>/<node>/`.
+- **sessions:**
+  - Containers with kind gui / interactive.
+  - Unlabelled containers of the tool image.
+  - xterm wrappers whose RACE job ended.
+  - LSF `cbflow_*` jobs.
+- **Thresholds** (`flow_registry.tcl`):
+
+  | Key | Value |
+  |---|---|
+  | `flow(monitor,log_stall_min)` | 60 |
+  | `flow(monitor,cpu_idle_pct)` | 2 |
+  | `flow(monitor,cpu_sample_sec)` | 10 |
+  | `flow(monitor,runtime_factor)` | 3 |
+  | `flow(monitor,session_idle_hours)` | 4 |
+
 ## Limits
 - **Local measurement** covers the tool process tree inside the container, not
   the CBflow launcher or Python helpers.
