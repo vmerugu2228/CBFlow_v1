@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Floorplan inputs of a CBflow block (open-source flow) for the floorplan skill.
 
-    fp_inputs.py <block> [--phase P1] [--uc <uc_FP_*.tcl>] [--fp-run <FP run dir>] [-o out.json]
+    fp_inputs.py <block> [--phase P1] [--project <p>] [--uc <uc_FP_*.tcl>] [--fp-run <FP run dir>] [-o out.json]
 
+Paths come from the block's project (project(workarea_path), project(release,path)).
 Collects (read-only):
-  uc        the block's FP user_config (workarea/<block>/uc_FP_openroad_<phase>.tcl,
+  uc        the block's FP user_config (<workarea>/<block>/uc_FP_openroad_<phase>.tcl,
             else uc_FP_openroad.tcl): SYNTH release tag, lib tag, current FP keys
   synth     the SYNTH release's synthesis_stat.rpt: std-cell area / cells /
             ports / port bits, child-module and memory instances (area unknown
@@ -188,26 +189,53 @@ def lef_dirs(path):
     return out
 
 
+def project_paths(block, project):
+    """(project, workarea root, release root) from the project's configs (global identity +
+    discipline overlays): project(workarea_path), project(release,path). Without --project,
+    the project whose design_hierarchy has the block."""
+    names = [project] if project else sorted(os.listdir(os.path.join(ROOT, 'global', 'config', 'project')))
+    found = []
+    for p in names:
+        g = os.path.join(ROOT, 'global', 'config', 'project', p, 'v1.0.0', f'{p}_config.tcl')
+        if not os.path.isfile(g):
+            continue
+        ov = sorted(glob.glob(os.path.join(ROOT, '*', 'config', 'project', p, 'v1.0.0', f'{p}_*_config.tcl')))
+        srcs = ' '.join('{%s}' % f for f in [g] + ov)
+        r = subprocess.run(['tclsh'], capture_output=True, text=True, input=(
+            f'foreach f {{{srcs}}} {{ catch {{ source $f }} }}\n'
+            'if {![info exists project(design_hierarchy)] || ![info exists project(workarea_path)]} exit\n'
+            f'if {{![dict exists $project(design_hierarchy) {block}]}} exit\n'
+            'puts "$project(workarea_path)\\t$project(release,path)"\n'))
+        if r.stdout.strip():
+            found.append((p, *r.stdout.strip().split('\t')))
+    if len(found) != 1:
+        sys.exit(f'fp_inputs: block {block} is in {len(found)} projects ({[f[0] for f in found]}): pass --project')
+    return found[0]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('block')
     ap.add_argument('--phase', default='')
+    ap.add_argument('--project', help='the block\'s project (default: the project whose hierarchy has the block)')
     ap.add_argument('--uc')
     ap.add_argument('--fp-run', help='FP run whose resolved config gives the tech values (default: newest FP run of the project)')
     ap.add_argument('-o', '--output')
     a = ap.parse_args()
-    wa = os.path.join(ROOT, 'workarea', a.block)
+    project, wa_root, rel_root = project_paths(a.block, a.project)
+    wa = os.path.join(wa_root, a.block)
     uc_path = a.uc or next((p for p in (os.path.join(wa, f'uc_FP_openroad_{a.phase}.tcl'), os.path.join(wa, 'uc_FP_openroad.tcl'))
                             if a.phase and os.path.isfile(p) or os.path.isfile(p)), '')
     uc = tcl_sets(uc_path)
     phase = a.phase or uc.get('project(phase)', '')
     # tech / project / fp from a resolved FP run (same tech for every block)
     runs = [a.fp_run] if a.fp_run else sorted(
-        glob.glob(os.path.join(ROOT, 'workarea', a.block, f'{phase}_run_FP_*')) +
-        glob.glob(os.path.join(ROOT, 'workarea', '*', '*_run_FP_*')), key=os.path.getmtime, reverse=True)
+        glob.glob(os.path.join(wa, f'{phase}_run_FP_*')) +
+        glob.glob(os.path.join(wa_root, '*', '*_run_FP_*')), key=os.path.getmtime, reverse=True)
     run = next((r for r in runs if os.path.isfile(os.path.join(r, 'work', 'FP', 'floorplan1', 'run', 'config.tcl'))), '')
     if not run:
-        sys.exit('fp_inputs: no FP run with a resolved floorplan1 config found (create one FP run of the project first)')
+        sys.exit(f'fp_inputs: no FP run of {project} with a resolved floorplan1 config under {wa_root} '
+                 '(create one FP run of the project first)')
     cfg = resolved(run, 'floorplan1')
     g = lambda k, d='': cfg.get(k, d)
     stack = g('project(metal_stack)')
@@ -247,8 +275,15 @@ def main():
     dl2 = {b for b, e in hd.items() if tcl_list(tcl_dict(e).get('children', ''))}
     # SYNTH release
     stag = uc.get('fp(input,release_tag)', '')
-    rel = os.path.join(ROOT, 'test_releases', phase, a.block, 'SYNTH', stag)
-    synth = synth_stat(os.path.join(rel, 'reports', 'synthesis_stat.rpt'), a.block)
+    if not stag:
+        sys.exit(f'fp_inputs: {uc_path or "the FP user config"} sets no fp(input,release_tag) — the SYNTH release to floorplan')
+    rel = os.path.join(rel_root, phase, a.block, 'SYNTH', stag)
+    stat_rpt = os.path.join(rel, 'reports', 'synthesis_stat.rpt')
+    if not os.path.isfile(stat_rpt):
+        # without the cell list every hard macro would look like an unknown child
+        sys.exit(f'fp_inputs: no SYNTH release report {stat_rpt} (fp(input,release_tag) {stag} in {uc_path}) — '
+                 f'releases there: {", ".join(sorted(os.listdir(os.path.dirname(rel)))) if os.path.isdir(os.path.dirname(rel)) else "none"}')
+    synth = synth_stat(stat_rpt, a.block)
     mem = os.path.join(rel, 'reports', 'synthesis_memory.rpt')
     if os.path.isfile(mem):
         mm = re.search(r'Memories inferred[^:]*:\s*(\d+)', open(mem).read())
@@ -260,14 +295,26 @@ def main():
     insts = netlist_insts(netlist, children + list(synth.get('macro_cells', {})))
     # child views from this block's library tag (its user_config's lib_config_tag)
     tag = uc.get('project(lib_config_tag)', '') or g('project(lib_config_tag)')
-    bc = next(iter(glob.glob(os.path.join(g('project(lib_tag_root)'), '*', tag, 'blocks_config.tcl'))), '')
-    tagdir = os.path.dirname(bc)
+    # base tag <root>/<tech>/<TAG>/ or project tag <root>/<tech>/projects/<project>/<TAG>/
+    ltr = g('project(lib_tag_root)')
+    pats = [os.path.join(ltr, '*', tag, 'lib_config.tcl'), os.path.join(ltr, '*', 'projects', project, tag, 'lib_config.tcl')]
+    tagdir = os.path.dirname(next(iter(glob.glob(pats[0]) + glob.glob(pats[1])), ''))
+    if not tag or not tagdir:
+        sys.exit(f'fp_inputs: library tag {tag or "(project(lib_config_tag) unset)"} not found — looked for {pats[0]} '
+                 f'(base tag) and {pats[1]} (project tag)')
+    bc = os.path.join(tagdir, 'blocks_config.tcl') if tagdir else ''     # absent in a tag without blocks
     sub = lambda v: v.replace('$_lib_tag_dir', tagdir).replace('${_lib_tag_dir}', tagdir)
     blk = {k: sub(v) for k, v in tcl_sets(bc).items()}
     libc = {k: sub(v) for k, v in tcl_sets(os.path.join(tagdir, 'lib_config.tcl')).items()}
-    _lt = sub(open(os.path.join(tagdir, 'lib_config.tcl')).read()) if os.path.isfile(os.path.join(tagdir, 'lib_config.tcl')) else ''
-    _ml = re.search(r'^\s*set\s+tech\(lef,memory\)\s+(.*)$', _lt, re.M)
-    mem_lefs = re.findall(r'(/[^\s"\]]+?\.lef)', _ml.group(1)) if _ml else []
+    # memory LEFs: source the tag's lib_config.tcl (a project tag sources its base tag there)
+    mem_lefs = []
+    if os.path.isfile(os.path.join(tagdir, 'lib_config.tcl')):
+        rm = subprocess.run(['tclsh'], capture_output=True, text=True, input=(
+            f'array set project {{}}\nsource {{{os.path.join(tagdir, "lib_config.tcl")}}}\n'
+            'if {[info exists tech(lef,memory)]} { puts [join $tech(lef,memory) \\n] }\n'))
+        if rm.returncode:
+            sys.exit(f'fp_inputs: sourcing {os.path.join(tagdir, "lib_config.tcl")} failed: {rm.stderr.strip()[-400:]}')
+        mem_lefs = [l for l in rm.stdout.split() if l.endswith('.lef')]
     # yosys lists memory macros like child blocks (area unknown): split them
     mem_masters = {os.path.splitext(os.path.basename(l))[0] for l in mem_lefs}
     for mc in [c for c in children if c in mem_masters]:
@@ -275,12 +322,20 @@ def main():
         children.remove(mc)
     for c in children:
         lef = blk.get(f'tech(block,{c},lef)', '')
+        if not lef and ('sram' in c.lower() or 'macro' in c.lower()):
+            sys.exit(f'fp_inputs: {c} looks like a memory macro but library tag {tag} has no memory LEF for it '
+                     f'(tech(lef,memory): {", ".join(os.path.basename(l) for l in mem_lefs) or "none"}) — '
+                     f'library-manager add --category memory, or check the tag\'s base ({libc.get("tech(lib_base_tag)", "-")})')
         if not lef:
             print(f'fp_inputs: WARNING: no LEF for child {c} in library tag {tag} ({bc})', file=sys.stderr)
         info = lef_macro(lef, c)
         macros.append({'master': c, 'kind': 'block', 'instances': insts.get(c, []), 'dl2': c in dl2, **info})
     for mc in synth.get('macro_cells', {}):
-        lef = next((l for l in mem_lefs if mc in os.path.basename(l)), mem_lefs[0] if mem_lefs else '')
+        # exact master name — never another memory's LEF
+        lef = next((l for l in mem_lefs if os.path.splitext(os.path.basename(l))[0] == mc), '')
+        if not lef:
+            sys.exit(f'fp_inputs: memory {mc} has no LEF in library tag {tag} (tech(lef,memory): '
+                     f'{", ".join(os.path.basename(l) for l in mem_lefs) or "none"})')
         macros.append({'master': mc, 'kind': 'memory', 'instances': insts.get(mc, []), 'dl2': False, **lef_macro(lef, mc)})
     doc = {'block': a.block, 'phase': phase, 'uc': uc_path, 'lib_tag': tag, 'blocks_config': bc,
            'uc_fp': {k: v for k, v in uc.items() if k.startswith('fp(oss,') or k.startswith('project(pdn')},
