@@ -421,123 +421,148 @@ proc handler_validate {run_dir flow_type node_name stage_name test_mode} {
         return
     }
 
-    # Production mode — actually validate. Prior behavior was a silent
-    # no-op that printed "validation passed" without verifying anything,
-    # so a tool that returned exit 0 but produced no artifacts (license
-    # unavailable, warnings swallowed, config error the tool didn't
-    # escalate) would still mark the stage clean. Enforce two contracts:
-    #
-    #   1. Every path listed in <flow>(mandatory_outputs,<stage>) exists
-    #      and is non-empty.
-    #   2. The stage's outputs/ directory contains at least one file.
-    #
-    # Either check failing exits with a non-zero code so the DAG surfaces
-    # it as a real failure, not a phantom pass.
+    # Production mode — the node counts as finished only when every contract
+    # holds; all results go to <node>_validate.json first, then a failure exits 1:
+    #   1. <flow>(mandatory_outputs,<node|stage>) exist and are non-empty
+    #   2. outputs/ (when the stage has one) holds at least one file
+    #   3. the node's tool logs: a log that ran flow procedures ends with
+    #      "All flow procedures completed", and holds no error line
+    #      (flow(validate,error_patterns)) other than allowed codes
+    #      (flow(validate,allow_errors) + <flow>(validate,allow_errors))
+    #   4. every tool run of the node exited 0 (<log>.rusage, cbflow-oss)
     set flow_lower [string tolower $flow_type]
-    set outputs_dir "$run_dir/work/$flow_type/$node_name/outputs"
+    set node_dir "$run_dir/work/$flow_type/$node_name"
+    set outputs_dir "$node_dir/outputs"
+    set checks {}
+    set fails 0
+    proc _hv_add {name ok detail} {
+        upvar 1 checks checks fails fails
+        lappend checks [list $name [expr {$ok ? "PASS" : "FAIL"}] $detail]
+        if {!$ok} { incr fails }
+    }
 
-    # ── Contract 1: mandatory_outputs listed in node_config ──────────────
-    #
-    # Harden against the SYNTH_PNR-style misconfiguration where a flow
-    # declared execution stages but NO `<flow>(mandatory_outputs,…)` —
-    # Contract 1 silently skipped (info exists → false) and Contract 2
-    # fell back to "outputs/ non-empty", which a stub log file satisfied.
-    #
-    # Key resolution: configs use the NODE-NAME convention (synthesis1,
-    # timing1, place1 — with the numeric suffix). handler_dispatch
-    # passes both stage_name ("synthesis") and node_name ("synthesis1").
-    # Try node_name FIRST (the authoritative key per every shipped
-    # node_config), then fall back to stage_name for flows that may
-    # declare under the bare form.
-    #
-    # Severity: WARN on missing declaration, not exit 1. A hard-error
-    # would block every production run of every flow whose configs
-    # haven't been backfilled with mandatory_outputs yet — most SYNTH_PNR,
-    # FCFP, CLP, LEC, STA, EMIR, FP, PNR, PV, POPT, ECO stages. The
-    # warning still surfaces the config gap at run-visible level without
-    # breaking the pipeline. Once the shipped node_configs are backfilled
-    # across all 24 flows, promote the warn to a hard error.
+    # ── Contract 1: mandatory outputs ────────────────────────────────────
     set _mand_key "mandatory_outputs,$node_name"
     set _is_declared [info exists ::${flow_lower}($_mand_key)]
-    if {!$_is_declared} {
-        # Fall back to stage_name (legacy / future bare-form configs).
-        set _mand_key_fallback "mandatory_outputs,$stage_name"
-        if {[info exists ::${flow_lower}($_mand_key_fallback)]} {
-            set _mand_key $_mand_key_fallback
-            set _is_declared 1
-        }
+    if {!$_is_declared && [info exists ::${flow_lower}(mandatory_outputs,$stage_name)]} {
+        set _mand_key "mandatory_outputs,$stage_name"
+        set _is_declared 1
     }
-    set missing_mand [list]
     set _is_inputs_stage [expr {$stage_name eq "inputs" || $stage_name eq "input"}]
     set _is_reporting_stage 0
     if {[info exists ::${flow_lower}(reporting_stages)]} {
         set _reporting_list [set ::${flow_lower}(reporting_stages)]
-        if {[lsearch -exact $_reporting_list $stage_name] >= 0 ||
-            [lsearch -exact $_reporting_list $node_name] >= 0} {
+        if {[lsearch -exact $_reporting_list $stage_name] >= 0 || [lsearch -exact $_reporting_list $node_name] >= 0} {
             set _is_reporting_stage 1
         }
     }
     if {!$_is_declared && !$_is_inputs_stage && !$_is_reporting_stage} {
-        puts "WARN: $stage_name validation — mandatory_outputs NOT declared"
-        puts "      Expected: ${flow_lower}(mandatory_outputs,$node_name) {<gold-artifact-paths>}"
-        puts "      Add to the appropriate <FLOW>_config.tcl under:"
-        puts "        PD/config/flow/v1.0.0/node_configs/   (PD discipline)"
-        puts "        DFT/config/flow/v1.0.0/node_configs/  (DFT discipline)"
-        puts "        DV/config/flow/v1.0.0/node_configs/   (DV discipline)"
-        puts "      Falling back to Contract 2 (outputs/ non-empty) only."
+        puts "WARN: $stage_name validation — ${flow_lower}(mandatory_outputs,$node_name) not declared;"
+        puts "      only outputs/ non-empty, the logs and the exit status are checked"
     }
     if {$_is_declared} {
-        set _mand_list [set ::${flow_lower}($_mand_key)]
-        # Empty list == explicit "no file-level enforcement for this
-        # stage" (e.g. STA timing1 writes reports/, not outputs/).
-        # Allowed by design.
-        foreach _rel_path $_mand_list {
-            # Path may be absolute, run-relative, or under outputs/.
-            set _candidates [list \
-                $_rel_path \
-                "$run_dir/$_rel_path" \
-                "$outputs_dir/$_rel_path" \
-                "$run_dir/work/$flow_type/$node_name/$_rel_path"]
+        set missing_mand {}
+        foreach _rel_path [set ::${flow_lower}($_mand_key)] {
             set _found ""
-            foreach _c $_candidates {
-                if {[file exists $_c] && [file size $_c] > 0} {
-                    set _found $_c; break
-                }
+            foreach _c [list $_rel_path "$run_dir/$_rel_path" "$outputs_dir/$_rel_path" "$node_dir/$_rel_path"] {
+                if {[file exists $_c] && [file size $_c] > 0} { set _found $_c; break }
             }
-            if {$_found eq ""} {
-                lappend missing_mand $_rel_path
-            }
+            if {$_found eq ""} { lappend missing_mand $_rel_path }
         }
+        _hv_add mandatory_outputs [expr {[llength $missing_mand] == 0}] \
+            [expr {[llength $missing_mand] ? "missing / empty: [join $missing_mand {, }] (${flow_lower}($_mand_key))" : "[llength [set ::${flow_lower}($_mand_key)]] declared, all present"}]
     }
 
-    if {[llength $missing_mand] > 0} {
-        puts "ERROR: $stage_name validation FAILED — mandatory outputs missing or empty:"
-        foreach _p $missing_mand {
-            puts "  · $_p"
-        }
-        puts "       (declared in ${flow_lower}($_mand_key))"
-        puts "       Check the run subnode log for silent tool failure:"
-        puts "         $run_dir/work/$flow_type/$node_name/run/${node_name}.log"
-        exit 1
-    }
-
-    # ── Contract 2: outputs/ dir has at least one file ───────────────────
-    # Only enforced for stages that have an outputs/ directory (execution
-    # stages). Release/reporting stages that write to reports/ instead of
-    # outputs/ are exempt when outputs/ doesn't exist.
+    # ── Contract 2: outputs/ non-empty ───────────────────────────────────
     if {[file isdirectory $outputs_dir]} {
         set _n [llength [glob -nocomplain "$outputs_dir/*"]]
-        if {$_n == 0} {
-            puts "ERROR: $stage_name validation FAILED — outputs/ is empty"
-            puts "       $outputs_dir"
-            puts "       The run subnode completed but produced no artifacts."
-            puts "       Check for silent tool failure in:"
-            puts "         $run_dir/work/$flow_type/$node_name/run/${node_name}.log"
-            exit 1
-        }
+        _hv_add outputs_dir [expr {$_n > 0}] [expr {$_n ? "$_n file(s)" : "outputs/ is empty — the tool produced no artifacts"}]
     }
 
-    puts "INFO: $stage_name validation passed ([llength $missing_mand] missing, outputs OK)"
+    # ── Contract 3: tool logs (node log + per-scenario subnode logs) ─────
+    # flow(validate,*) live in the global registry, which a node's generated
+    # config.tcl does not carry: read them from the registry when unset
+    if {![info exists ::flow(validate,error_patterns)]} {
+        if {![info exists ::env(FLOW_DIR)] || ![info exists ::env(FLOW_CONFIG_VERSION)]} {
+            error "handler_validate: FLOW_DIR / FLOW_CONFIG_VERSION not set — cannot read flow(validate,*) from flow_registry.tcl"
+        }
+        set _reg "$::env(FLOW_DIR)/global/config/flow/$::env(FLOW_CONFIG_VERSION)/flow_registry.tcl"
+        set _ri [interp create]
+        $_ri eval {proc exit args {}}
+        catch { $_ri eval [list source $_reg] }
+        foreach _k {validate,error_patterns validate,allow_errors} {
+            if {[$_ri eval [list info exists flow($_k)]]} { set ::flow($_k) [$_ri eval [list set flow($_k)]] }
+        }
+        interp delete $_ri
+    }
+    set _pats [expr {[info exists ::flow(validate,error_patterns)] ? $::flow(validate,error_patterns) : {}}]
+    if {![llength $_pats]} { error "flow(validate,error_patterns) is not set (flow_registry.tcl)" }
+    set _allow [expr {[info exists ::flow(validate,allow_errors)] ? $::flow(validate,allow_errors) : {}}]
+    if {[info exists ::${flow_lower}(validate,allow_errors)]} { lappend _allow {*}[set ::${flow_lower}(validate,allow_errors)] }
+    set _logs {}
+    foreach _l [concat [glob -nocomplain "$node_dir/run/*.log"] [glob -nocomplain "$node_dir/*/run/*.log"]] {
+        # the engine's own wrapper logs (setup / run / validate / finish) are not tool logs
+        if {[regexp {_(setup|run|validate|finish)\.log$} $_l]} continue
+        lappend _logs $_l
+    }
+    foreach _l $_logs {
+        set _fh [open $_l r]; set _txt [read $_fh]; close $_fh
+        set _short [file tail $_l]
+        if {[string first "Executing flow procedure" $_txt] >= 0} {
+            _hv_add "completed:$_short" [expr {[string first "All flow procedures completed" $_txt] >= 0}] \
+                [expr {[string first "All flow procedures completed" $_txt] >= 0 ? "all flow procedures completed" :
+                       "flow procedures started but did not complete — the tool stopped part-way"}]
+        }
+        set _errs {}
+        foreach _line [split $_txt "\n"] {
+            foreach _p $_pats {
+                if {[regexp -- $_p $_line]} {
+                    set _code ""
+                    regexp {\[ERROR ([A-Z]+-[0-9]+)\]} $_line -> _code
+                    if {$_code ne "" && [lsearch -exact $_allow $_code] >= 0} break
+                    lappend _errs [string range [string trim $_line] 0 159]
+                    break
+                }
+            }
+        }
+        set _uniq [lsort -unique $_errs]
+        _hv_add "errors:$_short" [expr {[llength $_errs] == 0}] \
+            [expr {[llength $_errs] ? "[llength $_errs] error line(s): [join [lrange $_uniq 0 2] { | }]" : "no error lines"}]
+    }
+
+    # ── Contract 4: every tool run exited 0 (cbflow-oss <log>.rusage) ────
+    foreach _r [concat [glob -nocomplain "$node_dir/run/*.rusage"] [glob -nocomplain "$node_dir/*/run/*.rusage"]] {
+        set _fh [open $_r r]; set _rt [read $_fh]; close $_fh
+        set _ex 0
+        regexp {Exit status:\s*([0-9]+)} $_rt -> _ex
+        _hv_add "exit:[file tail $_r]" [expr {$_ex == 0}] "tool exit status $_ex"
+    }
+
+    # ── report, then the verdict ─────────────────────────────────────────
+    set _rep "$node_dir/run/${node_name}_validate.json"
+    catch {
+        set _items {}
+        foreach _c $checks {
+            lassign $_c _n _s _d
+            lappend _items [format {{"check": "%s", "status": "%s", "detail": "%s"}} \
+                [string map {\\ \\\\ \" \\\"} $_n] $_s [string map {\\ \\\\ \" \\\" "\n" " " "\t" " "} $_d]]
+        }
+        set _fh [open $_rep w]
+        puts $_fh [format {{"node": "%s", "flow": "%s", "verdict": "%s", "checked_at": "%s", "checks": [%s]}} \
+            $node_name $flow_type [expr {$fails ? "FAIL" : "PASS"}] [clock format [clock seconds] -format {%Y-%m-%dT%H:%M:%S}] \
+            [join $_items ", "]]
+        close $_fh
+    }
+    foreach _c $checks {
+        lassign $_c _n _s _d
+        puts [format "  %-4s %-34s %s" $_s $_n $_d]
+    }
+    if {$fails} {
+        puts "ERROR: $stage_name validation FAILED — $fails check(s); report $_rep"
+        puts "       first error + context: global/utils/commands/log_triage.py --run $run_dir --node $node_name"
+        exit 1
+    }
+    puts "INFO: $stage_name validation passed — [llength $checks] check(s) ($_rep)"
 }
 
 # ── Timestamp helper (used by inputs handlers for *_info.tcl stamps) ─────────

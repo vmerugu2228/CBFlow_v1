@@ -248,6 +248,23 @@ set flow(monitor,cpu_idle_pct)        2
 set flow(monitor,cpu_sample_sec)      10
 set flow(monitor,runtime_factor)      3
 set flow(monitor,session_idle_hours)  4
+
+# Node validation (handler_validate, production runs): a line matching any of
+# these in a node's tool log fails the node, unless its tool code is in
+# flow(validate,allow_errors) or <flow>(validate,allow_errors) (both explicit,
+# default none). A log that ran flow procedures must also end with
+# "All flow procedures completed", and every tool run must exit 0 (.rusage).
+set flow(validate,error_patterns) {
+    {^\[ERROR [A-Z]+-[0-9]+\]}
+    {^Error: }
+    {^ERROR: }
+    {^%Error}
+    {Traceback \(most recent call last\)}
+    {^\s*while executing$}
+    {child process exited abnormally}
+    {Segmentation fault}
+}
+set flow(validate,allow_errors) {}
 # cbflow flow release cleanup (dry run unless --apply). Never removed:
 # candidates (pinned / latest), published releases, library-tag sources,
 # releases a kept release consumed.

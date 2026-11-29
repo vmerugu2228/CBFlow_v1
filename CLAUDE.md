@@ -165,7 +165,11 @@ Three independent gates guard against a run silently completing "clean" when the
 
 1. **`start_run.py::_preflight_launch_bins`** — `workspace create` errors + cleans up partial run dir if `use_lsf=true`/bsub missing or `use_xterm=true`/xterm missing.
 2. **`launch_utils.tcl::submit_job` (xterm branch)** — validates `$DISPLAY` + wrapper executable, runs xterm synchronously (removed fire-and-forget `&`), catches non-zero exit.
-3. **`handler_common.tcl::handler_validate`** (production mode only) — enforces `<flow>(mandatory_outputs,<stage>)` exists+non-empty AND `outputs/` dir has ≥1 file. Test-mode short-circuits before these checks so the E2E suite is unaffected.
+3. **`handler_common.tcl::handler_validate`** (production mode only) — a node is finished only when: `<flow>(mandatory_outputs,<node>)`
+   exist and are non-empty; `outputs/` has ≥1 file; every tool log that ran flow procedures ends with "All flow procedures
+   completed" and has no error line (`flow(validate,error_patterns)`, except codes in `flow(validate,allow_errors)` /
+   `<flow>(validate,allow_errors)`, none by default); every tool run exited 0 (`<log>.rusage`). Results →
+   `work/<FLOW>/<node>/run/<node>_validate.json`. Test-mode short-circuits before these checks so the E2E suite is unaffected.
 
 ## Config Architecture
 
