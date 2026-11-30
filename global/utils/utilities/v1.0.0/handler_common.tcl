@@ -440,6 +440,11 @@ proc handler_validate {run_dir flow_type node_name stage_name test_mode} {
         lappend checks [list $name [expr {$ok ? "PASS" : "FAIL"}] $detail]
         if {!$ok} { incr fails }
     }
+    # a waived finding: reported, does not fail the node
+    proc _hv_waived {name detail} {
+        upvar 1 checks checks
+        lappend checks [list $name "WAIVED" $detail]
+    }
 
     # ── Contract 1: mandatory outputs ────────────────────────────────────
     set _mand_key "mandatory_outputs,$node_name"
@@ -499,6 +504,31 @@ proc handler_validate {run_dir flow_type node_name stage_name test_mode} {
     if {![llength $_pats]} { error "flow(validate,error_patterns) is not set (flow_registry.tcl)" }
     set _allow [expr {[info exists ::flow(validate,allow_errors)] ? $::flow(validate,allow_errors) : {}}]
     if {[info exists ::${flow_lower}(validate,allow_errors)]} { lappend _allow {*}[set ::${flow_lower}(validate,allow_errors)] }
+    # Waivers: global/config/flow/<ver>/validate_waivers.tcl (flow(validate,waivers)),
+    # read like the registry when the node's configs do not carry it
+    if {![info exists ::flow(validate,waivers)] && [info exists ::env(FLOW_DIR)] && [info exists ::env(FLOW_CONFIG_VERSION)]} {
+        set _wf "$::env(FLOW_DIR)/global/config/flow/$::env(FLOW_CONFIG_VERSION)/validate_waivers.tcl"
+        if {[file exists $_wf]} {
+            set _wi [interp create]
+            $_wi eval {proc exit args {}}
+            if {[catch { $_wi eval [list source $_wf] } _we]} { error "validate_waivers.tcl: $_we" }
+            if {[$_wi eval {info exists flow(validate,waivers)}]} { set ::flow(validate,waivers) [$_wi eval {set flow(validate,waivers)}] }
+            interp delete $_wi
+        }
+    }
+    # this node's waivers: flow type and stage / node name match the entry's globs
+    set _waivers {}
+    foreach _w [expr {[info exists ::flow(validate,waivers)] ? $::flow(validate,waivers) : {}}] {
+        if {[catch {dict size $_w}] || (![dict exists $_w code] && ![dict exists $_w pattern])} {
+            error "flow(validate,waivers): entry needs code or pattern: $_w"
+        }
+        set _fok 0; set _sok 0
+        foreach _g [expr {[dict exists $_w flows] ? [dict get $_w flows] : "*"}] { if {[string match $_g $flow_type]} { set _fok 1 } }
+        foreach _g [expr {[dict exists $_w stages] ? [dict get $_w stages] : "*"}] {
+            if {[string match $_g $stage_name] || [string match $_g $node_name]} { set _sok 1 }
+        }
+        if {$_fok && $_sok} { lappend _waivers $_w }
+    }
     set _logs {}
     foreach _l [concat [glob -nocomplain "$node_dir/run/*.log"] [glob -nocomplain "$node_dir/*/run/*.log"]] {
         # the engine's own wrapper logs (setup / run / validate / finish) are not tool logs
@@ -513,21 +543,44 @@ proc handler_validate {run_dir flow_type node_name stage_name test_mode} {
                 [expr {[string first "All flow procedures completed" $_txt] >= 0 ? "all flow procedures completed" :
                        "flow procedures started but did not complete — the tool stopped part-way"}]
         }
+        # every error line is reported: failing ones, and waived ones with the waiver's reason
         set _errs {}
+        set _waived {}
         foreach _line [split $_txt "\n"] {
             foreach _p $_pats {
                 if {[regexp -- $_p $_line]} {
                     set _code ""
                     regexp {\[ERROR ([A-Z]+-[0-9]+)\]} $_line -> _code
-                    if {$_code ne "" && [lsearch -exact $_allow $_code] >= 0} break
-                    lappend _errs [string range [string trim $_line] 0 159]
+                    set _t [string range [string trim $_line] 0 159]
+                    if {$_code ne "" && [lsearch -exact $_allow $_code] >= 0} {
+                        dict lappend _waived $_t "allowed (validate,allow_errors)"
+                        break
+                    }
+                    set _hit ""
+                    foreach _w $_waivers {
+                        if {([dict exists $_w code] && $_code eq [dict get $_w code]) ||
+                            ([dict exists $_w pattern] && [regexp -- [dict get $_w pattern] $_line])} {
+                            set _hit "waiver [expr {[dict exists $_w code] ? [dict get $_w code] : [dict get $_w pattern]}] ([expr {[dict exists $_w owner] ? [dict get $_w owner] : {?}}] [expr {[dict exists $_w added] ? [dict get $_w added] : {}}]): [expr {[dict exists $_w reason] ? [dict get $_w reason] : {}}]"
+                            break
+                        }
+                    }
+                    if {$_hit ne ""} { dict lappend _waived $_t $_hit } else { lappend _errs $_t }
                     break
                 }
             }
         }
-        set _uniq [lsort -unique $_errs]
+        # unique lines with their counts
+        set _ec [dict create]
+        foreach _e $_errs { dict incr _ec $_e }
+        set _ed {}
+        dict for {_e _n} $_ec { lappend _ed [expr {$_n > 1 ? "$_e (x$_n)" : $_e}] }
         _hv_add "errors:$_short" [expr {[llength $_errs] == 0}] \
-            [expr {[llength $_errs] ? "[llength $_errs] error line(s): [join [lrange $_uniq 0 2] { | }]" : "no error lines"}]
+            [expr {[llength $_errs] ? "[llength $_errs] error line(s): [join $_ed { | }]" : "no error lines"}]
+        if {[dict size $_waived]} {
+            set _wd {}
+            dict for {_e _why} $_waived { lappend _wd "$_e (x[llength $_why]) — [lindex $_why 0]" }
+            _hv_waived "waived:$_short" "[join $_wd { | }]"
+        }
     }
 
     # ── Contract 4: every tool run exited 0 (cbflow-oss <log>.rusage) ────
@@ -549,13 +602,13 @@ proc handler_validate {run_dir flow_type node_name stage_name test_mode} {
         }
         set _fh [open $_rep w]
         puts $_fh [format {{"node": "%s", "flow": "%s", "verdict": "%s", "checked_at": "%s", "checks": [%s]}} \
-            $node_name $flow_type [expr {$fails ? "FAIL" : "PASS"}] [clock format [clock seconds] -format {%Y-%m-%dT%H:%M:%S}] \
+            $node_name $flow_type [expr {$fails ? "FAIL" : ([llength [lsearch -all -index 1 $checks WAIVED]] ? "PASS_WAIVED" : "PASS")}] [clock format [clock seconds] -format {%Y-%m-%dT%H:%M:%S}] \
             [join $_items ", "]]
         close $_fh
     }
     foreach _c $checks {
         lassign $_c _n _s _d
-        puts [format "  %-4s %-34s %s" $_s $_n $_d]
+        puts [format "  %-6s %-34s %s" $_s $_n $_d]
     }
     if {$fails} {
         puts "ERROR: $stage_name validation FAILED — $fails check(s); report $_rep"
