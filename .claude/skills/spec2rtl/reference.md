@@ -98,22 +98,29 @@ assume what it receives.
   - a register-map change is needed.
 
 ## Files
+`<I>` = `inputs/<proj>/<block>/<phase>` (repo), `<WA>` = `<project(workarea_path)>/<block>`,
+`<work>` = `<WA>/spec2rtl`. Nothing goes to a session scratch dir.
+
 | Path | What |
 |---|---|
-| `<work>/ctx.md` | design brief (ports per interface, register `hwif` fields, memories + pins, features) |
-| `<work>/regs/` | PeakRDL output (rtl / uvm / c / ipxact / html) |
-| `<work>/spec.json` | normalized spec (spec_tool check) |
-| `<work>/uarch.md`, `questions.md` | micro-architecture, open questions |
-| `<rtl>/<top>.sv`, `<rtl>/<top>_sva.sv` | RTL, protocol checks |
+| `<I>/spec/<block>.spec.yaml`, `<block>_regs.rdl` | block spec, registers |
+| `<I>/spec/uarch.md`, `<block>_questions.md` | micro-architecture, open questions + answers |
+| `<I>/rtl/*.sv` | RTL (flat), `<top>_sva.sv` protocol checks, `<block>_rtl_waivers.yaml` |
+| `<I>/rtl/gen/*.sv` | generated register blocks of sub-blocks (in `rtl.sources`; linked into `<work>/regs/rtl/` for the gate) |
+| `<I>/<block>.f`, `.func.sdc`, `.upf` | SYNTH inputs |
+| `<I>/tb/` | independent testbenches, test software |
+| `<WA>/uc_<FLOW>_<phase>.tcl`, `<WA>/<phase>_run_<FLOW>_<block>_<run>/` | CBflow user configs and runs |
+| `<work>/ctx.md`, `spec.json`, `regs/` | design brief, normalized spec, PeakRDL output |
 | `<work>/<top>_ftop.sv`, `<top>.sby`, `<top>_run/` | formal harness, sby config, run |
-| `<work>/gate.json`, `*.log` | gate results and per-stage logs |
+| `<work>/gate_<stages>.json`, `*.log` | sim / formal gate results and logs |
 
-## CBflow hand-off
-- RTL goes to `inputs/<proj>/<block>/<phase>/rtl/`, with the spec's `rtl.sources`
-  updated.
-- Run RTL_SPEC (`rtl_spec(tool,name) "rtlcheck"`): register block, RAL, IP-XACT,
-  SDC, UPF, filelist, vPlan; SPEC_EXIT.
-- Then RTL_LINT (`verilator`) → LINT_SIGNOFF, RTL_CDC (`opencdc`) → CDC_SIGNOFF,
-  UPF_CHECK (`rtlcheck`) → UPF_SIGNOFF.
+## CBflow runs (the signoff — and every check that has a flow)
+- Spec, register block, RAL, IP-XACT, SDC, UPF, filelist, vPlan, RTL ports vs spec:
+  RTL_SPEC (`rtl_spec(tool,name) "rtlcheck"`) → SPEC_EXIT.
+- RTL_LINT (`verilator`) → LINT_SIGNOFF, RTL_CDC (`opencdc`) → CDC_SIGNOFF,
+  UPF_CHECK (`rtlcheck`) → UPF_SIGNOFF. Generated RTL (PeakRDL) is excluded from lint
+  signoff automatically; everything else is fixed or waived (`<I>/rtl/<block>_rtl_waivers.yaml`).
+- SYNTH (`yosys`) for the synthesis check.
 - Then DV: TB_SETUP (uvmgen: RAL + vPlan) and M1-M4.
+- Chip top: `<project(name)>_top` (the DL1 block, `project(top_module)`).
 - Guides: `RTL/docs/opensource-rtl-guide.md`, `DV/docs/opensource-dv-guide.md`.

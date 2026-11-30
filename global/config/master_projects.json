@@ -349,6 +349,73 @@
         "GLS_SCAN_MBIST"
       ],
       "design_hierarchy": {}
+    },
+    "opensky_risc": {
+      "name": "opensky_risc",
+      "description": "SR-E1 RV32IMAC embedded core subsystem (5-stage, M/U + PMP, TCMs, QSPI XIP, CLINT/PLIC, debug, APB peripherals) on SkyWater SKY130, hardened flat",
+      "chip_lead": "vmerugu",
+      "flow_owners": {
+        "frontend": "vmerugu",
+        "backend": "vmerugu",
+        "verification": "NA"
+      },
+      "technology": "skywater_130nm",
+      "status": "active",
+      "created": "2026-11-29T11:29:59",
+      "tags": [
+        "skywater_130nm"
+      ],
+      "phases": [
+        "P0",
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "project_start_date": "2026-11-29",
+      "tapeout_date": "2027-03-31",
+      "release_version": "v1.0.0",
+      "milestone_targets": {},
+      "enabled_flows_by_discipline": {
+        "PD": [
+          "SYNTH",
+          "FP",
+          "PNR",
+          "STA",
+          "LEC",
+          "PV"
+        ],
+        "DFT": [
+          "SCAN_INSERT",
+          "ATPG",
+          "GLS_FUNC",
+          "GLS_SCAN_MBIST"
+        ],
+        "DV": [
+          "TB_SETUP",
+          "M1_EXEC",
+          "M2_EXEC",
+          "M3_EXEC",
+          "M4_EXEC",
+          "DV_SIGNOFF"
+        ],
+        "RTL": [
+          "RTL_SPEC",
+          "RTL_LINT",
+          "RTL_CDC",
+          "UPF_CHECK"
+        ]
+      },
+      "enabled_flows": [
+        "SYNTH",
+        "PNR",
+        "STA",
+        "PV",
+        "SCAN_INSERT",
+        "ATPG",
+        "GLS_FUNC",
+        "GLS_SCAN_MBIST"
+      ],
+      "design_hierarchy": {}
     }
   }
 }

@@ -174,6 +174,28 @@ namespace eval ::CBFlow::Generation::SetupGenerator {
         return {}
     }
 
+    # A node the flow defines (<arr>(node_types,<node>)) with the run's tool
+    # overlay — also one left out of the default stage list and added per run
+    # in user_config (opt-in, e.g. FP probe1). Evaluated in a scratch
+    # interpreter like get_base_flow_sequence (the node config was loaded
+    # before user_config picked the tool).
+    proc flow_defines_node {flow_type node} {
+        set _arr [string tolower $flow_type]
+        if {[info exists ::${_arr}(node_types,$node)]} { return 1 }
+        set _cfg "[set ::CBFlow::Config::config_root]/flow/[set ::CBFlow::Config::config_version]/node_configs/${flow_type}_config.tcl"
+        if {![file exists $_cfg]} { return 0 }
+        set _tool [expr {[info exists ::env(CBFLOW_RUN_DIR)] ? [get_tool_name $::env(CBFLOW_RUN_DIR)] : ""}]
+        set _i [interp create]
+        set _ok 0
+        catch {
+            if {$_tool ne ""} { $_i eval [list array set $_arr [list tool,name $_tool]] }
+            $_i eval [list source $_cfg]
+            set _ok [$_i eval [list info exists ${_arr}(node_types,$node)]]
+        }
+        interp delete $_i
+        return $_ok
+    }
+
     # ┌─ Utility Functions ───────────────────────────────────────────────────────┐
 
     # Tool → vendor directory under cmds/<FLOW>/<vendor>/<tool>/ and
@@ -1462,6 +1484,11 @@ namespace eval ::CBFlow::Generation::SetupGenerator {
                     break
                 }
             }
+        }
+        # a node the flow defines (node_types,<node>) but leaves out of the default
+        # stage list: opt-in, added per run in user_config (e.g. FP probe1)
+        if {!$node_valid && [flow_defines_node $flow_type $node_type]} {
+            set node_valid true
         }
         if {!$node_valid} {
             handle_error "Invalid node_type '$node_type' for $flow_type flow"

@@ -3,7 +3,8 @@
 # CBflow RTL_SPEC — gen_collateral (opensource / container tclsh)
 # Design collateral from the spec: SDC (clocks, IO delays, load), UPF (power
 # domains), the RTL filelist (register block + designer RTL), the initial
-# verification plan (XLS, rtl_spec(oss,vplan,generate)), and the RTL top
+# verification plan (XLS, rtl_spec(oss,vplan,generate)), the block diagrams
+# (<design>.diagram.yaml next to the spec + the port symbol, SVG), and the RTL top
 # checked against the spec's ports and memories (sv2v + yosys; memories /
 # child blocks from the library tag as blackboxes; spec memories instantiated
 # with their macro, memory macros declared in the spec and in the tag).
@@ -43,6 +44,16 @@ flow_proc generate {
     if {[is_true [oss_get rtl_spec oss,vplan,generate]]} {
         oss_py "$::REPORTS_DIR/collateral.log" $::spec_tool vplan-init --spec $_sc -o [oss_stage_out vplan.xlsx]
     }
+}
+
+# Block diagrams (RTL/utils/oss/block_diagram.py, black and white, datasheet style):
+# the figures of <spec dir>/<design>.diagram.yaml when the spec has one, and the
+# block symbol from the spec ports — SVG, released to images/ (shown in SmartGrid)
+flow_proc diagram {
+    set _sc "[cbflow_node_dir [oss_chain_node spec_check]]/outputs/spec.json"
+    oss_py "$::REPORTS_DIR/diagram.log" "$::env(CBFLOW_RTL_DIR)/utils/oss/block_diagram.py" \
+        --spec $_sc --out [oss_stage_out diagrams]
+    handle_info "block diagrams: [lmap _f [lsort [glob -nocomplain [oss_stage_out diagrams]/*.svg]] {file tail $_f}]"
 }
 
 flow_proc check_ports {

@@ -90,6 +90,7 @@ array set pnr {
     oss,route,layer_adjustments   {met1 0.25 met2 0.15 met3 0.15 met4 0.10 met5 0.10}
     oss,place,padding             {2 2}
     oss,place,detail_padding      {1 1}
+    oss,place,isolate_outputs     ""
     oss,place,max_displacement    {500 100}
     oss,repair,slew_margin        10
     oss,repair,cap_margin         10
@@ -97,6 +98,7 @@ array set pnr {
     oss,repair,max_buffer_percent 20
     oss,tie,separation            0
     oss,buffer_ports              "inputs outputs"
+    oss,macro,channel_buffer      ""
     oss,cts,sink_clustering       {enable 1 size 30 max_diameter 100}
     oss,cts,max_wire_length       0
     oss,antenna,repair            true
@@ -109,7 +111,13 @@ array set pnr {
 # buffer or remove ({} = none). dont_use: tech(<track>,dont_use_pnr) + Vts
 # outside project(vt_flavors) (oss_pnr_dont_use).
 # max_wire_length 0 = the tool derives it from the slew limits.
+# oss,place,isolate_outputs {<cell>/<in>/<out> <min loads> <min span um>}: place buffers the
+# output of every weak complex gate (3+ inputs, drive _1 / _2) driving >= min loads or a net
+# spanning >= min span um with that strong buffer, before repair_timing; "" = off.
 # buffer_ports: "inputs outputs" | "inputs" | "outputs" | "none".
+# oss,macro,channel_buffer {<cell>/<in>/<out> <channel um>}: init_design buffers
+# every macro top / bottom-edge pin facing a row channel (gap <= channel um), the
+# buffer FIXED in the channel at the macro end next to the gap; "" = off.
 #
 # Effort: OpenROAD has no single effort switch — each level is the option set
 # the command files apply (place: global_placement / improve_placement; timing:

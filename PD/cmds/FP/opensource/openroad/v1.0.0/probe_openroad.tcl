@@ -47,6 +47,15 @@ flow_proc load_design {
     }
     read_db [oss_prev_odb [oss_chain_node powerplan]]
     # Placement-stage wire RC from the metal stack's representative layers
+    # Per-layer wire RC per view (tech(<stack>,layer_rc|via_rc,<rc corner>), calibrated to
+    # OpenRCX): before set_wire_rc, which takes its layer's values
+    foreach _v $_views {
+        set _rcc [oss_view_attr $_v rc_corner]
+        foreach {_l _cr} [oss_ms layer_rc,$_rcc] {
+            set_layer_rc -corner $_v -layer $_l -capacitance [lindex $_cr 0] -resistance [lindex $_cr 1]
+        }
+        foreach {_l _r} [oss_ms via_rc,$_rcc] { set_layer_rc -corner $_v -via $_l -resistance $_r }
+    }
     set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
     set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
 }
@@ -63,6 +72,127 @@ flow_proc read_constraints {
     set_timing_derate -early $::mmmc_config(timing_derate_early)
     set_timing_derate -late  $::mmmc_config(timing_derate_late)
     handle_info "OCV derate early $::mmmc_config(timing_derate_early) late $::mmmc_config(timing_derate_late)"
+}
+
+# Channel buffers (<flow>(oss,macro,channel_buffer) {<cell>/<in>/<out> <channel um>}; "" = off):
+# every signal pin on a macro's top / bottom edge that faces another macro across a row channel
+# (gap <= channel um, spans overlapping) gets a buffer, FIXED on a free site in that channel at
+# the macro end nearest the pin (next to the column gap / edge strip). The pin-to-buffer net runs
+# along the channel and the buffer-to-logic net down the gap: two nets whose boxes cover the
+# L-shaped route the global router would otherwise not detour (it crosses the inner macro).
+flow_proc channel_buffers {
+    if {!$::probe_on} return
+    set _cb [oss_fp_opt oss,macro,channel_buffer]
+    if {$_cb eq ""} { handle_info "channel buffers off (oss,macro,channel_buffer)"; return }
+    lassign $_cb _cpin _chum
+    lassign [split $_cpin /] _cell _ip _op
+    set _db  [ord::get_db]
+    set _blk [ord::get_db_block]
+    set _dbu [[$_db getTech] getDbUnitsPerMicron]
+    set _m   [$_db findMaster $_cell]
+    if {$_m eq "NULL"} { error "oss,macro,channel_buffer: cell $_cell not in the LEFs" }
+    set _bw  [$_m getWidth]
+    # spacing between buffers: the detailed-placement padding (sites each side) when the flow
+    # sets one (<flow>(oss,place,detail_padding)), else one site
+    set _pad [oss_fp_opt oss,place,detail_padding]
+    set _gap [expr {$_pad eq "" ? 1 : max(1, [lindex $_pad 0] + [lindex $_pad 1])}]
+    set _ch  [expr {round($_chum * $_dbu)}]
+    set _macros [lmap _i [$_blk getInsts] { expr {[[$_i getMaster] isBlock] ? $_i : [continue]} }]
+    # occupied x intervals per row y (fixed cells already placed: taps, endcaps)
+    set _occ [dict create]
+    foreach _i [$_blk getInsts] {
+        if {[[$_i getMaster] isBlock] || ![$_i isPlaced]} continue
+        set _b [$_i getBBox]
+        dict lappend _occ [$_b yMin] [list [$_b xMin] [$_b xMax]]
+    }
+    set _rows {}
+    foreach _r [$_blk getRows] {
+        set _b [$_r getBBox]
+        lappend _rows [list [$_b xMin] [$_b yMin] [$_b xMax] [$_b yMax] [$_r getOrient] [[$_r getSite] getWidth] [lindex [$_r getOrigin] 0]]
+    }
+    # clock nets (SDC clock sources) are left to CTS
+    set _clk {}
+    foreach _c [all_clocks] {
+        foreach _src [get_property $_c sources] {
+            set _bt [$_blk findBTerm [get_full_name $_src]]
+            if {$_bt ne "NULL" && [$_bt getNet] ne "NULL"} { lappend _clk [[$_bt getNet] getName] }
+        }
+    }
+    set _groups [dict create]
+    foreach _A $_macros {
+        set _a [$_A getBBox]
+        lassign [list [$_a xMin] [$_a yMin] [$_a xMax] [$_a yMax]] _ax0 _ay0 _ax1 _ay1
+        foreach _it [$_A getITerms] {
+            set _n [$_it getNet]
+            if {$_n eq "NULL" || [$_n getSigType] in {POWER GROUND CLOCK} || [$_n getName] in $_clk} continue
+            if {[llength [$_n getITerms]] + [llength [$_n getBTerms]] < 2} continue
+            if {[catch {$_it getBBox} _pb]} continue
+            set _px [expr {([$_pb xMin] + [$_pb xMax]) / 2}]; set _py [expr {([$_pb yMin] + [$_pb yMax]) / 2}]
+            set _side [expr {($_py - $_ay0) < ($_ay1 - $_py) ? "bottom" : "top"}]
+            if {min($_py - $_ay0, $_ay1 - $_py) > min($_px - $_ax0, $_ax1 - $_px)} continue   ;# a side (left / right) pin
+            # the macro facing this edge across a channel
+            set _cy0 ""; set _cy1 ""
+            foreach _B $_macros {
+                if {$_B eq $_A} continue
+                set _b [$_B getBBox]
+                if {[$_b xMax] <= $_ax0 || [$_b xMin] >= $_ax1} continue
+                if {$_side eq "top" && [$_b yMin] >= $_ay1 && [$_b yMin] - $_ay1 <= $_ch} { set _cy0 $_ay1; set _cy1 [$_b yMin] }
+                if {$_side eq "bottom" && [$_b yMax] <= $_ay0 && $_ay0 - [$_b yMax] <= $_ch} { set _cy0 [$_b yMax]; set _cy1 $_ay0 }
+            }
+            if {$_cy0 eq ""} continue
+            set _end [expr {($_px - $_ax0) < ($_ax1 - $_px) ? "L" : "R"}]
+            dict lappend _groups [list $_ax0 $_ax1 $_cy0 $_cy1 $_end] $_it
+        }
+    }
+    set _k 0
+    dict for {_g _its} $_groups {
+        lassign $_g _ax0 _ax1 _cy0 _cy1 _end
+        # free slots in the channel rows, from the macro end inward
+        set _slots {}
+        foreach _r $_rows {
+            lassign $_r _rx0 _ry0 _rx1 _ry1 _ro _sw _rox
+            if {$_ry0 < $_cy0 || $_ry1 > $_cy1} continue
+            set _lo [expr {max($_rx0, $_ax0)}]; set _hi [expr {min($_rx1, $_ax1)}]
+            set _busy [expr {[dict exists $_occ $_ry0] ? [dict get $_occ $_ry0] : {}}]
+            set _xs {}
+            for {set _x [expr {$_rox + ceil(double($_lo - $_rox) / $_sw) * $_sw}]} {$_x + $_bw <= $_hi} {set _x [expr {$_x + $_bw + $_gap * $_sw}]} {
+                set _ok 1
+                foreach _iv $_busy { if {$_x < [lindex $_iv 1] + $_gap * $_sw && $_x + $_bw + $_gap * $_sw > [lindex $_iv 0]} { set _ok 0; break } }
+                if {$_ok} { lappend _xs [expr {int($_x)}] }
+            }
+            if {$_end eq "R"} { set _xs [lreverse $_xs] }
+            foreach _x $_xs { lappend _slots [list [expr {abs($_end eq "L" ? $_x - $_ax0 : $_ax1 - $_x)}] $_x $_ry0 $_ro] }
+        }
+        set _slots [lsort -real -index 0 $_slots]
+        if {[llength $_slots] < [llength $_its]} { error "channel buffers: [llength $_its] pins, [llength $_slots] free sites in channel $_g" }
+        # nearest pins to the end take the nearest slots
+        set _its [lsort -command [list apply {{e a b} {
+            set xa [expr {([[$a getBBox] xMin])}]; set xb [expr {([[$b getBBox] xMin])}]
+            expr {$e eq "L" ? ($xa < $xb ? -1 : $xa > $xb) : ($xa > $xb ? -1 : $xa < $xb)}
+        }} $_end] $_its]
+        foreach _it $_its _s [lrange $_slots 0 [expr {[llength $_its] - 1}]] {
+            lassign $_s _d _x _y _ro
+            set _n  [$_it getNet]
+            set _nn [odb::dbNet_create $_blk "chbuf_net_$_k"]
+            set _bi [odb::dbInst_create $_blk $_m "chbuf_$_k"]
+            $_it disconnect
+            $_it connect $_nn
+            if {[$_it isOutputSignal]} {
+                [$_bi findITerm $_ip] connect $_nn; [$_bi findITerm $_op] connect $_n
+            } else {
+                [$_bi findITerm $_ip] connect $_n;  [$_bi findITerm $_op] connect $_nn
+            }
+            $_bi setOrient $_ro
+            $_bi setLocation $_x $_y
+            $_bi setPlacementStatus FIRM
+            # remove the slot from the row's free list for the next group sharing the row
+            dict lappend _occ $_y [list $_x [expr {$_x + $_bw}]]
+            incr _k
+        }
+        handle_info [format "channel buffers: %d pins of the %s end, channel y %.1f-%.1f" [llength $_its] $_end [expr {$_cy0 / double($_dbu)}] [expr {$_cy1 / double($_dbu)}]]
+    }
+    global_connect
+    handle_info "channel buffers: $_k inserted ($_cell)"
 }
 
 # Quick placement + global route (routing layers as PNR uses them)

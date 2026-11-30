@@ -508,6 +508,11 @@ def make_handler(project):
                 if pid is None:
                     return self._send(404, 'text/plain', 'not found')
                 return self._api_io_pins(pid)
+            if path.startswith('/api/floorplan/') and path.rstrip('/').endswith('/blockages'):
+                pid = _parse_pid(path[len('/api/floorplan/'):].rstrip('/')[:-len('/blockages')])
+                if pid is None:
+                    return self._send(404, 'text/plain', 'not found')
+                return self._api_blockages(pid)
             if path.startswith('/api/floorplan/') and '/cell/' in path:
                 _rest = path[len('/api/floorplan/'):]
                 _pid_s, _inst = _rest.split('/cell/', 1)
@@ -915,6 +920,19 @@ def make_handler(project):
             except Exception as e:
                 return self._send(500, 'text/plain', f'pin parse failed: {e}')
             self._json({'pins': pins})
+
+        def _api_blockages(self, pid):
+            """Placement / routing blockages (DEF BLOCKAGES) of the released DEF behind this published row."""
+            db = state_paths.tracker_db(project)
+            fp = tracker_db.get_floorplan(db, pid)
+            def_path = (fp or {}).get('def_path', '')
+            if not def_path or not os.path.isfile(def_path):
+                return self._send(404, 'text/plain', 'released DEF not available')
+            try:
+                blk = floorplan.parse_def_blockages(def_path)
+            except Exception as e:
+                return self._send(500, 'text/plain', f'blockage parse failed: {e}')
+            self._json({'blockages': blk})
 
         def _api_timing(self, pid):
             db = state_paths.tracker_db(project)
@@ -1642,6 +1660,9 @@ _STYLE = """
          overflow-x:auto; background:#fff; }
 
   /* Image gallery */
+  figure.diagram { margin:0 0 18px; background:#fff; border:1px solid #999; padding:8px; overflow-x:auto; }
+  figure.diagram img { max-width:100%; height:auto; display:block; }
+  figure.diagram figcaption { font-size:12px; color:#555; margin-top:4px; }
   .img-grid { display:grid; gap:10px;
               grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
               padding:12px 14px; background: var(--panel);
@@ -1820,6 +1841,12 @@ _FLOORPLAN_PANE = """
                     padding:3px 8px;border:1px solid var(--border);border-radius:3px;
                     background:#fff;cursor:pointer;user-select:none">
         <input type="checkbox" id="fp-pins" style="margin:0"> IO pins
+      </label>
+      <label title="Show DEF blockages: hard placement (red, hatched), soft placement (amber, dashed), partial placement (amber, dotted, with density %), routing (purple, per layer)"
+             style="display:flex;align-items:center;gap:4px;color:var(--text);
+                    padding:3px 8px;border:1px solid var(--border);border-radius:3px;
+                    background:#fff;cursor:pointer;user-select:none">
+        <input type="checkbox" id="fp-blk" style="margin:0"> blockages
       </label>
       <span id="fp-count" style="color:var(--muted);font-family:monospace"></span>
       <span style="color:var(--muted);flex-basis:100%">
@@ -2726,6 +2753,19 @@ _FLOORPLAN_PANE = """
         }
         scheduleRender();
       });
+      // ── Blockages (DEF BLOCKAGES, fetched once on first enable) ────────
+      const blkBox = document.getElementById('fp-blk');
+      state.showBlk = false; state.blk = null;
+      blkBox.addEventListener('change', () => {
+        state.showBlk = blkBox.checked;
+        if (state.showBlk && !state.blk) {
+          fetch('/api/floorplan/{PID}/blockages')
+            .then(r => r.ok ? r.json() : Promise.reject(r.status))
+            .then(j => { state.blk = j.blockages || []; scheduleRender(); })
+            .catch(err => { state.blk = []; status.textContent = 'blockages unavailable (' + err + ')'; });
+        }
+        scheduleRender();
+      });
       connBox.addEventListener('change', () => {
         state.showConn = connBox.checked;
         if (state.showConn && state.selected) fetchConn(state.selected);
@@ -3075,6 +3115,65 @@ _FLOORPLAN_PANE = """
           ctx.fillStyle   = bn.txt;
           ctx.fillText(bn.text, 12, y + 14);
         });
+
+        // ── Blockages: hard placement hatched red, soft dashed amber, partial
+        // dotted amber (density %), routing purple outline with the layer ──
+        if (state.showBlk && state.blk && state.blk.length) {
+          const [bxL, byT] = fromPx(0, 0);
+          const [bxR, byB] = fromPx(cw, ch);
+          const vx1 = Math.min(bxL, bxR), vx2 = Math.max(bxL, bxR);
+          const vy1 = Math.min(byT, byB), vy2 = Math.max(byT, byB);
+          const blabels = [];
+          const nB = {hard: 0, soft: 0, partial: 0, routing: 0};
+          for (const bk of state.blk) {
+            const rt = bk.kind === 'routing';
+            const key = rt ? 'routing' : bk.type;
+            const col = rt ? '#7c3aed' : (bk.type === 'hard' ? '#dc2626' : '#d97706');
+            for (const rc of bk.rects) {
+              nB[key]++;
+              const [x1, y1, x2, y2] = rc;
+              if (x1 > vx2 || x2 < vx1 || y1 > vy2 || y2 < vy1) continue;
+              const [px, py] = toPx(x1, y2);
+              const pw = Math.max(state.scale * (x2 - x1), 1.5);
+              const ph = Math.max(state.scale * (y2 - y1), 1.5);
+              ctx.save();
+              ctx.strokeStyle = col;
+              ctx.lineWidth = 1.5;
+              if (!rt && bk.type === 'hard') {
+                ctx.fillStyle = _rgba(col, 0.22);
+                ctx.fillRect(px, py, pw, ph);
+                // hatch, clipped to the rectangle
+                ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
+                ctx.beginPath();
+                for (let k = -ph; k < pw; k += 8) { ctx.moveTo(px + k, py + ph); ctx.lineTo(px + k + ph, py); }
+                ctx.lineWidth = 1; ctx.stroke();
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([]);
+              } else {
+                ctx.fillStyle = _rgba(col, rt ? 0.10 : 0.16);
+                ctx.fillRect(px, py, pw, ph);
+                ctx.setLineDash(rt ? [] : (bk.type === 'soft' ? [6, 3] : [2, 3]));
+              }
+              ctx.strokeRect(px, py, pw, ph);
+              ctx.restore();
+              if (blabels.length < 200 && pw > 40 && ph > 14) {
+                const t = rt ? bk.layer : (bk.type === 'partial' ? 'partial ' + bk.density + '%' : bk.type);
+                blabels.push([px + 3, py + 12, t, col]);
+              }
+            }
+          }
+          if (blabels.length && blabels.length < 120) {
+            ctx.font = '10px monospace';
+            for (const [lx, ly, t, col] of blabels) {
+              const tw = ctx.measureText(t).width;
+              ctx.fillStyle = 'rgba(255,255,255,0.85)';
+              ctx.fillRect(lx - 1, ly - 9, tw + 2, 12);
+              ctx.fillStyle = col;
+              ctx.fillText(t, lx, ly);
+            }
+          }
+          state._blkCounts = nB;
+        }
 
         // ── IO pins: every port shape, highlighted with a minimum on-screen
         // size so pins stay visible zoomed out; names once zoomed in ──────
@@ -5929,6 +6028,10 @@ def _render_detail(project, info, d):
                    if (f.get('kind') or '').startswith('IMAGE_')]
     data_files  = [f for f in all_files
                    if not (f.get('kind') or '').startswith('IMAGE_')]
+    # Block diagrams (RTL_SPEC images/diagram_*.svg, kind IMAGE_DIAGRAM) get their own
+    # tab; /image/<id>/<idx> indexes image_files, so keep each diagram's index there
+    diagram_idx = [i for i, f in enumerate(image_files) if f.get('kind') == 'IMAGE_DIAGRAM']
+    route_idx   = [i for i, f in enumerate(image_files) if f.get('kind') != 'IMAGE_DIAGRAM']
 
     checklist = d.get('checklist') or []
 
@@ -5939,7 +6042,8 @@ def _render_detail(project, info, d):
         'routing_metrics': len(routing_metrics),
         'floorplan': 1 if d.get('has_floorplan') else 0,
         'checklist': len(checklist),
-        'routing':   len(image_files) + len(routing_metrics),
+        'routing':   len(route_idx) + len(routing_metrics),
+        'diagrams':  len(diagram_idx),
         'files':     len(data_files),
     }
 
@@ -5977,6 +6081,7 @@ def _render_detail(project, info, d):
         f'  <a data-tab="timing"    href="#timing">Timing<span class="badge">{counts["timing"]}</span></a>',
         f'  <a data-tab="floorplan" href="#floorplan">Floorplan &amp; placement<span class="badge">{counts["floorplan"]}</span></a>',
         f'  <a data-tab="checklist" href="#checklist">Checklist<span class="badge">{counts["checklist"]}</span></a>',
+        f'  <a data-tab="diagrams"  href="#diagrams">Diagrams<span class="badge">{counts["diagrams"]}</span></a>',
         f'  <a data-tab="routing"   href="#routing">Routing / Congestion<span class="badge">{counts["routing"]}</span></a>',
         f'  <a data-tab="files"     href="#files">Files<span class="badge">{counts["files"]}</span></a>',
         '</nav>',
@@ -6102,8 +6207,8 @@ def _render_detail(project, info, d):
                  f'<span class="hint">{len(routing_metrics)} rows</span></div>')
     parts.append(_metrics_table(routing_metrics))
     parts.append('<div class="sec-h">Routing &amp; congestion images '
-                 f'<span class="hint">{len(image_files)} images</span></div>')
-    if not image_files:
+                 f'<span class="hint">{len(route_idx)} images</span></div>')
+    if not route_idx:
         parts.append('<div class="empty">'
                      'No routing / congestion images captured for this run.  '
                      'Drop PNG / JPG / SVG files into '
@@ -6114,7 +6219,8 @@ def _render_detail(project, info, d):
                      '</div>')
     else:
         parts.append('<div class="img-grid">')
-        for idx, f in enumerate(image_files):
+        for idx in route_idx:
+            f = image_files[idx]
             kind = f.get('kind') or 'IMAGE'
             rel  = f.get('rel_path') or ''
             parts.append(
@@ -6126,6 +6232,20 @@ def _render_detail(project, info, d):
                 f'    </div>'
                 f'  </div>')
         parts.append('</div>')
+    parts.append('</div>')
+
+    # ── Diagrams tab (block diagrams released by RTL_SPEC) ───────────
+    parts.append('<div class="tab-body" data-tab="diagrams">')
+    parts.append('<div class="sec-h">Block diagrams '
+                 f'<span class="hint">{len(diagram_idx)} figures</span></div>')
+    if not diagram_idx:
+        parts.append('<div class="empty">No block diagrams in this release.  RTL_SPEC renders '
+                     '<code>&lt;design&gt;.diagram.yaml</code> (next to the spec) and the port symbol '
+                     'to <code>&lt;release_dir&gt;/images/diagram_*.svg</code>.</div>')
+    for idx in diagram_idx:
+        rel = image_files[idx].get('rel_path') or ''
+        parts.append(f'<figure class="diagram"><img loading="lazy" src="/image/{d["id"]}/{idx}" '
+                     f'alt="{html.escape(rel)}"><figcaption>{html.escape(rel)}</figcaption></figure>')
     parts.append('</div>')
 
     # ── Files tab ────────────────────────────────────────────────────

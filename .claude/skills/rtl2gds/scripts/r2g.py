@@ -32,6 +32,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -245,6 +246,12 @@ def cmd_plan(a):
     problems, notes = [], []
     if kind is None:
         problems.append(f'library tag {lib_tag} not found (base or project tag of {a.project})')
+    # the chip top (DL1, no parent) is always <project>_top
+    chip_top = f'{a.project}_top'
+    for b in blocks:
+        if not c['blocks'][b]['parent'] and b != chip_top:
+            problems.append(f'chip top {b} must be named {chip_top} (<project>_top): rename it in '
+                            f'project(design_hierarchy) / project(top_module), the RTL top module, inputs and workarea')
     levels = sorted(set(lvl.values()))
     need_new_tags = any(any(k in blocks for k in c['blocks'][b]['children']) for b in blocks)
     if need_new_tags:
@@ -365,6 +372,15 @@ class Runner:
         m = re.search(rf'^\[INFO\]\s+\[({states})\s*\]\s+(\S+)', r.stdout + r.stderr, re.M)
         return m.group(2) if m else None
 
+    def first_unfinished(self, rd):
+        """First base-flow node of the run that is not DONE (cbflow run list-nodes), or None."""
+        r = subprocess.run([CB, 'run', 'list-nodes'], cwd=rd, capture_output=True, text=True)
+        out = re.sub(r'\x1b\[[0-9;]*m', '', r.stdout + r.stderr)
+        for m in re.finditer(r'\[\s*(\w*)\s*\]\s+\d+\.\s+(\S+)', out):
+            if m.group(1) != 'DONE':
+                return m.group(2)
+        return None
+
     def release_dir(self, st):
         return os.path.join(self.plan['release'], self.plan['phase'], st['block'], st['flow'], st['release'])
 
@@ -372,7 +388,25 @@ class Runner:
         rd, log = st['run_dir'], os.path.join(self.pdir, 'logs', sid.replace(':', '_') + '.log')
         t0 = time.time()
         if os.path.isdir(rd):
+            # the plan's user config (e.g. a new synthesis or floorplan setting) must reach the
+            # existing run: each node reads setup/user_config.tcl at its setup
+            uc_run = os.path.join(rd, 'setup', 'user_config.tcl')
+            refreshed = False
+            if os.path.isfile(st['uc']) and (not os.path.isfile(uc_run)
+                                             or open(uc_run).read() != open(st['uc']).read()):
+                if os.path.isfile(uc_run):
+                    shutil.copy2(uc_run, uc_run + '.r2g_prev')
+                shutil.copy2(st['uc'], uc_run)
+                refreshed = True
+                self.event(f'{sid}: user config refreshed from the plan ({os.path.basename(st["uc"])})')
             fn = self.first_node(rd, log)
+            if sid in getattr(self, 'resumed', ()) and not refreshed:
+                # resume after a failure: keep the finished stages (hours of place / route),
+                # rerun from the first node that is not DONE
+                un = self.first_unfinished(rd)
+                if un:
+                    fn = un
+                    self.event(f'{sid}: resume — continue {os.path.basename(rd)} from {un}')
             self.event(f'{sid}: retrace {os.path.basename(rd)} from {fn}')
             if not fn or self.sh([CB, 'run', 'retrace', '--from', fn], rd, log):
                 # the CLI lists the run's stages when the name is wrong: take the first
@@ -501,6 +535,9 @@ class Runner:
         steps = self.plan['steps']
         if not resume:
             self.state = {}
+        # steps that failed in an earlier pass of this plan: their runs continue from the first
+        # unfinished node (finished stages kept) unless the plan's user config changed
+        self.resumed = {s for s in steps if self.state.get(s, {}).get('status') in ('failed', 'running')}
         for sid in steps:
             if self.state.get(sid, {}).get('status') not in ('done',):
                 self.state[sid] = {'status': 'pending'}

@@ -13,6 +13,8 @@ sizes / pin sides from fp_inputs.json. Checks:
            the die edge); only R0 / R180 / MX / MY
   blockages each fp(oss,macro,blockage_sides) side has a placement blockage
            touching the macro
+  areas    (raster) no free rows in macro channels / junctions / macro-to-edge strips,
+           none behind a macro as seen from the logic, no islands
   pins     every signal pin placed on the die edge; pins of each
            fp(oss,pins,constraints) group on that group's side
   reports  the flow's own check_floorplan_rules.rpt (violations : 0) and
@@ -26,6 +28,8 @@ import json
 import os
 import re
 import sys
+
+import numpy as np
 
 SET_RE = re.compile(r'^\s*set\s+(\S+)\s+(?:"([^"]*)"|\{(.*)\}|(\S+))')
 
@@ -73,8 +77,11 @@ def read_def(path):
     m = re.search(r'DIEAREA\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)', t)
     if m:
         d['die'] = [int(v) / u for v in m.groups()]
-    for r in re.finditer(r'^ROW\s+\S+\s+\S+\s+(-?\d+)\s+(-?\d+)', t, re.M):
+    d['row_spans'] = []
+    for r in re.finditer(r'^ROW\s+\S+\s+\S+\s+(-?\d+)\s+(-?\d+)\s+\S+(?:\s+DO\s+(\d+)\s+BY\s+\d+\s+STEP\s+(\d+))?', t, re.M):
         d['rows'].append((int(r.group(1)) / u, int(r.group(2)) / u))
+        n, st = int(r.group(3) or 1), int(r.group(4) or 0)
+        d['row_spans'].append((int(r.group(1)) / u, int(r.group(2)) / u, (int(r.group(1)) + n * st) / u))
     comp = t.split('COMPONENTS', 1)[1].split('END COMPONENTS', 1)[0] if 'COMPONENTS' in t else ''
     for c in re.finditer(r'-\s+(\S+)\s+(\S+)[^;]*?(PLACED|FIXED)\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)\s+(\S+)', comp):
         d['comps'][c.group(1).lstrip('\\')] = {'master': c.group(2), 'x': int(c.group(4)) / u, 'y': int(c.group(5)) / u,
@@ -87,8 +94,10 @@ def read_def(path):
         m = re.search(r'(PLACED|FIXED)\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)', body)
         d['pins'][p.group(1)] = (int(m.group(2)) / u, int(m.group(3)) / u) if m else None
     blk = t.split('BLOCKAGES', 1)[1].split('END BLOCKAGES', 1)[0] if 'BLOCKAGES' in t else ''
-    for b in re.finditer(r'-\s+PLACEMENT[^;]*?RECT\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)', blk, re.S):
-        d['blockages'].append([int(v) / u for v in b.groups()])
+    d['blk_type'] = []
+    for b in re.finditer(r'-\s+PLACEMENT([^;]*?)RECT\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)', blk, re.S):
+        d['blockages'].append([int(v) / u for v in b.groups()[1:]])
+        d['blk_type'].append('soft' if 'SOFT' in b.group(1) else 'partial' if 'PARTIAL' in b.group(1) else 'hard')
     return d
 
 
@@ -97,6 +106,124 @@ def orient_side(side, o):
     flip = {'R0': {}, 'MX': {'top': 'bottom', 'bottom': 'top'}, 'MY': {'left': 'right', 'right': 'left'},
             'R180': {'top': 'bottom', 'bottom': 'top', 'left': 'right', 'right': 'left'}}
     return flip.get(o, {}).get(side, side)
+
+
+def _dilate(m, r):
+    """binary dilation by a (2r+1) square (shifts; m bool 2-D)"""
+    out = m.copy()
+    for ax in (0, 1):
+        acc = out.copy()
+        for k in range(1, r + 1):
+            sh = np.roll(out, k, axis=ax); sh2 = np.roll(out, -k, axis=ax)
+            if ax == 0:
+                sh[:k, :] = False; sh2[-k:, :] = False
+            else:
+                sh[:, :k] = False; sh2[:, -k:] = False
+            acc |= sh | sh2
+        out = acc
+    return out
+
+
+def _components(m):
+    """4-connected components of a bool grid: label array, sizes"""
+    lab = np.zeros(m.shape, dtype=np.int32)
+    sizes = [0]
+    ny, nx = m.shape
+    cur = 0
+    for y0, x0 in zip(*np.nonzero(m)):
+        if lab[y0, x0]:
+            continue
+        cur += 1; n = 0
+        st = [(y0, x0)]; lab[y0, x0] = cur
+        while st:
+            y, x = st.pop(); n += 1
+            for yy, xx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= yy < ny and 0 <= xx < nx and m[yy, xx] and not lab[yy, xx]:
+                    lab[yy, xx] = cur; st.append((yy, xx))
+        sizes.append(n)
+    return lab, sizes
+
+
+def area_checks(d, placed, core, rh, halo, chan, res=2.0):
+    """Raster checks of where standard cells can go (rows not under a placement blockage):
+      channel   free rows inside the closing of (macros + outside the core) at macro_channel —
+                gaps, junctions where gaps meet, strips between a macro and the core edge
+      behind    free rows whose straight line to the main logic area crosses a macro (pockets
+                beside / behind macros, at the edge)
+      island    free-row regions not connected to the main logic area
+    Returns (violations, info)."""
+    viol, info = [], []
+    x0c, y0c, x1c, y1c = core
+    nx, ny = int((x1c - x0c) / res) + 1, int((y1c - y0c) / res) + 1
+    gx = lambda x: int(round((x - x0c) / res)); gy = lambda y: int(round((y - y0c) / res))
+    def fill(mask, r, v=True):
+        a, b, c, e = max(gx(r[0]), 0), max(gy(r[1]), 0), min(gx(r[2]), nx), min(gy(r[3]), ny)
+        if c > a and e > b:
+            mask[b:e, a:c] = v
+    M = np.zeros((ny, nx), bool)
+    for _, _, _, bb in placed:
+        fill(M, bb)
+    R = np.zeros((ny, nx), bool)
+    # row ends carry fixed endcaps (no cells): trim them so 1-2 site strips beside a macro halo
+    # are not counted as free
+    ec = 2.0
+    for x, y, xe in d['row_spans']:
+        if xe - x > 2 * ec:
+            fill(R, (x + ec, y, xe - ec, y + rh))
+    B = np.zeros((ny, nx), bool)
+    for bb in d['blockages']:
+        fill(B, bb)
+    free = R & ~M & ~B
+    um2 = res * res
+    def report(kind, mask, minarea, text):
+        lab, sizes = _components(mask)
+        n = 0
+        for k in sorted(range(1, len(sizes)), key=lambda k: -sizes[k]):
+            if sizes[k] * um2 < minarea:
+                continue
+            ys, xs = np.nonzero(lab == k)
+            box = (x0c + xs.min() * res, y0c + ys.min() * res, x0c + (xs.max() + 1) * res, y0c + (ys.max() + 1) * res)
+            if n < 12:
+                viol.append(f'{kind}: {text} — {sizes[k] * um2:,.0f} um^2 at x {box[0]:.0f}..{box[2]:.0f} y {box[1]:.0f}..{box[3]:.0f}')
+            n += 1
+        if n > 12:
+            viol.append(f'{kind}: ... {n - 12} more')
+        return n
+    # channel: closing of macros + the outside of the core (pad), at macro_channel
+    pad = int(chan / res) + 2
+    Mp = np.pad(M, pad, constant_values=True)
+    r = int(np.ceil(chan / 2 / res))
+    C = ~_dilate(~_dilate(Mp, r), r)
+    C = C[pad:-pad, pad:-pad] & ~M
+    report('channel', free & C, 4 * rh * rh,
+           'rows between macros / between a macro and the core edge with no placement blockage (logic channel)')
+    # main logic area: free rows farther than macro_channel from every macro and the core edge
+    far = free & ~_dilate(Mp, int(chan / res))[pad:-pad, pad:-pad]
+    if far.sum() == 0:
+        info.append('no free area farther than macro_channel from the macros (behind / island checks skipped)')
+        return viol, info
+    lab, sizes = _components(free)
+    main = max(set(lab[far].tolist()) - {0}, key=lambda k: sizes[k])
+    isl = free & (lab != main) & (lab != 0) & ~C
+    report('island', isl, 50 * 50,
+           'free rows cut off from the main logic area by macros / blockages')
+    # behind: line from each free cell to the main area centroid crosses a macro
+    ys, xs = np.nonzero(far & (lab == main))
+    cy, cx = ys.mean(), xs.mean()
+    step = max(1, int(5 / res))
+    fy, fx = np.nonzero(free[::step, ::step]); fy *= step; fx *= step
+    hit = np.zeros(len(fy), bool)
+    for t in np.linspace(0.02, 0.98, 80):
+        py = np.clip(np.round(fy + t * (cy - fy)).astype(int), 0, ny - 1)
+        px = np.clip(np.round(fx + t * (cx - fx)).astype(int), 0, nx - 1)
+        hit |= M[py, px]
+    Bh = np.zeros((ny, nx), bool)
+    Bh[fy[hit], fx[hit]] = True
+    Bh = _dilate(Bh, step) & free & ~C & ~isl
+    report('behind', Bh, 50 * 50, 'free rows behind a macro as seen from the logic (pocket at the edge / beside a macro)')
+    info.append(f'free row area {free.sum() * um2 / 1e6:.3f} mm^2, main logic area {sizes[main] * um2 / 1e6:.3f} mm^2 '
+                f'(centroid {x0c + cx * res:.0f}, {y0c + cy * res:.0f})')
+    return viol, info
 
 
 def main():
@@ -137,10 +264,18 @@ def main():
             viol.append(f'{name}: orientation {c["orient"]}')
         if x0 < core[0] - 1e-3 or y0 < core[1] - 1e-3 or x1 > core[2] + 1e-3 or y1 > core[3] + 1e-3:
             viol.append(f'{name}: outside the core {core}')
-        if abs(round((x0 - core[0]) / sw) * sw - (x0 - core[0])) > 1e-3:
+        # place_macro snaps macro pins onto routing tracks (offsets well under 0.2 um): those are
+        # the placer's, not the floorplan's
+        dx = abs(round((x0 - core[0]) / sw) * sw - (x0 - core[0]))
+        dy = abs(round((y0 - core[1]) / rh) * rh - (y0 - core[1]))
+        if dx > 0.2:
             viol.append(f'{name}: x {x0} off the site grid ({sw})')
-        if abs(round((y0 - core[1]) / rh) * rh - (y0 - core[1])) > 1e-3 and not m.get('dl2'):
+        elif dx > 1e-3:
+            info.append(f'{name}: x {x0} placer track snap {dx:.3f} um')
+        if dy > 0.2 and not m.get('dl2'):
             viol.append(f'{name}: y {y0} off the row grid ({rh})')
+        elif dy > 1e-3 and not m.get('dl2'):
+            info.append(f'{name}: y {y0} placer track snap {dy:.3f} um')
         if m.get('dl2') and t.get('rail_pitch') and abs(round(y0 / t['rail_pitch']) * t['rail_pitch'] - y0) > 1e-3:
             viol.append(f'{name}: DL2 y {y0} not on the rail pitch {t["rail_pitch"]}')
         # pins face the logic: the side carrying most signal pins must not lie on the die edge
@@ -159,18 +294,45 @@ def main():
             if gx < 0 and gy < 0:
                 viol.append(f'{placed[i][0]} overlaps {placed[j][0]}')
             elif max(gx, gy) < chan and min(gx, gy) < 0:
-                viol.append(f'{placed[i][0]} / {placed[j][0]}: channel {max(gx, gy):.1f} um < {chan}')
+                if 'edge' in tcl_list(key('oss,macro,blockage_sides')):
+                    # user rule: gaps only as wide as the pins need, kept free of logic by a
+                    # (soft) blockage — the gap must be covered by one
+                    gap = ([a_[2], max(a_[1], b_[1]), b_[0], min(a_[3], b_[3])] if b_[0] >= a_[2] else
+                           [b_[2], max(a_[1], b_[1]), a_[0], min(a_[3], b_[3])] if a_[0] >= b_[2] else
+                           [max(a_[0], b_[0]), a_[3], min(a_[2], b_[2]), b_[1]] if b_[1] >= a_[3] else
+                           [max(a_[0], b_[0]), b_[3], min(a_[2], b_[2]), a_[1]])
+                    cx, cy = (gap[0] + gap[2]) / 2, (gap[1] + gap[3]) / 2
+                    if not any(b[0] - 1 <= cx <= b[2] + 1 and b[1] - 1 <= cy <= b[3] + 1 for b in d['blockages']):
+                        viol.append(f'{placed[i][0]} / {placed[j][0]}: {max(gx, gy):.1f} um gap not blocked (logic channel)')
+                    else:
+                        info.append(f'{placed[i][0]} / {placed[j][0]}: {max(gx, gy):.1f} um route-only gap')
+                else:
+                    viol.append(f'{placed[i][0]} / {placed[j][0]}: channel {max(gx, gy):.1f} um < {chan}')
     sides = tcl_list(key('oss,macro,blockage_sides'))
     for name, m, c, bb in placed:
-        for s in sides:
+        if sides == ['edge']:
+            # edge mode: every core edge within macro_channel of the macro is blocked
+            near = [s for s, room in (('left', bb[0] - core[0]), ('right', core[2] - bb[2]),
+                                      ('bottom', bb[1] - core[1]), ('top', core[3] - bb[3])) if 1 < room <= chan]
+        else:
+            near = sides
+        for s in near:
             touch = [b for b in d['blockages'] if
                      (s == 'left' and abs(b[2] - bb[0]) <= halo + 3 and b[0] < bb[0]) or
                      (s == 'right' and abs(b[0] - bb[2]) <= halo + 3 and b[2] > bb[2]) or
                      (s == 'bottom' and abs(b[3] - bb[1]) <= halo + 3 and b[1] < bb[1]) or
                      (s == 'top' and abs(b[1] - bb[3]) <= halo + 3 and b[3] > bb[3])]
             room = {'left': bb[0] - core[0], 'right': core[2] - bb[2], 'bottom': bb[1] - core[1], 'top': core[3] - bb[3]}[s]
-            if not touch and room > 1:
+            # a strip without placement rows takes no cells: blocked by construction
+            span = {'left': (bb[1], bb[3]), 'right': (bb[1], bb[3]), 'bottom': (core[1], bb[1]), 'top': (bb[3], core[3])}[s]
+            xr = {'left': (core[0], bb[0]), 'right': (bb[2], core[2]), 'bottom': (bb[0], bb[2]), 'top': (bb[0], bb[2])}[s]
+            rows_in = [1 for x, y, xe in d['row_spans'] if span[0] - 1e-3 <= y and y + rh <= span[1] + 1e-3
+                       and x < xr[1] - 1e-3 and xe > xr[0] + 1e-3]
+            if not touch and room > 1 and rows_in:
                 viol.append(f'{name}: no placement blockage on its {s} side')
+    if placed:
+        av, ai = area_checks(d, placed, core, rh, halo, chan)
+        viol += av; info += ai
     # pins
     groups = [(tcl_list(g)[0].split(':')[0], tcl_list(g)[1:]) for g in tcl_list(key('oss,pins,constraints'))]
     region = (key('oss,pins,region') or '').split(':')[0]
@@ -203,7 +365,7 @@ def main():
     doc = {'run': run, 'def': deff, 'die': die, 'core': core, 'macros': len(placed), 'pins': npins,
            'verdict': 'PASS' if not viol else 'FAIL', 'violations': viol, 'info': info}
     print(f"fp_check: {doc['verdict']} — {len(placed)} macro(s), {npins} pins, {len(viol)} violation(s)", file=sys.stderr)
-    for v in viol[:15]:
+    for v in viol[:30]:
         print(f'  x {v}', file=sys.stderr)
     for i in info:
         print(f'  - {i}', file=sys.stderr)

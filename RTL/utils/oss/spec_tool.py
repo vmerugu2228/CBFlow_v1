@@ -494,7 +494,8 @@ def cmd_ipxact(a):
         else:
             bi.append(E('master'))
         bis.append(bi)
-    comp.append(bis)
+    if len(bis):                       # 1685-2014: busInterfaces needs >= 1 busInterface
+        comp.append(bis)
     if mm is not None:
         comp.append(mm)
     model = E('model')

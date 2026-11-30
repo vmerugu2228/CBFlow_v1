@@ -7,7 +7,8 @@
 # filelist RTL_LINT / SYNTH / DV read); spec/ — the YAML spec, the IP-XACT
 # component, the SystemRDL, the vPlan; sdc/, upf/; ral/<d>_ral.sv (UVM register
 # model, handshake TB_SETUP,ral); data/regs/ — UVM register
-# model, C header, HTML register docs; the reports.
+# model, C header, HTML register docs; images/diagram_*.svg — block diagrams
+# (gen_collateral, shown in SmartGrid); the reports.
 # ═══════════════════════════════════════════════════════════════════════════════
 
 set run_dir $::env(CBFLOW_RUN_DIR)
@@ -48,6 +49,11 @@ flow_proc publish {
     }
     oss_write_file "$::WORK_DIR/outputs/${design_name}.f" "[join $_rel \n]\n"
     ::CBFlow::Release::copy_file "$::WORK_DIR/outputs/${design_name}.f" {*}[oss_release_name RTL_LINT rtl]
+    # block diagrams -> <release(dir,images)>/diagram_<figure>.svg (SmartGrid: IMAGE_DIAGRAM;
+    # release_config.tcl is loaded by oss_release_name above)
+    foreach _f [lsort [glob -nocomplain "$_co/diagrams/*.svg"]] {
+        ::CBFlow::Release::copy_file $_f [oss_get release dir,images] [file tail $_f]
+    }
     # spec collateral
     ::CBFlow::Release::copy_file [oss_input spec] spec ${design_name}.spec.yaml
     ::CBFlow::Release::copy_file "$_ix/component.xml" spec ${design_name}.xml

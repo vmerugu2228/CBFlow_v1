@@ -9,7 +9,7 @@
 | `technology` | ASSUMED | `global/config/tech/<tech>/v1.0.0/tech_config.tcl` must exist |
 | `phases`, `current_phase` | ASSUMED | current ∈ phases |
 | `phase_exits.{PD,DV,DFT,RTL}.{<phase>: [exits]}` | ASSUMED | every exit must be an exit milestone of that discipline (`global/config/exit/v1.0.0/*_config.tcl`) |
-| `top_module` | ASK | = the hierarchy top |
+| `top_module` | derived | `<name>_top` = the hierarchy top (DL1); the chip top is always named `<project>_top` (INVALID otherwise) |
 | `hierarchy.{<block>: {level, parent, children, description}}` | ASK | one DL1 top; parent / children symmetric; levels DL1 / DL2 / DL3 |
 | `enabled_flows.{PD,DFT,DV,RTL}` | ASSUMED | each flow must belong to that discipline (`flow(discipline,*)`) |
 | `default_tools.{<FLOW>: tool}` | ASSUMED | `node_configs/<FLOW>_<tool>_config.tcl` must exist |

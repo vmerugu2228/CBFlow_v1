@@ -44,6 +44,15 @@ flow_proc load_design {
     }
     read_db [oss_prev_odb $_prev]
     # Placement-stage wire RC from the metal stack's representative layers
+    # Per-layer wire RC per view (tech(<stack>,layer_rc|via_rc,<rc corner>), calibrated to
+    # OpenRCX): before set_wire_rc, which takes its layer's values
+    foreach _v [oss_node_views $::NODE_NAME] {
+        set _rcc [oss_view_attr $_v rc_corner]
+        foreach {_l _cr} [oss_ms layer_rc,$_rcc] {
+            set_layer_rc -corner $_v -layer $_l -capacitance [lindex $_cr 0] -resistance [lindex $_cr 1]
+        }
+        foreach {_l _r} [oss_ms via_rc,$_rcc] { set_layer_rc -corner $_v -via $_l -resistance $_r }
+    }
     set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
     set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
 }
@@ -94,6 +103,15 @@ flow_proc design_constraints {
     set_routing_layers -signal [oss_layer_range signal] -clock [oss_layer_range clock]
     foreach {_l _a} [oss_get pnr oss,route,layer_adjustments] { set_global_routing_layer_adjustment $_l $_a }
     # Wire RC for estimates: the metal stack's representative layers
+    # Per-layer wire RC per view (tech(<stack>,layer_rc|via_rc,<rc corner>), calibrated to
+    # OpenRCX): before set_wire_rc, which takes its layer's values
+    foreach _v [oss_node_views $::NODE_NAME] {
+        set _rcc [oss_view_attr $_v rc_corner]
+        foreach {_l _cr} [oss_ms layer_rc,$_rcc] {
+            set_layer_rc -corner $_v -layer $_l -capacitance [lindex $_cr 0] -resistance [lindex $_cr 1]
+        }
+        foreach {_l _r} [oss_ms via_rc,$_rcc] { set_layer_rc -corner $_v -via $_l -resistance $_r }
+    }
     set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
     set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
 }
@@ -165,6 +183,86 @@ flow_proc repair_legalize {
     }
     check_placement -verbose
     oss_check_utilization
+}
+
+# Output isolation (pnr(oss,place,isolate_outputs) {<cell>/<in>/<out> <min loads> <min span um>};
+# "" = off): a weak complex gate (3+ inputs — aoi / oai / a2xx / o2xx / nand3-4 / nor3-4 /
+# and4 / or4 / mux…, drive _1 / _2) driving a real load (>= min loads, or a net box spanning
+# >= min span um) gets a strong buffer at its output: the gate then drives one short wire and
+# the buffer drives the net (its delay grows with load far faster than the buffer's). Clock
+# nets and sequential / buffer / inverter / clock cells are left alone. The buffer starts at
+# the gate's location; the next detailed placement legalizes it.
+flow_proc isolate_outputs {
+    set _io [oss_fp_opt oss,place,isolate_outputs]
+    if {$_io eq ""} {
+        handle_info "output isolation off (pnr(oss,place,isolate_outputs))"
+    } else {
+        lassign $_io _ipin _imin _ispan
+        lassign [split $_ipin /] _icell _iin _iout
+        set _blk  [ord::get_db_block]
+        set _dbu  [[ord::get_db_tech] getDbUnitsPerMicron]
+        set _bm   [[ord::get_db] findMaster $_icell]
+        if {$_bm eq "NULL"} { error "oss,place,isolate_outputs: cell $_icell not in the LEFs" }
+        set _clk {}
+        foreach _c [all_clocks] {
+            foreach _src [get_property $_c sources] {
+                set _bt [$_blk findBTerm [get_full_name $_src]]
+                if {$_bt ne "NULL" && [$_bt getNet] ne "NULL"} { lappend _clk [[$_bt getNet] getName] }
+            }
+        }
+        set _skip {*buf* *inv* *clk* *df* *dl* *sdf* *latch* *tap* *fill* *decap* *diode* *conb* *probe* *lpflow*}
+        set _k 0
+        foreach _i [$_blk getInsts] {
+            set _m [$_i getMaster]
+            if {[$_m isBlock]} continue
+            set _mn [$_m getName]
+            if {![regexp {_[12]$} $_mn]} continue
+            set _sk 0; foreach _p $_skip { if {[string match $_p $_mn]} { set _sk 1; break } }
+            if {$_sk} continue
+            set _nin 0; set _out ""
+            foreach _it [$_i getITerms] {
+                if {[$_it getSigType] in {POWER GROUND}} continue
+                if {[$_it isInputSignal]} { incr _nin } elseif {[$_it isOutputSignal]} { set _out $_it }
+            }
+            if {$_nin < 3 || $_out eq ""} continue
+            set _n [$_out getNet]
+            if {$_n eq "NULL" || [$_n getSigType] eq "CLOCK" || [$_n getName] in $_clk} continue
+            set _loads [expr {[llength [$_n getITerms]] - 1 + [llength [$_n getBTerms]]}]
+            set _x0 1e18; set _y0 1e18; set _x1 -1e18; set _y1 -1e18
+            foreach _t [$_n getITerms] {
+                lassign [[$_t getInst] getLocation] _x _y
+                set _x0 [expr {min($_x0, $_x)}]; set _y0 [expr {min($_y0, $_y)}]
+                set _x1 [expr {max($_x1, $_x)}]; set _y1 [expr {max($_y1, $_y)}]
+            }
+            set _span [expr {(($_x1 - $_x0) + ($_y1 - $_y0)) / double($_dbu)}]
+            if {$_loads < $_imin && $_span < $_ispan} continue
+            set _nn [odb::dbNet_create $_blk "iso_net_$_k"]
+            set _bi [odb::dbInst_create $_blk $_bm "iso_buf_$_k"]
+            $_out disconnect
+            $_out connect $_nn
+            [$_bi findITerm $_iin] connect $_nn
+            [$_bi findITerm $_iout] connect $_n
+            $_bi setLocation {*}[$_i getLocation]
+            $_bi setPlacementStatus PLACED
+            incr _k
+        }
+        global_connect
+        handle_info "output isolation: $_k weak complex gates buffered ($_icell; >= $_imin loads or >= $_ispan um)"
+    }
+}
+
+# Setup repair on the placement estimate (calibrated per-layer RC, tech(<stack>,layer_rc,*)):
+# effort pnr(oss,effort,timing) (repair_tns, max_passes, skip_last_gasp); clocks are
+# ideal before CTS, so no hold repair here (cts_opt)
+flow_proc repair_timing {
+    set _e [oss_effort timing]
+    set _lim [list -max_utilization [oss_get pnr oss,max_utilization] -max_buffer_percent [oss_get pnr oss,repair,max_buffer_percent]]
+    estimate_parasitics -placement
+    repair_timing -setup -setup_margin [oss_get pnr oss,repair,setup_margin] {*}$_lim \
+        -repair_tns [dict get $_e repair_tns] -max_passes [dict get $_e max_passes] \
+        {*}[oss_flag [dict get $_e skip_last_gasp] -skip_last_gasp]
+    detailed_placement -max_displacement [oss_get pnr oss,place,max_displacement]
+    check_placement -verbose
 }
 
 # Reports: QoR, timing, area, checklist metrics, timing snapshot

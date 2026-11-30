@@ -137,6 +137,9 @@ array set eco {
     oss,route,clock_layers     "tech"
     oss,route,droute_end_iter  64
 }
+# oss,repair,isolate_outputs {<cell>/<in>/<out> <min loads> <min span um>}: repair mode buffers
+# the output of every weak complex gate (3+ inputs, drive _1 / _2) driving a real load, between
+# repair_design and repair_timing; "" = off.
 # oss,repair,*: repair_timing knobs (repair mode). sequence: move list
 # (e.g. "unbuffer,sizeup,swap,buffer"; empty = OpenROAD default); skip:
 # repair_timing -skip_* flags (e.g. {gate_cloning pin_swap}).
@@ -149,15 +152,19 @@ array set eco {
     oss,repair,max_utilization  90
     oss,repair,sequence         ""
     oss,repair,skip             {gate_cloning}
+    oss,repair,isolate_outputs  ""
 }
 
 # ┌─ Legalize / re-route ──────────────────────────────────────────────────────┐
+# oss,place,detail_padding {left right}: placement padding in sites for the ECO
+# legalization (the PNR value, pnr(oss,place,detail_padding)): new cells keep pin access.
 # oss,place,max_displacement: detailed_placement bound (um) for the cells the
 # ECO moved / added. oss,route,max_drc: detailed-route DRC allowed after the
 # re-route (0 = clean). oss,fail_on_violations: true = DRC above the limit
 # fails eco1.
 array set eco {
     oss,place,max_displacement 20
+    oss,place,detail_padding   {1 1}
     oss,route,max_drc          0
     oss,fail_on_violations     true
 }

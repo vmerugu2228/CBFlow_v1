@@ -186,9 +186,11 @@ def send_register(run_dir):
 
 
 def autoregister(run_dir, flow_type=None):
-    """Best-effort: register a run with its discipline's dashboard daemon so
-    it shows up without `cbflow run gui`. Only when that daemon is already
-    running — never starts one — and never raises. Returns the reply or None.
+    """Best-effort: register a run with its discipline's dashboard as soon as it
+    exists, so it shows up without `cbflow run gui`. With the project's daemon
+    running, through the daemon; otherwise the registry record is written
+    directly (the daemon lists the registry when it starts). Never starts a
+    daemon and never raises. Returns the reply / record, or None.
 
     Called from `workspace create` and `cbflow run all|stage`."""
     try:
@@ -204,7 +206,7 @@ def autoregister(run_dir, flow_type=None):
             return None
         state_paths.set_project(proj)
         if not is_running():
-            return None
+            return _reg.register(run_dir)
         return send_register(run_dir)
     except Exception:
         return None

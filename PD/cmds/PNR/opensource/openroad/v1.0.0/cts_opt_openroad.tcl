@@ -44,6 +44,15 @@ flow_proc load_design {
     }
     read_db [oss_prev_odb $_prev]
     # Placement-stage wire RC from the metal stack's representative layers
+    # Per-layer wire RC per view (tech(<stack>,layer_rc|via_rc,<rc corner>), calibrated to
+    # OpenRCX): before set_wire_rc, which takes its layer's values
+    foreach _v [oss_node_views $::NODE_NAME] {
+        set _rcc [oss_view_attr $_v rc_corner]
+        foreach {_l _cr} [oss_ms layer_rc,$_rcc] {
+            set_layer_rc -corner $_v -layer $_l -capacitance [lindex $_cr 0] -resistance [lindex $_cr 1]
+        }
+        foreach {_l _r} [oss_ms via_rc,$_rcc] { set_layer_rc -corner $_v -via $_l -resistance $_r }
+    }
     set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
     set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
     set_propagated_clock [all_clocks]
@@ -96,25 +105,51 @@ flow_proc design_constraints {
     set_routing_layers -signal [oss_layer_range signal] -clock [oss_layer_range clock]
     foreach {_l _a} [oss_get pnr oss,route,layer_adjustments] { set_global_routing_layer_adjustment $_l $_a }
     # Wire RC for estimates: the metal stack's representative layers
+    # Per-layer wire RC per view (tech(<stack>,layer_rc|via_rc,<rc corner>), calibrated to
+    # OpenRCX): before set_wire_rc, which takes its layer's values
+    foreach _v [oss_node_views $::NODE_NAME] {
+        set _rcc [oss_view_attr $_v rc_corner]
+        foreach {_l _cr} [oss_ms layer_rc,$_rcc] {
+            set_layer_rc -corner $_v -layer $_l -capacitance [lindex $_cr 0] -resistance [lindex $_cr 1]
+        }
+        foreach {_l _r} [oss_ms via_rc,$_rcc] { set_layer_rc -corner $_v -via $_l -resistance $_r }
+    }
     set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
     set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
 }
 
-# Setup + hold repair, legalization
+# Design-rule + setup + hold repair on GLOBAL-ROUTE parasitics, legalization. The placement
+# estimate is far lighter than the routed wires (opensky_risc P1 J1: 46 slew violations on the
+# estimate, 11,738 on the global route of the same placement), so the repair runs on a global
+# route of the clock-tree design: global route -> estimate_parasitics -global_routing ->
+# repair_design (slew / cap / fanout; clock nets are left to CTS) -> repair_timing setup, hold
+# -> legalize (placement padding again: the placer keeps it in memory only) -> global route
+# again so this stage's reports time the repaired design on routed wires. No incremental
+# global route around the repair (it fails to restore the routes of moved / added nets,
+# GRT-0304, and blows up congestion). Effort pnr(oss,effort,timing|route).
 flow_proc repair {
     set _e [oss_effort timing]
+    set _r [oss_effort route]
     set _lim [list -max_utilization [oss_get pnr oss,max_utilization] -max_buffer_percent [oss_get pnr oss,repair,max_buffer_percent]]
-    # no repair_design after CTS: clock DRV is repair_clock_nets' (cts), and with
-    # propagated clocks it would chase macro pin limits no cell can meet (sky130
-    # SRAM liberty max_transition 0.04 ns)
-    repair_timing -setup -setup_margin [oss_get pnr oss,repair,setup_margin] {*}$_lim \
+    set _grt [list -allow_congestion -congestion_iterations [dict get $_r congestion_iterations] \
+                   -critical_nets_percentage [dict get $_r critical_nets_percentage]]
+    oss_report "$::REPORTS_DIR/cts_opt_grt.rpt" global_route {*}$_grt
+    estimate_parasitics -global_routing
+    oss_report "$::REPORTS_DIR/cts_opt_repair_design.rpt" repair_design -max_utilization [oss_get pnr oss,max_utilization] \
+        -slew_margin [oss_get pnr oss,repair,slew_margin] -cap_margin [oss_get pnr oss,repair,cap_margin] \
+        {*}[oss_opt_nz -max_wire_length [oss_get pnr oss,repair,max_wire_length]]
+    oss_report "$::REPORTS_DIR/cts_opt_repair_setup.rpt" repair_timing -setup -setup_margin [oss_get pnr oss,repair,setup_margin] {*}$_lim \
         -repair_tns [dict get $_e repair_tns] -max_passes [dict get $_e max_passes] \
         {*}[oss_flag [dict get $_e skip_last_gasp] -skip_last_gasp]
-    repair_timing -hold -hold_margin [oss_get pnr oss,repair,hold_margin] {*}$_lim
+    oss_report "$::REPORTS_DIR/cts_opt_repair_hold.rpt" repair_timing -hold -hold_margin [oss_get pnr oss,repair,hold_margin] {*}$_lim
+    lassign [oss_get pnr oss,place,detail_padding] _dl _dr
+    set_placement_padding -global -left $_dl -right $_dr
     detailed_placement -max_displacement [oss_get pnr oss,place,max_displacement]
     check_placement
     oss_check_utilization
-    estimate_parasitics -placement
+    oss_report "$::REPORTS_DIR/cts_opt_grt_final.rpt" global_route {*}$_grt \
+        -congestion_report_file "$::REPORTS_DIR/cts_opt_congestion.rpt"
+    estimate_parasitics -global_routing
 }
 
 # Reports: QoR, timing, area, checklist metrics, timing snapshot

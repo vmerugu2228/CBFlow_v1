@@ -2,7 +2,8 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 # CBflow ECO — eco (opensource / openroad)
 # Timing ECO on a released routed database: the change file written by the
-# timing-eco skill (eco(oss,mode) changes) or guided repair_timing (repair),
+# timing-eco skill (eco(oss,mode) changes) or guided repair_design + repair_timing on
+# global-route parasitics (repair),
 # then legalization and re-route. Every change is listed in
 # reports/eco_changes.rpt; timing after on global-route parasitics in
 # reports/eco_qor.tcl (signoff1 times the extracted result; the timing before
@@ -211,6 +212,15 @@ flow_proc load_design {
     handle_info "ECO source database: $_odb"
     read_db $_odb
     # Placement-stage wire RC from the metal stack's representative layers
+    # Per-layer wire RC per view (tech(<stack>,layer_rc|via_rc,<rc corner>), calibrated to
+    # OpenRCX): before set_wire_rc, which takes its layer's values
+    foreach _v [oss_node_views $::NODE_NAME] {
+        set _rcc [oss_view_attr $_v rc_corner]
+        foreach {_l _cr} [oss_ms layer_rc,$_rcc] {
+            set_layer_rc -corner $_v -layer $_l -capacitance [lindex $_cr 0] -resistance [lindex $_cr 1]
+        }
+        foreach {_l _r} [oss_ms via_rc,$_rcc] { set_layer_rc -corner $_v -via $_l -resistance $_r }
+    }
     set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
     set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
     lassign [oss_signal_layers $design_name $blocks] _min _max
@@ -295,13 +305,105 @@ flow_proc apply_changes {
             if {![llength $_args]} { error "repair mode: eco(oss,repair,setup) and eco(oss,repair,hold) are both false" }
             lappend _args -max_buffer_percent [oss_get eco oss,repair,max_buffer_percent] \
                           -max_utilization [oss_get eco oss,repair,max_utilization]
-            set _seq [oss_get eco oss,repair,sequence]
+            set _seq [oss_fp_opt oss,repair,sequence]   ;# "" = the tool default
             if {$_seq ne ""} { lappend _args -sequence $_seq }
             foreach _s [oss_get eco oss,repair,skip] { lappend _args -skip_$_s }
+            # Repair on global-route parasitics, not placement estimates (opensky_risc P1:
+            # 49 slew violations on the placement estimate, 12,690 after routing). The
+            # routed database's wires go first — global routing over detailed (or OpenRCX
+            # re-encoded) wiring leaves pins without a route (EST-0026 / RSZ-0074) — and
+            # legalize_route re-routes the block afterwards (route scope full).
+            if {[oss_get eco oss,route,scope] ne "full"} { error "repair mode needs eco(oss,route,scope) full (the wiring is stripped for the repair)" }
+            set _nw 0
+            foreach _net [[ord::get_db_block] getNets] {
+                if {[$_net isSpecial] || [$_net getSigType] in {POWER GROUND}} continue
+                set _w [$_net getWire]
+                if {$_w ne "NULL"} { odb::dbWire_destroy $_w; incr _nw }
+                $_net clearGuides
+            }
+            handle_info "repair: removed the wiring and route guides of $_nw signal / clock nets; global route for parasitics"
+            # the post-route dont_use list, as in PNR (without it the resizer takes probe_p_8 /
+            # lpflow cells that have no legal pin access: DRT-0085 / DRT-0087)
+            set_dont_use [oss_pnr_dont_use]
+            set_routing_layers -signal [oss_layer_range signal] -clock [oss_layer_range clock]
+            oss_report "$::REPORTS_DIR/eco_repair_grt.rpt" global_route -allow_congestion
+            estimate_parasitics -global_routing
+            # no incremental global route around the repair: restoring routes for the nets
+            # repair_design moved / added fails (GRT-0304) and blows up congestion (opensky_risc
+            # P1 ECO1: met3 131 %, GRT-0232). Changed nets are estimated by the resizer; the
+            # block is globally routed again in legalize_route.
+            # design rules (max slew / cap / fanout) first, then timing
+            set _lim [list -max_utilization [oss_get eco oss,repair,max_utilization]]
+            handle_info "repair_design $_lim"
+            lappend _rpt "# repair_design $_lim (global-route parasitics)"
+            oss_report "$::REPORTS_DIR/eco_repair_design.rpt" repair_design {*}$_lim
+            # Output isolation (eco(oss,repair,isolate_outputs) {<cell>/<in>/<out> <min loads> <min span um>};
+            # "" = off): a weak complex gate (3+ inputs — aoi / oai / a2xx / o2xx / nand3-4 / nor3-4 /
+            # and4 / or4 / mux…, drive _1 / _2) driving a real load (>= min loads, or a net box spanning
+            # >= min span um) gets a strong buffer at its output: the gate then drives one short wire and
+            # the buffer drives the net (its delay grows with load far faster than the buffer's). Clock
+            # nets and sequential / buffer / inverter / clock cells are left alone. The buffer starts at
+            # the gate's location; the next detailed placement legalizes it.
+            set _io [oss_fp_opt oss,repair,isolate_outputs]
+            if {$_io eq ""} {
+                handle_info "output isolation off (eco(oss,repair,isolate_outputs))"
+            } else {
+                lassign $_io _ipin _imin _ispan
+                lassign [split $_ipin /] _icell _iin _iout
+                set _blk  [ord::get_db_block]
+                set _dbu  [[ord::get_db_tech] getDbUnitsPerMicron]
+                set _bm   [[ord::get_db] findMaster $_icell]
+                if {$_bm eq "NULL"} { error "oss,repair,isolate_outputs: cell $_icell not in the LEFs" }
+                set _clk {}
+                foreach _c [all_clocks] {
+                    foreach _src [get_property $_c sources] {
+                        set _bt [$_blk findBTerm [get_full_name $_src]]
+                        if {$_bt ne "NULL" && [$_bt getNet] ne "NULL"} { lappend _clk [[$_bt getNet] getName] }
+                    }
+                }
+                set _skip {*buf* *inv* *clk* *df* *dl* *sdf* *latch* *tap* *fill* *decap* *diode* *conb* *probe* *lpflow*}
+                set _k 0
+                foreach _i [$_blk getInsts] {
+                    set _m [$_i getMaster]
+                    if {[$_m isBlock]} continue
+                    set _mn [$_m getName]
+                    if {![regexp {_[12]$} $_mn]} continue
+                    set _sk 0; foreach _p $_skip { if {[string match $_p $_mn]} { set _sk 1; break } }
+                    if {$_sk} continue
+                    set _nin 0; set _out ""
+                    foreach _it [$_i getITerms] {
+                        if {[$_it getSigType] in {POWER GROUND}} continue
+                        if {[$_it isInputSignal]} { incr _nin } elseif {[$_it isOutputSignal]} { set _out $_it }
+                    }
+                    if {$_nin < 3 || $_out eq ""} continue
+                    set _n [$_out getNet]
+                    if {$_n eq "NULL" || [$_n getSigType] eq "CLOCK" || [$_n getName] in $_clk} continue
+                    set _loads [expr {[llength [$_n getITerms]] - 1 + [llength [$_n getBTerms]]}]
+                    set _x0 1e18; set _y0 1e18; set _x1 -1e18; set _y1 -1e18
+                    foreach _t [$_n getITerms] {
+                        lassign [[$_t getInst] getLocation] _x _y
+                        set _x0 [expr {min($_x0, $_x)}]; set _y0 [expr {min($_y0, $_y)}]
+                        set _x1 [expr {max($_x1, $_x)}]; set _y1 [expr {max($_y1, $_y)}]
+                    }
+                    set _span [expr {(($_x1 - $_x0) + ($_y1 - $_y0)) / double($_dbu)}]
+                    if {$_loads < $_imin && $_span < $_ispan} continue
+                    set _nn [odb::dbNet_create $_blk "iso_net_$_k"]
+                    set _bi [odb::dbInst_create $_blk $_bm "iso_buf_$_k"]
+                    $_out disconnect
+                    $_out connect $_nn
+                    [$_bi findITerm $_iin] connect $_nn
+                    [$_bi findITerm $_iout] connect $_n
+                    $_bi setLocation {*}[$_i getLocation]
+                    $_bi setPlacementStatus PLACED
+                    incr _k
+                }
+                global_connect
+                handle_info "output isolation: $_k weak complex gates buffered ($_icell; >= $_imin loads or >= $_ispan um)"
+            }
+            lappend _rpt "# output isolation: [expr {[info exists _k] ? $_k : 0}] gates"
             handle_info "repair_timing $_args"
-            lappend _rpt "# repair_timing $_args"
-            estimate_parasitics -placement
-            repair_timing {*}$_args
+            lappend _rpt "# repair_timing $_args (global-route parasitics)"
+            oss_report "$::REPORTS_DIR/eco_repair_timing.rpt" repair_timing {*}$_args
         }
         default { error "eco(oss,mode) must be changes, repair or drc, got '$_mode'" }
     }
@@ -357,6 +459,10 @@ flow_proc apply_changes {
 flow_proc legalize_route {
     set _scope [oss_get eco oss,route,scope]
     if {$_scope ni {full nets none}} { error "eco(oss,route,scope) must be full, nets or none, got '$_scope'" }
+    # placement padding (sites left / right, as PNR place): the placer keeps it in memory
+    # only, and without it new cells abut their neighbours and lose pin access (DRT-0085)
+    lassign [oss_get eco oss,place,detail_padding] _dl _dr
+    set_placement_padding -global -left $_dl -right $_dr
     detailed_placement -max_displacement [oss_get eco oss,place,max_displacement]
     oss_report "$::REPORTS_DIR/eco_check_placement.rpt" check_placement -verbose
     if {$_scope eq "none"} {

@@ -79,8 +79,15 @@ proc generate_launch_wrapper {work_dir stage_name cmd_file tool_name {log_file "
                 [expr {[info exists project(workarea_path)] ? $project(workarea_path) : ""}] \
                 [expr {[info exists project(lib_tag_root)] ? $project(lib_tag_root) : ""}] \
                 [expr {[info exists ::env(CBFLOW_LIB_TAG_ROOT)] ? $::env(CBFLOW_LIB_TAG_ROOT) : ""}] \
-                [expr {[info exists project(lib_root)] ? $project(lib_root) : ""}]] {
+                [expr {[info exists project(lib_root)] ? $project(lib_root) : ""}] \
+                [expr {[info exists project(release,path)] ? $project(release,path) : ""}]] {
             if {$_p ne "" && [lsearch -exact $_mounts $_p] < 0} { lappend _mounts $_p }
+        }
+        # release disks: a release version lives on one of them (symlinked from release,path)
+        if {[info exists project(release,disks)]} {
+            foreach _p $project(release,disks) {
+                if {$_p ne "" && [lsearch -exact $_mounts $_p] < 0} { lappend _mounts $_p }
+            }
         }
         if {[llength $_mounts]} {
             append oss_env "setenv CBFLOW_OSS_MOUNTS \"[join $_mounts :]\"\n"

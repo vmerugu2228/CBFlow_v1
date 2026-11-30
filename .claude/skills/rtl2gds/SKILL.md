@@ -28,7 +28,12 @@ for the step graph, the user-config derivation and the failure playbook.
 1. `$R plan --project <p> --phase <P> --exit <TAG> [...]`. It prints the levels,
    the library tag per level, and PROBLEM / NOTE lines.
    - PROBLEM must be resolved: a locked exit the plan would re-release (ask the
-     user to unlock, or drop the block), a missing tag, a missing template.
+     user to unlock, or drop the block), a missing tag, a missing template, a chip
+     top not named `<project>_top`.
+   - **Chip top name:** the DL1 block (`project(top_module)`) is always
+     `<project(name)>_top`, e.g. `opensky_risc_top`. If it isn't, stop: renaming
+     touches the project hierarchy, the RTL top module, inputs and workarea, so ask
+     the user first (the spec2rtl skill does the rename with the RTL).
    - NOTE: a config borrowed from another block. Show it.
 2. Tags and dependencies: run the checklist skill's
    `scripts/tag_audit.py --project <p> --phase <P> --blocks <…>`. Stale or missing

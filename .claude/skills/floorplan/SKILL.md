@@ -56,10 +56,11 @@ sides, pin sides) and **wait for the user's approval** before running.
 Per candidate a uc from the block's `uc_FP_openroad_<P>.tcl` (template in
 reference.md) with a new `flow(run_name)`, `fp(oss,fp,die_area)`,
 `fp(oss,macro,placement)`, `fp(oss,macro,blockage_sides)`,
-`fp(oss,pins,constraints)` and `fp(oss,probe,enable) true`, then
+`fp(oss,pins,constraints)`, and the probe stage (not a default FP stage: `lappend fp(stages) probe1`,
+`fp(dependencies,probe1) {powerplan1}`, `fp(oss,probe,enable) true`), then
 ```bash
-cd workarea/<block> && $CB/bin/cbflow workspace create --config uc_FP_<P>_<cand>.tcl
-cd <P>_run_FP_<block>_<run> && $CB/bin/cbflow run all
+cd <project(workarea_path)>/<block> && $CB/bin/cbflow workspace create --config uc_FP_<P>_<cand>.tcl
+cd <P>_run_FP_<block>_<run> && $CB/bin/cbflow run stage --name probe1   # not `run all`: it would also release FP_EXIT
 ```
 `probe1` (off the release chain) writes `work/FP/probe1/reports/probe.rpt`:
 per-layer usage / overflow, total overflow, wirelength — minutes, nothing saved.
@@ -71,8 +72,14 @@ python3 $SK/scripts/compare_fp.py <run> [<run> ...] --inputs <work>/inputs.json
 Runs `fp_check.py` on each (macros in core, site / row grid, DL2 on the rail
 pitch, no overlaps, channels, pins facing the logic, blockages on the
 declared sides, IO pins on their constraint side, the flow's own floorplan
-rules) and recommends the smallest die with **0 global-route overflow and
-all rules PASS**.
+rules, and the area checks: no free rows in channels / junctions / macro-to-edge
+strips, none behind a macro, no islands) and recommends the smallest die with
+**0 global-route overflow and all rules PASS**.
+
+Then **look at it**: the probe's placement (where cells landed) and the
+floorplan with blockages (SmartGrid Floorplan tab, `blockages` switch, once
+published). A rule PASS is necessary, not sufficient — H6 passed the old checks
+and still had logic pockets at the edge (reference.md "Look at it").
 
 ## 6. Resize
 Overflow 0 and lots of headroom → probe a smaller candidate; overflow > 0 →

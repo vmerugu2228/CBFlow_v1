@@ -562,6 +562,59 @@ def parse_def_pins(def_path):
     return pins
 
 
+_BLK_CACHE = {}
+_BLK_RECT_RE = re.compile(r'RECT\s*\(\s*(-?\d+)\s+(-?\d+)\s*\)\s*\(\s*(-?\d+)\s+(-?\d+)\s*\)')
+_BLK_POLY_RE = re.compile(r'POLYGON((?:\s*\(\s*-?\d+\s+-?\d+\s*\))+)')
+
+
+def parse_def_blockages(def_path):
+    """BLOCKAGES of a DEF: [{'kind': 'placement'|'routing', 'type': 'hard'|'soft'|'partial',
+    'density': <partial %>|None, 'layer': <routing layer>|'', 'rects': [[x1,y1,x2,y2],...]}]
+    in DEF units (polygons as their bounding box). Cached per (path, mtime)."""
+    try:
+        mt = os.path.getmtime(def_path)
+    except OSError:
+        return []
+    hit = _BLK_CACHE.get(def_path)
+    if hit and hit[0] == mt:
+        return hit[1]
+    out, buf, inside = [], [], False
+    with open(def_path, errors='replace') as fh:
+        for line in fh:
+            s = line.strip()
+            if not inside:
+                if s.startswith('BLOCKAGES '):
+                    inside = True
+                continue
+            if s.startswith('END BLOCKAGES'):
+                break
+            buf.append(s)
+            if not s.endswith(';'):
+                continue
+            entry = ' '.join(buf); buf = []
+            m = re.match(r'-\s+(PLACEMENT|LAYER\s+(\S+))', entry)
+            if not m:
+                continue
+            b = {'kind': 'placement' if m.group(1) == 'PLACEMENT' else 'routing',
+                 'type': 'hard', 'density': None, 'layer': m.group(2) or '', 'rects': []}
+            if re.search(r'\+\s*SOFT\b', entry):
+                b['type'] = 'soft'
+            pm = re.search(r'\+\s*PARTIAL\s+([\d.]+)', entry)
+            if pm:
+                b['type'], b['density'] = 'partial', float(pm.group(1))
+            for r in _BLK_RECT_RE.finditer(entry):
+                x1, y1, x2, y2 = (int(v) for v in r.groups())
+                b['rects'].append([min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)])
+            for p in _BLK_POLY_RE.finditer(entry):
+                pts = [(int(x), int(y)) for x, y in re.findall(r'\(\s*(-?\d+)\s+(-?\d+)\s*\)', p.group(1))]
+                xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+                b['rects'].append([min(xs), min(ys), max(xs), max(ys)])
+            if b['rects']:
+                out.append(b)
+    _BLK_CACHE[def_path] = (mt, out)
+    return out
+
+
 def build_net_index(def_path):
     """{'inst_pins': {inst: [(pin, net)]}, 'net_conns': {net: [(inst, pin)]}}
     from the DEF NETS section (SPECIALNETS — power — skipped). Top-level

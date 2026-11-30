@@ -449,6 +449,20 @@ def _build_env_from_user_config(config_file: str) -> dict:
     tech_vendor = tech_parts[0] if tech_parts[0] else ''
     tech_node = tech_parts[1] if len(tech_parts) > 1 else ''
 
+    # Config-version directories. The release pins them per project / tech
+    # (CONFIG_PROJECT_<NAME>_VERSION, CONFIG_TECH_<TECH>_VERSION); a project or
+    # tech the release predates uses the launcher's PROJECT_CONFIG_VERSION /
+    # TECH_CONFIG_VERSION, the versions the registry reads the configs from.
+    # The release version names the release, not a config directory.
+    try:
+        project_cfg_version = (versions.get(f'CONFIG_PROJECT_{project_name.upper()}_VERSION')
+                               or registry.config_version('PROJECT_CONFIG_VERSION'))
+        tech_cfg_version = (versions.get(f'CONFIG_TECH_{technology.upper()}_VERSION')
+                            or registry.config_version('TECH_CONFIG_VERSION'))
+    except registry.RegistryError as e:
+        logger.error(f"  Error: {e}")
+        return None
+
     # Build the complete env dict
     from core.paths import get_cbflow_global_dir as _get_gdir_env
     _gdir_env = _get_gdir_env()
@@ -481,16 +495,16 @@ def _build_env_from_user_config(config_file: str) -> dict:
                             else ''),
         'CBFLOW_GLOBAL_DIR': _gdir_env,
         'PROJECT_NAME': project_name,
-        'PROJECT_VERSION': versions.get('CBFLOW_RELEASE_VERSION', release_version),
+        'PROJECT_VERSION': project_cfg_version,
         'CBFLOW_FLOW_TYPE': flow_type,
         'CBFLOW_DESIGN_NAME': design_name,
         'CBFLOW_PROJECT_NAME': project_name,
         'CBFLOW_RELEASE_VERSION': release_version,
         'TECHNOLOGY_VENDOR': tech_vendor,
         'TECHNOLOGY_NODE': tech_node,
-        'TECHNOLOGY_VERSION': versions.get('CONFIG_TECH_VERSION', release_version),
+        'TECHNOLOGY_VERSION': tech_cfg_version,
         'TECH_NAME': technology,
-        'TECH_VERSION': versions.get('CONFIG_TECH_VERSION', release_version),
+        'TECH_VERSION': tech_cfg_version,
         'SETUP_VERSION': versions.get('CONFIG_SETUP_COMMON_VERSION', release_version),
         # Component versions from release manifest
         'FLOW_CONFIG_VERSION': versions.get('CONFIG_FLOW_VERSION', release_version),

@@ -18,9 +18,8 @@ array set fp {
 
 # ┌─ Stage list: libraries come from the library tag; no DEF input ────────────┐
 array set fp {
-    stages {netlist1 sdc1 upf1 init_design1 floorplan1 powerplan1 export_data1 release_data1 probe1}
+    stages {netlist1 sdc1 upf1 init_design1 floorplan1 powerplan1 export_data1 release_data1}
     dependencies,init_design1 {netlist1 sdc1 upf1}
-    dependencies,probe1       {powerplan1}
 
     mandatory_user_inputs {
         fp(input,netlist)
@@ -41,8 +40,12 @@ unset _s
 set fp(critical_files,floorplan1) {fp(input,netlist)}
 
 # probe1: early congestion / track estimate of the floorplan (quick global
-# placement + global route, nothing saved) — off the export chain; a no-op
-# unless fp(oss,probe,enable) (the floorplan skill turns it on per run)
+# placement + global route, nothing saved) — off the export chain. Not in the
+# default stage list: a probe run adds it in its user_config
+#     lappend fp(stages) probe1
+#     set fp(dependencies,probe1) {powerplan1}
+#     set fp(oss,probe,enable) true
+# (the floorplan skill does this per candidate run)
 array set fp {
     node_types,probe1        "probe"
     stage_types,probe1       "execution"
@@ -81,6 +84,9 @@ array set fp {
 # oss,macro,placement {inst x y orient ...} overrides rtl_macro_placer; "row" =
 # macros in one row from the core corner, oss,fp,macro_channel (um) apart —
 # the std-cell / routing band kept around macros by utilization sizing.
+# oss,macro,channel_buffer {<cell>/<in>/<out> <channel um>}: probe1 buffers every
+# macro top / bottom-edge pin facing a row channel (gap <= channel um), the
+# buffer FIXED in the channel at the macro end next to the gap; "" = off.
 array set fp {
     oss,fp,die_area          ""
     oss,fp,core_utilization  45
@@ -93,6 +99,7 @@ array set fp {
     oss,macro,halo           10
     oss,macro,blockage_sides {}
     oss,macro,placement      ""
+    oss,macro,channel_buffer ""
     oss,pins,constraints     {}
     oss,probe,enable         false
     oss,probe,density        0.6

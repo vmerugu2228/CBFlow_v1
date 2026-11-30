@@ -147,7 +147,7 @@ def cmd_template(a):
         'cbflow_release': _newest_release(),
         'phases': tw(rp.get('phases', '')), 'current_phase': rp.get('current_phase', ''),
         'phase_exits': pex,
-        'top_module': ASK,
+        'top_module': f'{a.name}_top' if a.name else ASK,       # the chip top is <project>_top
         'hierarchy': ASK,
         'enabled_flows': entry.get('enabled_flows_by_discipline', {}),
         'default_tools': r['t'],
@@ -252,6 +252,8 @@ def check_spec(spec):
         tops = [b for b, d in h.items() if not d.get('parent')]
         if len(tops) != 1:
             errs.append(f'hierarchy: exactly one top (no parent) — found {tops}')
+        elif spec.get('name') not in (ASK, None) and tops[0] != f'{spec["name"]}_top':
+            errs.append(f'hierarchy: the chip top {tops[0]} must be named {spec["name"]}_top (<project>_top)')
         for b, d in h.items():
             if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', b):
                 errs.append(f'hierarchy: block name {b!r}')
@@ -269,7 +271,8 @@ def check_spec(spec):
         # SYNTH user config sets one (the SYNTH flow config makes it mandatory)
         if 'SYNTH' in (spec.get('enabled_flows') or {}).get('PD', []):
             need = ['rtl_filelist', 'sdc']
-            _, ruc = pick_uc(spec.get('like', ''), 'SYNTH', True) if spec.get('like') else (None, None)
+            _, ruc = pick_uc(spec.get('like', ''), 'SYNTH', True, (spec.get('default_tools') or {}).get('SYNTH')) \
+                if spec.get('like') else (None, None)
             if ruc and re.search(r'^set\s+synth\(input,upf_file\)', open(ruc).read(), re.M):
                 need.append('upf')
             for b in h:
@@ -502,7 +505,7 @@ def gen_node_scenarios(spec, ref, f):
     new views of X / Y (slow -> slow, fast -> fast, typical -> typical)."""
     ref_out = tcl(f'source {{{f["node_scen"]}}}\nforeach n [array names mmmc] {{ '
                   f'if {{[catch {{dict get $mmmc($n) setup}} s]}} continue\n'
-                  f'puts "$n\\t$s\\t[dict get $mmmc($n) hold]" }}\n')
+                  f'puts "$n\\t[join $s]\\t[join [dict get $mmmc($n) hold]]" }}\n')   # one line per node
     new = views_of(spec)
     names = {v['name'] for v in new}
 
@@ -537,15 +540,20 @@ def gen_schedule(spec):
     return '\n'.join(lines) + '\n'
 
 
-def pick_uc(ref, flow, leaf):
+def pick_uc(ref, flow, leaf, tool=None):
     """A reference user config for <flow>: a block of the same kind (leaf / parent),
-    the newest phase, the simplest name (uc_<FLOW>[_<tool>]_<phase>.tcl)."""
+    the newest phase, the simplest name (uc_<FLOW>[_<tool>]_<phase>.tcl). With the
+    flow's tool, a name with that tool (or none) wins over other suffixes (e.g.
+    uc_PNR_openroad_P3 over an experiment uc_PNR_opts_P3)."""
     reg = registry()['projects'].get(ref, {})
     hier = read_hierarchy(ref)
     blocks = [b for b, d in hier.items() if (not d['children']) == leaf] + list(hier)
     for b in blocks:
         cands = sorted(glob.glob(os.path.join(ROOT, 'workarea', b, f'uc_{flow}*.tcl')))
         simple = [c for c in cands if re.match(r'uc_' + flow + r'(_[a-z]+)?_P\d+\.tcl$', os.path.basename(c))]
+        if tool:
+            own = [c for c in simple if re.match(rf'uc_{flow}(_{tool})?_P\d+\.tcl$', os.path.basename(c))]
+            simple = own or simple
         if simple:
             return b, sorted(simple, key=lambda c: re.findall(r'P(\d+)', c)[-1])[-1]
     return None, None
@@ -568,7 +576,7 @@ def gen_workarea(spec, ref, ref_paths):
     for b, d in spec['hierarchy'].items():
         leaf = not d.get('children')
         for fl in flows:
-            rb, uc = pick_uc(ref, fl, leaf)
+            rb, uc = pick_uc(ref, fl, leaf, (spec.get('default_tools') or {}).get(fl))
             if not uc:
                 notes.append(f'{b}: no reference user config for {fl} — write workarea/{b}/uc_{fl}_{ph}.tcl by hand')
                 continue

@@ -119,6 +119,20 @@ set tech(5M,tracks_file)             "$project(lib_root)/libs.tech/librelane/sky
 # Layers used for wire-RC estimates before extraction
 set tech(5M,wire_rc_signal_layer)    "met2"
 set tech(5M,wire_rc_clock_layer)     "met5"
+# Per-layer wire RC per RC corner for estimates before extraction (OpenROAD set_layer_rc,
+# applied per analysis view by its rc_corner; set_wire_rc then takes its layer's values).
+# {layer {capacitance_pF_per_um resistance_kohm_per_um} ...}; vias {cut_layer kohm_per_cut}.
+# Fitted to OpenRCX (orfs_sky130hd/rcx_patterns.rules) on a routed design: opensky_risc_top P1
+# (H6 floorplan, 2026-11-30), 23,433 signal nets, median net-capacitance error 7.3 %
+# (workarea opensky_risc_top/timing/rc_cal/rc_calibrate.py). Without them the estimator used
+# the tech LEF's values (met1 ~0.09 fF/um against ~0.25 fF/um extracted at rc_max), and
+# route-stage repair saw about 14 ns of timing that signoff STA did not. li1 keeps the LEF values.
+set tech(5M,layer_rc,rc_max)         {met1 {2.452e-04 1.321e-03} met2 {1.823e-04 1.337e-03} met3 {2.778e-04 1.822e-04} met4 {2.134e-04 1.830e-04} met5 {2.475e-04 2.028e-05}}
+set tech(5M,layer_rc,rc_typ)         {met1 {2.061e-04 1.207e-03} met2 {1.532e-04 1.223e-03} met3 {2.335e-04 1.666e-04} met4 {1.793e-04 1.672e-04} met5 {2.079e-04 1.854e-05}}
+set tech(5M,layer_rc,rc_min)         {met1 {1.669e-04 1.094e-03} met2 {1.241e-04 1.108e-03} met3 {1.891e-04 1.509e-04} met4 {1.453e-04 1.515e-04} met5 {1.684e-04 1.679e-05}}
+set tech(5M,via_rc,rc_max)           {mcon 1.032e-02 via 5.200e-03 via2 3.858e-03 via3 3.742e-03 via4 4.42e-04}
+set tech(5M,via_rc,rc_typ)           {mcon 9.429e-03 via 4.753e-03 via2 3.527e-03 via3 3.420e-03 via4 4.04e-04}
+set tech(5M,via_rc,rc_min)           {mcon 8.542e-03 via 4.306e-03 via2 3.195e-03 via3 3.099e-03 via4 3.66e-04}
 # PDN (OpenROAD pdngen): followpin rails on met1, straps met4 (V) /
 # met5 (H) as {layer width pitch offset} in µm — block-level pitch so a
 # small die still gets several straps.

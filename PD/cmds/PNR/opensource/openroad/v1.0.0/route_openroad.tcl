@@ -45,6 +45,15 @@ flow_proc load_design {
     }
     read_db [oss_prev_odb $_prev]
     # Placement-stage wire RC from the metal stack's representative layers
+    # Per-layer wire RC per view (tech(<stack>,layer_rc|via_rc,<rc corner>), calibrated to
+    # OpenRCX): before set_wire_rc, which takes its layer's values
+    foreach _v [oss_node_views $::NODE_NAME] {
+        set _rcc [oss_view_attr $_v rc_corner]
+        foreach {_l _cr} [oss_ms layer_rc,$_rcc] {
+            set_layer_rc -corner $_v -layer $_l -capacitance [lindex $_cr 0] -resistance [lindex $_cr 1]
+        }
+        foreach {_l _r} [oss_ms via_rc,$_rcc] { set_layer_rc -corner $_v -via $_l -resistance $_r }
+    }
     set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
     set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
     set_propagated_clock [all_clocks]
@@ -96,6 +105,15 @@ flow_proc design_constraints {
     set_routing_layers -signal [oss_layer_range signal] -clock [oss_layer_range clock]
     foreach {_l _a} [oss_get pnr oss,route,layer_adjustments] { set_global_routing_layer_adjustment $_l $_a }
     # Wire RC for estimates: the metal stack's representative layers
+    # Per-layer wire RC per view (tech(<stack>,layer_rc|via_rc,<rc corner>), calibrated to
+    # OpenRCX): before set_wire_rc, which takes its layer's values
+    foreach _v [oss_node_views $::NODE_NAME] {
+        set _rcc [oss_view_attr $_v rc_corner]
+        foreach {_l _cr} [oss_ms layer_rc,$_rcc] {
+            set_layer_rc -corner $_v -layer $_l -capacitance [lindex $_cr 0] -resistance [lindex $_cr 1]
+        }
+        foreach {_l _r} [oss_ms via_rc,$_rcc] { set_layer_rc -corner $_v -via $_l -resistance $_r }
+    }
     set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
     set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
 }
@@ -106,6 +124,10 @@ flow_proc design_constraints {
 flow_proc global_detailed_route {
     set _r [oss_effort route]
     set _t [oss_effort timing]
+    # placement padding: the placer keeps it in memory only (set in place) — set it again
+    # before legalizing, or new cells abut their neighbours and lose pin access (DRT-0085)
+    lassign [oss_get pnr oss,place,detail_padding] _dl _dr
+    set_placement_padding -global -left $_dl -right $_dr
     # -verbose prints the final congestion table (overflow per layer + total)
     oss_report "$::REPORTS_DIR/route_grt.rpt" global_route -allow_congestion -verbose \
         -congestion_iterations [dict get $_r congestion_iterations] \

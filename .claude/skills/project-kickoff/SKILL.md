@@ -25,7 +25,8 @@ $K template --like <ref> --name <new> --out <scratch>/spec.json
 $K check --spec <scratch>/spec.json
 ```
 - **ASK** lines are facts only the user knows: name, description, owner /
-  contact / chip lead, top module, design hierarchy, workarea / release / race
+  contact / chip lead, design hierarchy (its DL1 top is always `<name>_top`, which is
+  also the top module), workarea / release / race
   paths, library base tag, tapeout date, and each block's SYNTH inputs (RTL
   filelist, SDC, UPF). Ask for them in one batch. Use AskUserQuestion for
   choices (base tag, reference project, phases); ask in chat for free text (the

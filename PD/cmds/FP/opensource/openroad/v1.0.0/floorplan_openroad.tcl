@@ -215,12 +215,21 @@ flow_proc tapcells {
     # the rows that remain after tapcell, leaving the endcap sites at every row
     # end outside it (detailed placement rejects fixed cells under a blockage).
     # Written to the DEF (BLOCKAGES).
+    #   edge: macros within oss,fp,macro_channel of each other (in x and y) form a
+    #   cluster; a SOFT blockage over the cluster's envelope (every gap between its
+    #   macros and every junction where gaps meet: global placement keeps logic
+    #   out, repair / timing buffers may still go there) and a hard blockage from
+    #   the cluster to each core edge it sits within oss,fp,macro_channel of,
+    #   across the cluster width, to the core corner when it is near both edges
+    #   (no cells between macros and the die edge; macro bands at the die edges,
+    #   pins facing the core).
     if {![info exists ::fp(oss,macro,blockage_sides)]} { error "fp(oss,macro,blockage_sides) is not set" }
     set _sides $::fp(oss,macro,blockage_sides)
     if {[llength $_sides] > 0} {
         foreach _s $_sides {
-            if {$_s ni {left right bottom top}} { error "fp(oss,macro,blockage_sides): unknown side '$_s' (left right bottom top)" }
+            if {$_s ni {left right bottom top edge}} { error "fp(oss,macro,blockage_sides): unknown side '$_s' (left right bottom top, or edge)" }
         }
+        if {"edge" in $_sides && [llength $_sides] > 1} { error "fp(oss,macro,blockage_sides): edge is used alone" }
         set _blk  [ord::get_db_block]
         set _dbu  [[ord::get_db_tech] getDbUnitsPerMicron]
         set _halo [expr {round([oss_get fp oss,macro,halo] * $_dbu)}]
@@ -229,50 +238,134 @@ flow_proc tapcells {
         set _ecm  [[ord::get_db] findMaster [oss_trk endcap]]
         if {$_ecm eq "NULL"} { error "endcap master [oss_trk endcap] not in the LEFs" }
         set _ecw  [$_ecm getWidth]
+        set _macros {}
         foreach _i [$_blk getInsts] {
-            if {![[$_i getMaster] isBlock]} continue
-            set _b [$_i getBBox]
-            lassign [list [$_b xMin] [$_b yMin] [$_b xMax] [$_b yMax]] _x0 _y0 _x1 _y1
-            set _rects {}
-            foreach _s $_sides {
-                switch $_s {
-                    left   { lappend _rects $_s $_cx0 $_cy0 $_x0 [expr {$_y1 + $_halo}] }
-                    right  { lappend _rects $_s $_x1 $_cy0 $_cx1 [expr {$_y1 + $_halo}] }
-                    bottom { lappend _rects $_s $_x0 $_cy0 $_x1 $_y0 }
-                    top    { lappend _rects $_s $_x0 $_y1 $_x1 $_cy1 }
-                }
-            }
-            foreach {_s _a _bb _cc _d} $_rects {
-                set _a [expr {max($_a, $_cx0)}]; set _bb [expr {max($_bb, $_cy0)}]
-                set _cc [expr {min($_cc, $_cx1)}]; set _d [expr {min($_d, $_cy1)}]
-                # rows inside the region, minus their endcap sites; rows with the
-                # same x span merge into one blockage
-                set _spans [dict create]
-                foreach _r [$_blk getRows] {
-                    set _rb [$_r getBBox]
-                    if {[$_rb yMax] <= $_bb || [$_rb yMin] >= $_d} continue
-                    set _sx0 [expr {max($_a, [$_rb xMin] + $_ecw)}]
-                    set _sx1 [expr {min($_cc, [$_rb xMax] - $_ecw)}]
-                    if {$_sx1 <= $_sx0} continue
-                    set _k "$_sx0 $_sx1"
-                    if {[dict exists $_spans $_k]} {
-                        lassign [dict get $_spans $_k] _ya _yb
-                        dict set _spans $_k [list [expr {min($_ya, [$_rb yMin])}] [expr {max($_yb, [$_rb yMax])}]]
-                    } else {
-                        dict set _spans $_k [list [$_rb yMin] [$_rb yMax]]
+            if {[[$_i getMaster] isBlock]} { lappend _macros $_i }
+        }
+        # regions: {label side x0 y0 x1 y1}
+        set _regions {}
+        if {$_sides eq "edge"} {
+            set _ch [expr {round([oss_get fp oss,fp,macro_channel] * $_dbu)}]
+            # Clusters: macros whose boxes are within macro_channel in x and y (gap
+            # neighbours and diagonal neighbours across a junction) belong together
+            set _nm [llength $_macros]
+            for {set _p 0} {$_p < $_nm} {incr _p} { set _cl($_p) $_p }
+            for {set _p 0} {$_p < $_nm} {incr _p} {
+                set _A [[lindex $_macros $_p] getBBox]
+                for {set _q [expr {$_p + 1}]} {$_q < $_nm} {incr _q} {
+                    set _B [[lindex $_macros $_q] getBBox]
+                    set _gx [expr {max([$_B xMin] - [$_A xMax], [$_A xMin] - [$_B xMax])}]
+                    set _gy [expr {max([$_B yMin] - [$_A yMax], [$_A yMin] - [$_B yMax])}]
+                    if {$_gx <= $_ch && $_gy <= $_ch} {
+                        set _ra $_cl($_p); while {$_cl($_ra) != $_ra} { set _ra $_cl($_ra) }
+                        set _rb $_cl($_q); while {$_cl($_rb) != $_rb} { set _rb $_cl($_rb) }
+                        set _cl($_rb) $_ra
                     }
                 }
-                if {[dict size $_spans] == 0} {
-                    handle_info "  [$_i getName] $_s: no rows between macro and core edge — no blockage"
-                    continue
+            }
+            set _cbox [dict create]
+            set _cnam [dict create]
+            for {set _p 0} {$_p < $_nm} {incr _p} {
+                set _r $_p; while {$_cl($_r) != $_r} { set _r $_cl($_r) }
+                set _b [[lindex $_macros $_p] getBBox]
+                set _bb [list [$_b xMin] [$_b yMin] [$_b xMax] [$_b yMax]]
+                if {[dict exists $_cbox $_r]} {
+                    lassign [dict get $_cbox $_r] _a0 _b0 _a1 _b1
+                    set _bb [list [expr {min($_a0, [lindex $_bb 0])}] [expr {min($_b0, [lindex $_bb 1])}] \
+                                  [expr {max($_a1, [lindex $_bb 2])}] [expr {max($_b1, [lindex $_bb 3])}]]
                 }
-                dict for {_k _y} $_spans {
-                    lassign $_k _sx0 _sx1
-                    lassign $_y _sy0 _sy1
-                    odb::dbBlockage_create $_blk $_sx0 $_sy0 $_sx1 $_sy1
-                    handle_info [format "  placement blockage [$_i getName] %-6s (%.2f %.2f %.2f %.2f)" $_s \
-                        [expr {$_sx0 / double($_dbu)}] [expr {$_sy0 / double($_dbu)}] [expr {$_sx1 / double($_dbu)}] [expr {$_sy1 / double($_dbu)}]]
+                dict set _cbox $_r $_bb
+                dict lappend _cnam $_r [[lindex $_macros $_p] getName]
+            }
+            dict for {_r _bb} $_cbox {
+                lassign $_bb _x0 _y0 _x1 _y1
+                set _ns [dict get $_cnam $_r]
+                set _n [expr {[llength $_ns] == 1 ? [lindex $_ns 0] : "[lindex $_ns 0]+[expr {[llength $_ns] - 1}]"}]
+                set _nl [expr {$_x0 - $_cx0 <= $_ch}]; set _nr [expr {$_cx1 - $_x1 <= $_ch}]
+                set _nb [expr {$_y0 - $_cy0 <= $_ch}]; set _nt [expr {$_cy1 - $_y1 <= $_ch}]
+                # every free row inside the cluster envelope — gaps between macros, the
+                # junctions where gaps meet, and the gap ends / corners out to each core edge
+                # the cluster sits within macro_channel of — soft (buffers only, no logic).
+                # Soft, not hard: those rows carry well taps, and detailed placement rejects
+                # fixed cells under a hard blockage.
+                if {[llength $_ns] > 1} {
+                    lappend _regions $_n gap [expr {$_nl ? $_cx0 : $_x0}] [expr {$_nb ? $_cy0 : $_y0}] \
+                                             [expr {$_nr ? $_cx1 : $_x1}] [expr {$_nt ? $_cy1 : $_y1}]
                 }
+                # hard from each macro of the cluster to each core edge the cluster sits within
+                # macro_channel of, over the macro's own span (no cells between macro and edge)
+                foreach _i $_macros {
+                    if {[$_i getName] ni $_ns} continue
+                    set _b [$_i getBBox]
+                    lassign [list [$_b xMin] [$_b yMin] [$_b xMax] [$_b yMax]] _mx0 _my0 _mx1 _my1
+                    set _mn [$_i getName]
+                    if {$_nl && $_mx0 - $_cx0 <= $_ch} { lappend _regions $_mn left   $_cx0 $_my0 $_mx0 $_my1 }
+                    if {$_nr && $_cx1 - $_mx1 <= $_ch} { lappend _regions $_mn right  $_mx1 $_my0 $_cx1 $_my1 }
+                    if {$_nb && $_my0 - $_cy0 <= $_ch} { lappend _regions $_mn bottom $_mx0 $_cy0 $_mx1 $_my0 }
+                    if {$_nt && $_cy1 - $_my1 <= $_ch} { lappend _regions $_mn top    $_mx0 $_my1 $_mx1 $_cy1 }
+                }
+            }
+        } else {
+            foreach _i $_macros {
+                set _b [$_i getBBox]
+                lassign [list [$_b xMin] [$_b yMin] [$_b xMax] [$_b yMax]] _x0 _y0 _x1 _y1
+                foreach _s $_sides {
+                    switch $_s {
+                        left   { lappend _regions [$_i getName] $_s $_cx0 $_cy0 $_x0 [expr {$_y1 + $_halo}] }
+                        right  { lappend _regions [$_i getName] $_s $_x1 $_cy0 $_cx1 [expr {$_y1 + $_halo}] }
+                        bottom { lappend _regions [$_i getName] $_s $_x0 $_cy0 $_x1 $_y0 }
+                        top    { lappend _regions [$_i getName] $_s $_x0 $_y1 $_x1 $_cy1 }
+                    }
+                }
+            }
+        }
+        foreach {_lab _s _a _bb _cc _d} $_regions {
+            set _a [expr {max($_a, $_cx0)}]; set _bb [expr {max($_bb, $_cy0)}]
+            set _cc [expr {min($_cc, $_cx1)}]; set _d [expr {min($_d, $_cy1)}]
+            if {$_cc <= $_a || $_d <= $_bb} continue
+            # rows inside the region, minus their endcap sites; rows with the
+            # same x span merge into one blockage
+            set _spans [dict create]
+            foreach _r [$_blk getRows] {
+                set _rb [$_r getBBox]
+                if {[$_rb yMax] <= $_bb || [$_rb yMin] >= $_d} continue
+                set _sx0 [expr {max($_a, [$_rb xMin] + $_ecw)}]
+                set _sx1 [expr {min($_cc, [$_rb xMax] - $_ecw)}]
+                if {$_sx1 <= $_sx0} continue
+                set _k "$_sx0 $_sx1"
+                if {[dict exists $_spans $_k]} {
+                    lassign [dict get $_spans $_k] _ya _yb
+                    dict set _spans $_k [list [expr {min($_ya, [$_rb yMin])}] [expr {max($_yb, [$_rb yMax])}]]
+                } else {
+                    dict set _spans $_k [list [$_rb yMin] [$_rb yMax]]
+                }
+            }
+            if {[dict size $_spans] == 0} {
+                handle_info "  $_lab $_s: no rows in the region — no blockage"
+                continue
+            }
+            dict for {_k _y} $_spans {
+                lassign $_k _sx0 _sx1
+                lassign $_y _sy0 _sy1
+                set _bk [odb::dbBlockage_create $_blk $_sx0 $_sy0 $_sx1 $_sy1]
+                # channels between macros: soft (buffers only); everything else hard
+                if {$_s eq "gap"} { $_bk setSoft }
+                # no cell can go under a hard blockage, so its well taps serve nothing — and
+                # detailed placement rejects fixed cells there (DPL-0004): remove them
+                if {$_s ne "gap"} {
+                    set _nt 0
+                    foreach _i [$_blk getInsts] {
+                        if {[[$_i getMaster] getName] ne [oss_trk well_tap]} continue
+                        set _ib [$_i getBBox]
+                        if {[$_ib xMin] >= $_sx0 && [$_ib xMax] <= $_sx1 && [$_ib yMin] >= $_sy0 && [$_ib yMax] <= $_sy1} {
+                            odb::dbInst_destroy $_i; incr _nt
+                        }
+                    }
+                    if {$_nt} { handle_info "  $_lab $_s: $_nt well taps under the blockage removed" }
+                }
+                handle_info [format "  placement blockage %s %-6s %s (%.2f %.2f %.2f %.2f)" $_lab $_s \
+                    [expr {$_s eq "gap" ? "soft" : "hard"}] \
+                    [expr {$_sx0 / double($_dbu)}] [expr {$_sy0 / double($_dbu)}] [expr {$_sx1 / double($_dbu)}] [expr {$_sy1 / double($_dbu)}]]
             }
         }
     }
