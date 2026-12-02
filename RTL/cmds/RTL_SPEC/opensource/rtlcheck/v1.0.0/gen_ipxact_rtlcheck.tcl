@@ -36,11 +36,11 @@ flow_proc generate {
     if {![file exists $_xsd]} { error "IP-XACT schema not found: $_xsd — run global/utils/oss/install_ipxact_schema.sh" }
     set _regs [expr {[file isdirectory $_rg] ? [list --regs $_rg] : {}}]
     oss_py "$::REPORTS_DIR/filelist.log" $::spec_tool filelist --spec "$_sc/spec.json" {*}$_regs -o "$::WORK_DIR/run/files.f"
-    set _fh [open "$::WORK_DIR/run/files.f"]; set _files [split [string trim [read $_fh]] \n]; close $_fh
+    set _files [dict get [oss_filelist_read "$::WORK_DIR/run/files.f"] files]
     set _mm [glob -nocomplain "$_rg/ipxact/*.memmap.xml"]
     set _mma [expr {[llength $_mm] ? [list --memmap [lindex $_mm 0]] : {}}]
     oss_py "$::REPORTS_DIR/ipxact.log" $::spec_tool ipxact --spec "$_sc/spec.json" {*}$_mma \
-        --files {*}[lmap f $_files {file tail $f}] -o [oss_stage_out component.xml] \
+        --files {*}[lmap f $_files {oss_release_rtl_relpath $f}] -o [oss_stage_out component.xml] \
         --schema $_xsd --report "$::REPORTS_DIR/ipxact.rpt"
 }
 

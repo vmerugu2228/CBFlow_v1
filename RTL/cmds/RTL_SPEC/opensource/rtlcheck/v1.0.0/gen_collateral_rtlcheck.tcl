@@ -59,16 +59,26 @@ flow_proc diagram {
 flow_proc check_ports {
     global design_name
     set _sc "[cbflow_node_dir [oss_chain_node spec_check]]/outputs/spec.json"
-    set _fh [open [oss_stage_out design.f]]; set _files [split [string trim [read $_fh]] \n]; close $_fh
+    # sources + include dirs / defines of pool IPs (oss_filelist_read)
+    set _fl [oss_filelist_read [oss_stage_out design.f]]
+    set _files [dict get $_fl files]
+    set _sv2v [lmap _x [oss_fl_args $_fl yosys_verilog] {string map {-I --incdir= -D --define=} $_x}]
     set _fh [open $_sc]; set _sj [read $_fh]; close $_fh
     if {![regexp {"top":\s*"([^"]+)"} $_sj -> _top]} { error "rtl.top missing in $_sc" }
-    set _v "$::WORK_DIR/run/design_sv2v.v"
-    oss_run "$::REPORTS_DIR/sv2v.log" sh -c "sv2v [join $_files] > $_v"
     # memories / child blocks as blackboxes (port directions), then the RTL
     set _cmds {}
     foreach _m [oss_memory_files verilog] { lappend _cmds "read_verilog -lib $_m" }
     foreach _b [hier_children $design_name] { lappend _cmds "read_verilog -lib [dict get [hier_block_views $_b] netlist]" }
-    lappend _cmds "read_verilog $_v" "hierarchy -top $_top" "proc" "write_json $::WORK_DIR/run/design.json"
+    if {[lsearch -glob $_files */ip_pool/*] >= 0} {
+        # pool IPs (full SystemVerilog, e.g. time literals): the slang front end, as SYNTH
+        lappend _cmds "plugin -i slang" \
+            "read_slang --top $_top [join [oss_fl_args $_fl yosys_slang]] [join $_files]"
+    } else {
+        set _v "$::WORK_DIR/run/design_sv2v.v"
+        oss_run "$::REPORTS_DIR/sv2v.log" sh -c "sv2v [join $_sv2v] [join $_files] > $_v"
+        lappend _cmds "read_verilog $_v"
+    }
+    lappend _cmds "hierarchy -top $_top" "proc" "write_json $::WORK_DIR/run/design.json"
     oss_run "$::REPORTS_DIR/ports_yosys.log" yosys -q -p [join $_cmds "; "]
     oss_py "$::REPORTS_DIR/ports.log" $::spec_tool ports --spec $_sc --json "$::WORK_DIR/run/design.json" \
         --memory-macros {*}[oss_memory_cells] --report "$::REPORTS_DIR/ports.rpt"

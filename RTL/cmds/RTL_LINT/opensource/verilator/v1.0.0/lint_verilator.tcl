@@ -29,14 +29,16 @@ set ::flow::exec_mode "auto"
 
 flow_proc lint {
     set _src [rtl_init_sources]
-    set _gen [oss_get rtl_lint oss,generated_globs]
+    # pool IPs (third-party) count like generated RTL: findings reported, not signed off on
+    set _gen [concat [oss_get rtl_lint oss,generated_globs] [rtl_thirdparty_globs]]
     catch {oss_run "$::REPORTS_DIR/verilator.log" verilator --lint-only {*}[oss_get_opt rtl_lint oss,verilator,flags] \
-        --top-module [rtl_top] --diagnostics-sarif-output [oss_stage_out verilator.sarif] [rtl_init_out stubs.v] {*}$_src}
+        --top-module [rtl_top] --diagnostics-sarif-output [oss_stage_out verilator.sarif] \
+        {*}[rtl_init_fl_args verilator] [rtl_init_out stubs.v] {*}$_src}
     if {![file exists [oss_stage_out verilator.sarif]]} { error "Verilator wrote no diagnostics — $::REPORTS_DIR/verilator.log" }
     set _own {}
     foreach _f $_src {
         set _g 0
-        foreach _p $_gen { if {[string match $_p [file tail $_f]]} { set _g 1 } }
+        foreach _p $_gen { if {[string match $_p [file tail $_f]] || [string match $_p $_f]} { set _g 1 } }
         if {!$_g} { lappend _own $_f }
     }
     set _rules [oss_get_opt rtl_lint oss,verible,rules]

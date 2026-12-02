@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cbflow/ip_pool/ip.schema.json",
+  "title": "CBflow IP pool: one vendored IP family at one version (ip.yaml)",
+  "type": "object",
+  "required": ["schema", "family", "version", "category", "vendor", "upstream", "license",
+               "summary", "language", "filelist", "provides", "silicon", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": 1},
+    "family": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+    "version": {"type": "string", "minLength": 1},
+    "category": {"enum": ["common", "bus", "peripheral", "processor", "debug", "interface", "dsp",
+                          "crypto", "memory"]},
+    "vendor": {"type": "string"},
+    "upstream": {
+      "type": "object", "required": ["url", "ref", "commit", "fetched"], "additionalProperties": false,
+      "properties": {"url": {"type": "string"}, "ref": {"type": "string"},
+                     "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+                     "fetched": {"type": "string"}, "subdir": {"type": "string"}}
+    },
+    "license": {
+      "type": "object", "required": ["spdx", "files", "detected_by"], "additionalProperties": false,
+      "properties": {"spdx": {"type": "string"}, "files": {"type": "array", "items": {"type": "string"}},
+                     "detected_by": {"type": "array", "items": {"type": "string"}},
+                     "per_file": {"type": "object", "additionalProperties": {"type": "string"}},
+                     "note": {"type": "string"}}
+    },
+    "summary": {"type": "string"},
+    "language": {"enum": ["verilog", "systemverilog"]},
+    "generated": {
+      "type": "object", "required": ["tool", "version"],
+      "properties": {"tool": {"type": "string"}, "version": {"type": "string"}, "config": {"type": "string"}}
+    },
+    "filelist": {
+      "type": "object", "required": ["files"], "additionalProperties": false,
+      "properties": {"incdirs": {"type": "array", "items": {"type": "string"}},
+                     "defines": {"type": "object"},
+                     "files": {"type": "array", "items": {"type": "string"}, "minItems": 1}}
+    },
+    "depends": {
+      "type": "array",
+      "items": {"type": "object", "required": ["family"], "additionalProperties": false,
+                "properties": {"family": {"type": "string"}, "version": {"type": "string"}}}
+    },
+    "provides": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "required": ["name", "top", "summary"], "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+          "top": {"type": "string"},
+          "summary": {"type": "string"},
+          "keywords": {"type": "array", "items": {"type": "string"}},
+          "protocols": {"type": "array", "items": {
+            "type": "object", "required": ["protocol", "role"],
+            "properties": {"protocol": {"type": "string"}, "role": {"enum": ["master", "slave", "source", "sink", "both"]},
+                           "prefix": {"type": "string"}, "name": {"type": "string"}}}},
+          "qual": {"type": "object", "properties": {
+            "top": {"type": "string"}, "params": {"type": "object"},
+            "clock": {"type": "string"}, "reset": {"type": "string"}, "io_delay_pct": {"type": "number"},
+            "wrapper": {"type": "string"}, "test": {"type": "object"}}},
+          "ports": {"type": "array"},
+          "parameters": {"type": "array"}
+        }
+      }
+    },
+    "modules": {"type": "array", "items": {"type": "string"}},
+    "packages": {"type": "array", "items": {"type": "string"}},
+    "silicon": {
+      "type": "object", "required": ["tier"], "additionalProperties": false,
+      "properties": {
+        "tier": {"enum": ["proven", "gray", "fpga", "none"]},
+        "evidence": {"type": "array", "items": {
+          "type": "object", "required": ["note"],
+          "properties": {"chip": {"type": "string"}, "process": {"type": "string"},
+                         "year": {"type": ["string", "integer"]}, "url": {"type": "string"},
+                         "note": {"type": "string"}}}}
+      }
+    },
+    "maturity": {"type": "string"},
+    "status": {"enum": ["candidate", "qualified", "deprecated", "rejected"]},
+    "qualification": {"type": "object"},
+    "notes": {"type": "string"}
+  }
+}

@@ -32,12 +32,8 @@ source "$::env(FLOW_DIR)/global/utils/utilities/$::env(UTILITIES_VERSION)/releas
 flow_proc publish {
     global design_name
     set _dir [::CBFlow::Release::init $::FLOW_TYPE $design_name $::DIRS(run) [cbflow_run_phase]]
-    set _rel {}
-    foreach _f [rtl_init_sources] {
-        ::CBFlow::Release::copy_file $_f rtl [file tail $_f]
-        lappend _rel "$_dir/rtl/[file tail $_f]"
-    }
-    oss_write_file "$::WORK_DIR/outputs/${design_name}.f" "[join $_rel \n]\n"
+    # sources at their released paths (pool IPs under rtl/ip/<family>/<version>/ with licences)
+    oss_release_rtl [rtl_init_filelist] $_dir "$::WORK_DIR/outputs/${design_name}.f"
     ::CBFlow::Release::copy_file "$::WORK_DIR/outputs/${design_name}.f" {*}[oss_release_name SYNTH rtl]
     ::CBFlow::Release::copy_glob "[cbflow_node_dir [oss_chain_node report]]/reports/*.rpt" reports
     ::CBFlow::Release::copy_file "[cbflow_node_dir [oss_chain_node waiver_apply]]/outputs/violations_final.csv" reports violations_final.csv

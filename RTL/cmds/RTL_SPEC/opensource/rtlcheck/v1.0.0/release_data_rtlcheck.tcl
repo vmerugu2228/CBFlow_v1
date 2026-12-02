@@ -41,13 +41,8 @@ flow_proc publish {
     set _co "[cbflow_node_dir [oss_chain_node gen_collateral]]/outputs"
     set _ix "[cbflow_node_dir [oss_chain_node gen_ipxact]]/outputs"
     # RTL: every source, and the filelist at the released paths
-    set _fh [open "$_co/design.f"]; set _files [split [string trim [read $_fh]] \n]; close $_fh
-    set _rel {}
-    foreach _f $_files {
-        ::CBFlow::Release::copy_file $_f rtl [file tail $_f]
-        lappend _rel "$_dir/rtl/[file tail $_f]"
-    }
-    oss_write_file "$::WORK_DIR/outputs/${design_name}.f" "[join $_rel \n]\n"
+    # (pool IPs under rtl/ip/<family>/<version>/ with their licences, +incdir+ at released paths)
+    oss_release_rtl [oss_filelist_read "$_co/design.f"] $_dir "$::WORK_DIR/outputs/${design_name}.f"
     ::CBFlow::Release::copy_file "$::WORK_DIR/outputs/${design_name}.f" {*}[oss_release_name RTL_LINT rtl]
     # block diagrams -> <release(dir,images)>/diagram_<figure>.svg (SmartGrid: IMAGE_DIAGRAM;
     # release_config.tcl is loaded by oss_release_name above)

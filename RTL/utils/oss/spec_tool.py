@@ -223,6 +223,7 @@ def cmd_check(a):
     rtl['sources'] = srcs
     if top and top != s.get('block'):
         warns.append(f'rtl.top {top} differs from block {s.get("block")}')
+    _check_ips(s, errs, warns)
     fids = set()
     for i, f in enumerate(s.get('features', []) or []):
         ctx = f'features[{i}]'
@@ -246,6 +247,7 @@ def cmd_check(a):
              f'  Interfaces  : {len(s.get("interfaces", []) or [])}',
              f'  Registers   : {regs_file or "-"}',
              f'  Memories    : {len(s.get("memories", []) or [])}',
+             f'  Pool IPs    : {len(s.get("ips", []) or [])}',
              f'  Features    : {len(s.get("features", []) or [])}',
              f'  Errors      : {len(errs)}',
              f'  Warnings    : {len(warns)}'] + [f'  ERROR: {e}' for e in errs] + [f'  WARN : {w}' for w in warns]
@@ -645,9 +647,73 @@ def cmd_filelist(a):
         pk = sorted(f for f in os.listdir(rtl) if f.endswith('_pkg.sv'))
         other = sorted(f for f in os.listdir(rtl) if f.endswith('.sv') and f not in pk)
         files += [os.path.abspath(os.path.join(rtl, f)) for f in pk + other]
+    ipr = s.get('ips_resolved')
+    if ipr and not a.plain:
+        # pool IPs first (dependencies before users), with their include dirs / defines
+        from filelist import Filelist, write_filelist
+        write_filelist(a.output, Filelist(files=ipr['files'] + files + s['rtl']['sources'],
+                                          incdirs=ipr['incdirs'], defines=ipr['defines']))
+        print(f'filelist: {len(ipr["files"])} pool IP + {len(files) + len(s["rtl"]["sources"])} files '
+              f'-> {a.output}', file=sys.stderr)
+        return
     files += s['rtl']['sources']
     open(a.output, 'w').write('\n'.join(files) + '\n')
     print(f'filelist: {len(files)} files -> {a.output}', file=sys.stderr)
+
+
+def _check_ips(s, errs, warns):
+    """spec `ips:` (pool IPs instantiated by the block): every entry resolves in the CBflow IP
+    pool (ip_pool/), is qualified (or allow_candidate), carries an allowed licence; the closure
+    (dependencies first, +incdir / +define) goes to spec.json as ips_resolved"""
+    ents = s.get('ips') or []
+    if not ents:
+        return
+    try:
+        import ip_pool
+    except ImportError as e:
+        errs.append(f'ips: the IP pool tooling is not available ({e})')
+        return
+    insts, names = set(), []
+    for i, e in enumerate(ents):
+        ctx = f'ips[{i}]'
+        if not isinstance(e, dict) or not e.get('inst') or not e.get('ip'):
+            errs.append(f'{ctx}: inst and ip are required')
+            continue
+        if e['inst'] in insts:
+            errs.append(f'{ctx}: instance {e["inst"]} twice')
+        insts.add(e['inst'])
+        names.append(e['ip'] + (f'@{e["version"]}' if e.get('version') else ''))
+    try:
+        order = ip_pool.closure(names)
+    except ip_pool.PoolError as ex:
+        errs.append(f'ips: {ex}')
+        return
+    pol = ip_pool.policy()
+    fams = {d['family']: d for d in order}
+    for i, e in enumerate(ents):
+        try:
+            d = ip_pool.find_family(e['ip'], e.get('version'), order)
+        except ip_pool.PoolError as ex:
+            errs.append(f'ips[{i}]: {ex}')
+            continue
+        fn = next((p for p in d['provides'] if p['name'] == e['ip']), d['provides'][0])
+        top = e.get('top', fn['top'])
+        if top not in d.get('modules', []):
+            errs.append(f'ips[{i}] ({e["inst"]}): top {top} not defined by {d["family"]} {d["version"]}')
+        e['_resolved'] = {'family': d['family'], 'version': d['version'], 'top': top}
+    for d in fams.values():
+        ids = ip_pool.spdx_ids(d['license']['spdx'])
+        if not ids or any(x not in pol['allow'] for x in ids):
+            errs.append(f'ips: {d["family"]} {d["version"]} licence {d["license"]["spdx"]} not allowed')
+        allow_cand = any(e.get('allow_candidate') for e in ents
+                         if e.get('_resolved', {}).get('family') == d['family'])
+        if d['status'] == 'rejected' or (d['status'] != 'qualified' and not allow_cand):
+            errs.append(f'ips: {d["family"]} {d["version"]} is {d["status"]} (allow_candidate to accept)')
+        elif d['status'] != 'qualified':
+            warns.append(f'ips: {d["family"]} {d["version"]} is a {d["status"]} (approved by allow_candidate)')
+    fl = ip_pool.filelist_of(order)
+    s['ips_resolved'] = {'files': fl.files, 'incdirs': fl.incdirs, 'defines': fl.defines,
+                         'bom': ip_pool.bom_of(order)}
 
 
 def cmd_ports(a):
@@ -674,7 +740,8 @@ def cmd_ports(a):
 
     def walk(mod, prefix):
         for cn, c in d['modules'][mod].get('cells', {}).items():
-            cells[prefix + cn] = c['type']
+            # (slang flattens: a cell name may carry the hierarchy as u_a.u_b)
+            cells[(prefix + cn).lstrip('\\').replace('.', '/')] = c['type']
             sub = d['modules'].get(c['type'])
             if sub and not sub.get('attributes', {}).get('blackbox'):
                 walk(c['type'], prefix + cn + '/')
@@ -744,6 +811,7 @@ def main():
     for n in ('sdc', 'upf'):
         p = sp.add_parser(n); p.add_argument('--spec', required=True); p.add_argument('-o', '--output', required=True)
     p = sp.add_parser('filelist'); p.add_argument('--spec', required=True); p.add_argument('--regs')
+    p.add_argument('--plain', action='store_true', help='files only (no pool IPs / +incdir lines)')
     p.add_argument('-o', '--output', required=True)
     p = sp.add_parser('ports'); p.add_argument('--spec', required=True); p.add_argument('--json', required=True)
     p.add_argument('--memory-macros', nargs='*')

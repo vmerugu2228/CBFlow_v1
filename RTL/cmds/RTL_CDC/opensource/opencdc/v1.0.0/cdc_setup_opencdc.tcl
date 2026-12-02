@@ -28,7 +28,7 @@ set ::flow::exec_mode "auto"
 
 flow_proc setup {
     file copy -force [oss_input sdc] [oss_stage_out cdc.sdc]
-    oss_run "$::REPORTS_DIR/sv2v.log" sh -c "sv2v [join [rtl_init_sources]] > [oss_stage_out design_sv2v.v]"
+    oss_run "$::REPORTS_DIR/sv2v.log" sh -c "sv2v [join [lmap _a [rtl_init_fl_args yosys_verilog] {string map {-I --incdir= -D --define=} $_a}]] [join [rtl_init_sources]] > [oss_stage_out design_sv2v.v]"
     set _fh [open [oss_stage_out cdc.sdc]]; set _t [read $_fh]; close $_fh
     handle_info "CDC clocks: [llength [regexp -all -inline {create_clock} $_t]] (from [file tail [oss_input sdc]])"
 }

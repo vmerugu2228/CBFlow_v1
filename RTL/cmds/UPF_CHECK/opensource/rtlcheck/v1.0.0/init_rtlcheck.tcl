@@ -27,7 +27,7 @@ set ::flow::exec_mode "auto"
 
 flow_proc init {
     set _src [rtl_sources]
-    oss_write_file [oss_stage_out sources.f] "[join $_src \n]\n"
+    oss_filelist_write [oss_stage_out sources.f] [rtl_filelist]
     # blackbox stubs (ports only) of the memories of the library tag and the
     # child blocks — the RTL instantiates them; Verilator warnings inside the
     # stubs are switched off

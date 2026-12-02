@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cbflow/ip_pool/recipe.schema.json",
+  "title": "CBflow IP pool: how to import one upstream IP family (recipes/<family>.yaml)",
+  "type": "object",
+  "required": ["family", "category", "vendor", "upstream", "ref", "summary", "language",
+               "vendor_files", "provides", "silicon"],
+  "additionalProperties": false,
+  "properties": {
+    "family": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+    "category": {"enum": ["common", "bus", "peripheral", "processor", "debug", "interface", "dsp",
+                          "crypto", "memory"]},
+    "vendor": {"type": "string"},
+    "upstream": {"type": "string"},
+    "ref": {"type": "string", "description": "tag / commit, or 'latest-tag' (highest semver tag) or 'head' (default branch tip, pinned to its SHA)"},
+    "tag_pattern": {"type": "string", "description": "regex the tags must match for latest-tag (default ^v?\\d+\\.\\d+\\.\\d+$)"},
+    "subdir": {"type": "string", "description": "path inside the upstream repo that becomes the IP root"},
+    "license_expect": {"type": "string"},
+    "summary": {"type": "string"},
+    "language": {"enum": ["verilog", "systemverilog"]},
+    "vendor_files": {
+      "type": "object", "required": ["include"], "additionalProperties": false,
+      "properties": {"include": {"type": "array", "items": {"type": "string"}},
+                     "exclude": {"type": "array", "items": {"type": "string"}}}
+    },
+    "filelist": {
+      "type": "object", "additionalProperties": false,
+      "properties": {"from": {"enum": ["explicit", "bender", "glob"]},
+                     "files": {"type": "array", "items": {"type": "string"}},
+                     "incdirs": {"type": "array", "items": {"type": "string"}},
+                     "defines": {"type": "object"},
+                     "bender_targets": {"type": "array", "items": {"type": "string"}},
+                     "exclude": {"type": "array", "items": {"type": "string"}}}
+    },
+    "depends": {"type": "array", "items": {"type": "object", "required": ["family"]}},
+    "provides": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["name", "top", "summary"]}},
+    "silicon": {"type": "object", "required": ["tier"]},
+    "maturity": {"type": "string"},
+    "generated": {"type": "object"},
+    "notes": {"type": "string"}
+  }
+}

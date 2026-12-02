@@ -27,7 +27,7 @@ if {![namespace exists ::flow]} { namespace eval ::flow { variable exec_mode "au
 set ::flow::exec_mode "auto"
 
 flow_proc elaborate {
-    set _rc [catch {oss_run "$::REPORTS_DIR/slang.log" slang --top [rtl_top] [rtl_init_out stubs.v] {*}[rtl_init_sources]} _e]
+    set _rc [catch {oss_run "$::REPORTS_DIR/slang.log" slang --top [rtl_top] {*}[rtl_init_fl_args slang] [rtl_init_out stubs.v] {*}[rtl_init_sources]} _e]
     set _fh [open "$::REPORTS_DIR/slang.log"]; set _t [read $_fh]; close $_fh
     regexp {Build (?:succeeded|failed): (\d+) errors?, (\d+) warnings?} $_t -> _ne _nw
     oss_write_file [oss_stage_out compile.status] "[expr {$_rc ? "FAIL" : "PASS"}]\n"

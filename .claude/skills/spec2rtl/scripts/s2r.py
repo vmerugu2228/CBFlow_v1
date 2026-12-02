@@ -156,6 +156,70 @@ def width(p):
 
 
 # ── ctx ─────────────────────────────────────────────────────────────────────
+# ── pool IPs (spec `ips:`, CBflow IP pool; resolved by spec_tool check into spec.json) ──
+def ip_resolved(work):
+    """-> (entries, files, incdirs, defines, bom) of the spec's pool IPs (empty without ips:)"""
+    sj = os.path.join(work, 'spec.json')
+    if not os.path.exists(sj):
+        return [], [], [], {}, []
+    j = json.load(open(sj))
+    r = j.get('ips_resolved') or {}
+    return (j.get('ips') or [], r.get('files', []), r.get('incdirs', []), r.get('defines', {}),
+            r.get('bom', []))
+
+
+def ip_args(incdirs, defines, tool):
+    """include-dir / define arguments: verilator | slang | sv2v"""
+    out = []
+    for d in incdirs:
+        out.append({'verilator': f'-I{d}', 'slang': f'-I {d}', 'sv2v': f'--incdir={d}'}[tool])
+    for k, v in (defines or {}).items():
+        kv = k if v in (None, '') else f'{k}={v}'
+        out.append({'verilator': f'+define+{kv}', 'slang': f'-D {kv}', 'sv2v': f'--define={kv}'}[tool])
+    return ' '.join(shlex.quote(x) if tool != 'slang' else x for x in out)
+
+
+def module_header(files, top):
+    """(parameters text, [(dir, type, name)]) of module `top` from its ANSI header"""
+    for f in files:
+        t = re.sub(r'//[^\n]*', '', re.sub(r'/\*.*?\*/', '', open(f, errors='replace').read(), flags=re.S))
+        m = re.search(r'\bmodule\s+' + re.escape(top) + r'\b', t)
+        if not m:
+            continue
+        i = m.end()
+
+        def group(i):                      # balanced (...) starting at the next '('
+            j = t.index('(', i)
+            depth = 0
+            for k in range(j, len(t)):
+                depth += {'(': 1, ')': -1}.get(t[k], 0)
+                if depth == 0:
+                    return t[j + 1:k], k + 1
+            return '', len(t)
+        params = ''
+        rest = t[i:].lstrip()
+        if rest.startswith('import'):
+            i = t.index(';', i) + 1
+            rest = t[i:].lstrip()
+        if rest.startswith('#'):
+            params, i = group(t.index('#', i))
+        body, _ = group(i)
+        ports, depth, cur = [], 0, ''
+        for ch in body + ',':
+            depth += {'(': 1, ')': -1, '[': 1, ']': -1, '{': 1, '}': -1}.get(ch, 0)
+            if ch == ',' and depth == 0:
+                w = cur.split()
+                if w:
+                    d = w[0] if w[0] in ('input', 'output', 'inout') else (ports[-1][0] if ports else '?')
+                    ty = ' '.join(w[1:-1] if w[0] in ('input', 'output', 'inout') else w[:-1])
+                    ports.append((d, ty, re.sub(r'\[.*$', '', w[-1])))
+                cur = ''
+            else:
+                cur += ch
+        return params.strip(), ports
+    return None, []
+
+
 def cmd_ctx(a):
     s = load_spec(a.spec)
     os.makedirs(a.work, exist_ok=True)
@@ -212,6 +276,22 @@ def cmd_ctx(a):
             mp = macro_ports(a.lib_config, m['macro'])
             if mp:
                 L.append('  - macro pins: ' + ', '.join(f'{d} {w}{n}'.replace('  ', ' ') for d, w, n in mp))
+        L.append('')
+    ents, ipf, _, _, bom = ip_resolved(a.work)
+    if ents:
+        L.append('## Pool IPs (CBflow IP pool — instantiate them, do not re-write their function)')
+        fam = {b['family']: b for b in bom}
+        for e in ents:
+            r = e.get('_resolved', {})
+            b = fam.get(r.get('family'), {})
+            L.append(f'- `{e["inst"]}` : {e["ip"]} = {r.get("family")} {r.get("version")} top `{r.get("top")}` — '
+                     f'{b.get("license")}, {b.get("status")}, silicon {b.get("silicon")}'
+                     + (f'; params {e["params"]}' if e.get('params') else ''))
+            _, ports = module_header(ipf, r.get('top', ''))
+            if ports:
+                L.append('  - ports: ' + ', '.join(f'{d} {ty + " " if ty else ""}{n}' for d, ty, n in ports))
+        L.append(f'- dependency closure: {", ".join(b["family"] + " " + b["version"] for b in bom)} '
+                 f'({len(ipf)} files; spec2rtl gate and the CBflow flows add them automatically)')
         L.append('')
     if s.get('features'):
         L.append('## Features (each must be implemented and tested)')
@@ -272,6 +352,18 @@ def cmd_scaffold(a):
             else:
                 L.append(f'    // {m["macro"]} {m["inst"]} (...);  — pins: pass --lib-config to list them')
             L.append('')
+        ents, ipf, _, _, _ = ip_resolved(a.work)
+        for e in ents:
+            r = e.get('_resolved', {})
+            _, ports = module_header(ipf, r.get('top', ''))
+            conn = e.get('connect') or {}
+            pr = e.get('params') or {}
+            L.append(f'    // ── {e["inst"]}: pool IP {e["ip"]} ({r.get("family")} {r.get("version")})')
+            L.append(f'    {r.get("top")} ' + (f'#({", ".join(f".{k}({v})" for k, v in pr.items())}) ' if pr else '')
+                     + f'{e["inst"]} (')
+            L += [f'        .{n}({conn.get(n, f"/* TODO {d} {ty} */".replace("  ", " "))}){"," if j < len(ports) - 1 else ""}'
+                  for j, (d, ty, n) in enumerate(ports)]
+            L += ['    );', '']
         L += ['    // ── logic ──', '    // TODO(spec2rtl): implement the features of the spec', '', 'endmodule',
               '`default_nettype wire', '']
         with open(f_top, 'w') as fh:
@@ -411,7 +503,13 @@ def cmd_gate(a):
         die(f'no RTL in {a.rtl}')
     mem = macro_models(a.lib_config)
     only = set(a.only.split(',')) if a.only else {'lint', 'synth', 'ports', 'sim', 'formal'}
+    # pool IPs (spec ips:): their files first, with include dirs / defines; their messages
+    # count as third-party (not ours to fix — the pool qualified them)
+    _, ipf, ipinc, ipdef, _ = ip_resolved(a.work)
+    files = ipf + files
+    MOUNTS.update({os.path.dirname(f) for f in ipf[:1]})
     q = ' '.join(shlex.quote(f) for f in files)
+    va, sa, xa = ip_args(ipinc, ipdef, 'verilator'), ip_args(ipinc, ipdef, 'slang'), ip_args(ipinc, ipdef, 'sv2v')
     res = {}
 
     def stage(name, ok, detail, lines=()):
@@ -423,9 +521,9 @@ def cmd_gate(a):
     if 'lint' in only:
         mq = ' '.join(f'-v {shlex.quote(m)}' for m in mem)
         rc1, o1 = oss(f'verilator --lint-only -Wall -Wno-fatal -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM '
-                      f'--top-module {top} {mq} {q} {" ".join(shlex.quote(f) for f in sva)}',
+                      f'--top-module {top} {va} {mq} {q} {" ".join(shlex.quote(f) for f in sva)}',
                       os.path.join(a.work, 'lint_verilator.log'))
-        rc2, o2 = oss(f'slang --top {top} {" ".join(shlex.quote(m) for m in mem)} {q}',
+        rc2, o2 = oss(f'slang --top {top} {sa} {" ".join(shlex.quote(m) for m in mem)} {q}',
                       os.path.join(a.work, 'lint_slang.log'))
         # the agent's own RTL is gated; messages from the generated register block
         # and the PDK memory models are counted apart (not ours to fix)
@@ -436,7 +534,7 @@ def cmd_gate(a):
         other = len(first_lines(o1, r'%(Error|Warning)', 500)) + len(first_lines(o2, r'(error|warning):', 500)) \
             - len(errs) - len(warns)
         fatal = [l for l in first_lines(o1, r'%Error', 50) if 'Exiting due to' not in l and not re.search(r'\.v:', l)
-                 and not re.search(own, l) and 'regs' not in l]
+                 and not re.search(own, l) and 'regs' not in l and '/ip_pool/' not in l]
         # warning classes that are design bugs in our RTL (research: latches, widths,
         # blocking in sequential logic, drivers) fail the gate; style ones are listed
         bad_cls = r'%Warning-(LATCH|WIDTH\w*|BLKSEQ|COMBDLY|MULTIDRIVEN|UNDRIVEN|IMPLICIT|SELRANGE|CASEINCOMPLETE|' \
@@ -449,7 +547,7 @@ def cmd_gate(a):
               errs + fatal + warns[:15])
     if 'synth' in only or 'ports' in only:
         v = os.path.join(a.work, f'{top}_sv2v.v')
-        rc, o = oss(f'sv2v {q} > {shlex.quote(v)}', os.path.join(a.work, 'sv2v.log'))
+        rc, o = oss(f'sv2v {xa} {q} > {shlex.quote(v)}', os.path.join(a.work, 'sv2v.log'))
         if rc:
             stage('synth', False, 'sv2v failed', first_lines(o, r'.', 10))
         else:
@@ -488,7 +586,7 @@ def cmd_gate(a):
             tbtop = m.group(1) if m else os.path.basename(a.tb).split('.')[0]
             mq = ' '.join(shlex.quote(m) for m in mem)
             rc, o = oss(f'verilator --binary --timing --assert -Wno-fatal -Wno-lint -Wno-style --top-module {tbtop} '
-                        f'-Mdir {obj} {mq} {q} {" ".join(shlex.quote(f) for f in sva)} {shlex.quote(a.tb)} '
+                        f'-Mdir {obj} {va} {mq} {q} {" ".join(shlex.quote(f) for f in sva)} {shlex.quote(a.tb)} '
                         f'&& {obj}/V{tbtop}', os.path.join(a.work, 'sim.log'), timeout=3600)
             fails = first_lines(o, r'^\s*(\[\S+\]\s*)?(FAIL\b|TEST FAILED|%Error|ERROR:)|Assertion failed|Assertion error', 12)
             passed = rc == 0 and re.search(r'^\s*(\[\S+\]\s*)?(PASS\b|TEST PASSED)', o, re.M) and not fails

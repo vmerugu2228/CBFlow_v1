@@ -1,0 +1,66 @@
+# CBflow open-source IP pool — licence policy (user decision 2026-12-02: permissive only).
+# ip_pool.py import detects the licence of every IP from its LICENSE / COPYING files and the
+# SPDX header / banner of every vendored file; an IP is admitted only when everything it
+# carries is in `allow`. Anything denied, unknown or ambiguous is refused (never assumed).
+
+allow:
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - MIT
+  - ISC
+  - SHL-0.51
+  - SHL-2.0
+  - SHL-2.1
+  - CERN-OHL-P-2.0
+
+# SPDX ids / families that are refused (copyleft, non-commercial, unclear)
+deny:
+  - GPL-2.0
+  - GPL-3.0
+  - LGPL-2.0
+  - LGPL-2.1
+  - LGPL-3.0
+  - AGPL-3.0
+  - CERN-OHL-S-2.0
+  - CERN-OHL-W-2.0
+  - MPL-2.0
+  - NonCommercial
+
+# licence-text fingerprints (all phrases of a row must appear, case-insensitive, whitespace
+# collapsed); the first matching row wins, so specific rows come before generic ones
+fingerprints:
+  - {spdx: CERN-OHL-S-2.0, all: ["CERN Open Hardware Licence", "Strongly Reciprocal"]}
+  - {spdx: CERN-OHL-W-2.0, all: ["CERN Open Hardware Licence", "Weakly Reciprocal"]}
+  - {spdx: CERN-OHL-P-2.0, all: ["CERN Open Hardware Licence", "Permissive"]}
+  # SHL-0.51 ("License") quotes the Apache License Version 2.0: match it before SHL-2.x ("Licence")
+  - {spdx: SHL-0.51, all: ["Solderpad Hardware License", "0.51"]}
+  - {spdx: SHL-2.1, all: ["Solderpad Hardware Licence", "Version 2.1"]}
+  - {spdx: SHL-2.0, all: ["Solderpad Hardware Licence", "Version 2.0"]}
+  - {spdx: Apache-2.0, all: ["Apache License", "Version 2.0"]}
+  - {spdx: AGPL-3.0, all: ["GNU AFFERO GENERAL PUBLIC LICENSE"]}
+  - {spdx: LGPL-3.0, all: ["GNU LESSER GENERAL PUBLIC LICENSE", "Version 3"]}
+  - {spdx: LGPL-2.1, all: ["GNU LESSER GENERAL PUBLIC LICENSE", "Version 2.1"]}
+  - {spdx: LGPL-2.1, all: ["GNU Lesser General Public"]}
+  - {spdx: GPL-3.0, all: ["GNU GENERAL PUBLIC LICENSE", "Version 3"]}
+  - {spdx: GPL-2.0, all: ["GNU GENERAL PUBLIC LICENSE", "Version 2"]}
+  - {spdx: MPL-2.0, all: ["Mozilla Public License", "2.0"]}
+  - {spdx: NonCommercial, all: ["non-commercial"]}
+  - {spdx: NonCommercial, all: ["noncommercial"]}
+  - {spdx: ISC, all: ["Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee"]}
+  - {spdx: ISC, all: ["Permission to use, copy, modify, and distribute this software for any purpose with or without fee"]}
+  - {spdx: MIT, all: ["Permission is hereby granted, free of charge", "WITHOUT WARRANTY OF ANY KIND"]}
+  - {spdx: BSD-3-Clause, all: ["Redistribution and use in source and binary forms", "Neither the name"]}
+  - {spdx: BSD-3-Clause, all: ["Redistribution and use in source and binary forms", "names of its contributors"]}
+  - {spdx: BSD-2-Clause, all: ["Redistribution and use in source and binary forms", "Redistributions in binary form must reproduce"]}
+
+# per-file banners that mark a file as copyleft even inside a permissive repository
+deny_banners:
+  - "GNU General Public License"
+  - "GNU Lesser General Public License"
+  - "GNU Library General Public License"
+  - "CERN-OHL-S"
+  - "CERN-OHL-W"
+
+# files larger than this (bytes) are refused at import / by lint-meta (keeps the repo small)
+max_file_bytes: 2097152

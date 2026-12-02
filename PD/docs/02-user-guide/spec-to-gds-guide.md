@@ -116,3 +116,23 @@ Open on the BTO netlist: max transition (32) / capacitance (31) / fanout (39)
 violations reported by STA (not gating). The driver found its own bug on the
 first run (an existing run not retraced): the refreshed-release rule refused the
 stale releases instead of passing them.
+
+## Using pool IPs (CBflow open-source IP pool)
+
+Blocks reuse permissively licensed open-source IP from `ip_pool/` (catalog, licences, silicon
+tier, sky130 qualification: `ip_pool/README.md`; skill: **openip**). A block spec lists the
+IPs it instantiates:
+
+```yaml
+ips:
+  - {inst: u_fifo, ip: fifo_v3, version: ">=1.40", params: {DATA_WIDTH: 32, DEPTH: 8}}
+  - {inst: u_cdc, ip: cdc_fifo_gray}
+```
+
+`spec_tool check` resolves them in the pool (dependencies first; qualified only unless
+`allow_candidate: true`; allowed licences only) and `spec_tool filelist` puts the IP sources,
+`+incdir+` and `+define+` lines in front of `rtl.sources`. The chain is unchanged:
+RTL_SPEC releases the IP files under `rtl/ip/<family>/<version>/` (with their LICENSE files,
+no file-name collisions), RTL_LINT reports IP findings as third-party (excluded from sign-off),
+SYNTH, CDC, UPF_CHECK and uvmgen read the include dirs / defines from the filelist. Designs
+without `ips:` produce exactly the filelists and netlists they did before.

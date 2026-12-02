@@ -42,7 +42,9 @@ flow_proc generate {
     }
     set _ud [oss_get_opt tb_setup oss,tb_dir]
     if {$_ud ne "" && ![file isdirectory $_ud]} { error "tb_setup(oss,tb_dir): $_ud not found" }
-    uvmgen "$::REPORTS_DIR/uvmgen.log" gen --spec [oss_input spec] --ral [oss_input ral] --rtl-f [oss_input rtl] \
+    # no register model when the block has no register map at its boundary (SPEC_EXIT without ral/)
+    set _ral [expr {[llength [glob -nocomplain -types {f l} -directory "$::run_dir/work/$::FLOW_TYPE/ral1/ral" *_ral.sv]] ? [list --ral [oss_input ral *_ral.sv]] : {}}]
+    uvmgen "$::REPORTS_DIR/uvmgen.log" gen --spec [oss_input spec] {*}$_ral --rtl-f [oss_input rtl] \
         --vplan [oss_input vplan] {*}[expr {$_ud ne "" ? [list --user-dir $_ud] : {}}] \
         {*}[expr {[llength $_models] ? [list --models {*}$_models] : {}}] \
         -o [oss_stage_out tb] --report "$::REPORTS_DIR/tb_gen.rpt"

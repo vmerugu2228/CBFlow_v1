@@ -82,6 +82,20 @@ project config hierarchy, inputs and workarea). Blocks below the top keep their 
   Record the answers in the spec, not only in chat. **Never invent behaviour
   the spec doesn't give.**
 
+## S0b. Reuse IP — the CBflow open-source IP pool (`ip_pool/`, openip skill)
+Before the micro-architecture, run the **openip** skill on the spec ("For a block spec"):
+every interface / feature a pool IP covers (FIFOs and CDC, AXI / APB / AHB / Wishbone
+interconnect and bridges, UART / SPI / I2C / GPIO / timers / PWM / watchdog / QSPI-XIP,
+CLINT / PLIC, RISC-V cores and debug, AES / SHA, ...) gets a proposed IP with its licence,
+silicon tier and sky130 area / Fmax. **The user approves the list**; then the approved IPs go
+into the spec as `ips:` (`inst`, `ip`, `version`, `params`, `connect`) and `ctx` lists them
+(ports, closure). Rule: logic a qualified pool IP covers is instantiated, not re-written;
+a candidate IP needs the user's explicit approval (`allow_candidate: true`). `scaffold`
+instantiates the IPs (named ports, TODO where the spec does not connect them); `gate` and the
+CBflow flows (RTL_SPEC → RTL_LINT → SYNTH, releases under `rtl/ip/<family>/<version>/` with
+their licences) carry the IP files, include dirs and defines automatically; IP lint messages
+are reported as third-party, not counted against the block.
+
 ## S1. Micro-architecture (`<I>/spec/uarch.md`) — the user approves it
 Write it before any RTL. It covers:
 - module tree;

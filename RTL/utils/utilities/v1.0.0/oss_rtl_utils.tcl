@@ -18,19 +18,23 @@ proc rtl_top {} {
     return [expr {$_t ne "" ? $_t : $::design_name}]
 }
 
-# Sources of the staged RTL filelist (input rtl): absolute paths, in order.
-proc rtl_sources {} {
-    set _fh [open [oss_input rtl]]; set _t [read $_fh]; close $_fh
-    set _out {}
-    foreach _l [split $_t \n] {
-        set _l [string trim $_l]
-        if {$_l eq "" || [string match "#*" $_l] || [string match "//*" $_l]} continue
+# The staged RTL filelist (input rtl) as a dict {files incdirs defines} (oss_filelist_read):
+# pool IPs bring +incdir+ / +define+ lines; a plain filelist has neither.
+proc rtl_filelist {} {
+    set _fl [oss_filelist_read [oss_input rtl]]
+    foreach _l [dict get $_fl files] {
         if {![file exists $_l]} { error "RTL source not found: $_l ([oss_input rtl])" }
-        lappend _out $_l
     }
-    if {![llength $_out]} { error "RTL filelist [oss_input rtl] is empty" }
-    return $_out
+    if {![llength [dict get $_fl files]]} { error "RTL filelist [oss_input rtl] is empty" }
+    return $_fl
 }
+
+# Sources of the staged RTL filelist: absolute paths, in order.
+proc rtl_sources {} { return [dict get [rtl_filelist] files] }
+
+# Third-party sources (CBflow IP pool, released under rtl/ip/): lint reports their findings
+# without signing off on them, like generated RTL.
+proc rtl_thirdparty_globs {} { return {*/ip_pool/* */rtl/ip/*} }
 
 # Blackbox stubs (ports only) of the memories of the library tag and the
 # child blocks — the RTL instantiates them; lint / CDC tools need their
@@ -55,16 +59,16 @@ proc rtl_write_stubs {out log} {
 # Common init stage: the sources (sources.f) and the stubs (stubs.v).
 proc rtl_init {} {
     set _src [rtl_sources]
-    oss_write_file [oss_stage_out sources.f] "[join $_src \n]\n"
+    oss_filelist_write [oss_stage_out sources.f] [rtl_filelist]
     rtl_write_stubs [oss_stage_out stubs.v] "$::REPORTS_DIR/stubs.log"
     handle_info "[llength $_src] RTL source(s), top [rtl_top]"
 }
 
 proc rtl_init_out {file} { return "[cbflow_node_dir [oss_chain_node init]]/outputs/$file" }
-proc rtl_init_sources {} {
-    set _fh [open [rtl_init_out sources.f]]; set _t [string trim [read $_fh]]; close $_fh
-    return [split $_t \n]
-}
+proc rtl_init_filelist {} { return [oss_filelist_read [rtl_init_out sources.f]] }
+proc rtl_init_sources {} { return [dict get [rtl_init_filelist] files] }
+# include-dir / define arguments of the init sources for a front end (oss_fl_args tools)
+proc rtl_init_fl_args {tool} { return [oss_fl_args [rtl_init_filelist] $tool] }
 
 # Waivers (<arr>(oss,waivers)) on the stage's violations.csv →
 # violations_final.csv + waivers.rpt.

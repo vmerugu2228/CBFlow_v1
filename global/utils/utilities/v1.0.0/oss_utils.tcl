@@ -1830,3 +1830,113 @@ proc oss_exec_tool {tool script log {extra {}}} {
 
 # Checklist library reports (oss_checks_run, oss_check_line)
 source "$::env(FLOW_DIR)/global/utils/utilities/$::env(UTILITIES_VERSION)/oss_checks.tcl"
+
+# ── RTL filelists with include directories / defines (CBflow IP pool) ──
+# One entry per line: a source path, +incdir+<d>[+<d>], +define+<K>[=<V>], -I<d>, -D<K>[=<V>],
+# comments # / //. A plain filelist (paths only) reads as before: no incdirs / defines.
+# oss_filelist_read <f> -> dict {files {...} incdirs {...} defines {K V ...}}
+proc oss_filelist_read {f} {
+    set _fh [open $f]; set _t [read $_fh]; close $_fh
+    set _base [file dirname [file normalize $f]]
+    set _files {}; set _inc {}; set _def [dict create]
+    foreach _l [split $_t \n] {
+        set _l [string trim $_l]
+        if {$_l eq "" || [string match "#*" $_l] || [string match "//*" $_l]} continue
+        foreach _tok [regexp -all -inline {\S+} $_l] {
+            if {[string match "+incdir+*" $_tok]} {
+                foreach _d [lrange [split $_tok +] 2 end] {
+                    if {$_d ne ""} { lappend _inc [file join $_base $_d] }
+                }
+            } elseif {[string match "+define+*" $_tok]} {
+                foreach _kv [lrange [split $_tok +] 2 end] {
+                    if {$_kv eq ""} continue
+                    set _i [string first = $_kv]
+                    if {$_i < 0} { dict set _def $_kv "" } else {
+                        dict set _def [string range $_kv 0 [expr {$_i - 1}]] [string range $_kv [expr {$_i + 1}] end]
+                    }
+                }
+            } elseif {[string match "-I*" $_tok]} {
+                lappend _inc [file join $_base [string range $_tok 2 end]]
+            } elseif {[string match "-D*" $_tok]} {
+                set _kv [string range $_tok 2 end]; set _i [string first = $_kv]
+                if {$_i < 0} { dict set _def $_kv "" } else {
+                    dict set _def [string range $_kv 0 [expr {$_i - 1}]] [string range $_kv [expr {$_i + 1}] end]
+                }
+            } elseif {![string match "-*" $_tok] && ![string match "+*" $_tok]} {
+                lappend _files [file join $_base $_tok]
+            }
+        }
+    }
+    return [dict create files $_files incdirs $_inc defines $_def]
+}
+
+proc oss_filelist_write {f fl} {
+    set _lines {}
+    if {[llength [dict get $fl incdirs]]} { lappend _lines "+incdir+[join [dict get $fl incdirs] +]" }
+    dict for {_k _v} [dict get $fl defines] { lappend _lines [expr {$_v eq "" ? "+define+$_k" : "+define+$_k=$_v"}] }
+    oss_write_file $f "[join [concat $_lines [dict get $fl files]] \n]\n"
+}
+
+# Front-end arguments for the include directories and defines of a filelist dict:
+# tool = slang | yosys_slang | yosys_verilog | verilator
+proc oss_fl_args {fl tool} {
+    set _out {}
+    foreach _d [dict get $fl incdirs] {
+        switch -- $tool {
+            slang - yosys_slang { lappend _out -I $_d }
+            default             { lappend _out "-I$_d" }
+        }
+    }
+    dict for {_k _v} [dict get $fl defines] {
+        set _kv [expr {$_v eq "" ? $_k : "$_k=$_v"}]
+        switch -- $tool {
+            slang - yosys_slang { lappend _out -D $_kv }
+            verilator           { lappend _out "+define+$_kv" }
+            default             { lappend _out "-D$_kv" }
+        }
+    }
+    return $_out
+}
+
+# Released path (under <release>/rtl/) of a source: pool IP files keep their tree as
+# ip/<family>/<version>/... (no file-name collisions), other sources stay flat by name.
+proc oss_release_rtl_relpath {f} {
+    if {[regexp {/ip_pool/[^/]+/([^/]+)/([^/]+)/(.+)$} $f -> _fam _ver _rest]} { return "ip/$_fam/$_ver/$_rest" }
+    if {[regexp {/rtl/(ip/[^/]+/[^/]+/.+)$} $f -> _rel]} { return $_rel }
+    return [file tail $f]
+}
+
+# Copy the sources of a filelist dict into the release (rtl/...) and write <out_f> at the
+# released paths; pool IPs also bring their licence files (ip/<family>/<version>/LICENSE*).
+proc oss_release_rtl {fl rel_dir out_f} {
+    set _rel_files {}; set _done [dict create]
+    foreach _f [dict get $fl files] {
+        set _r [oss_release_rtl_relpath $_f]
+        ::CBFlow::Release::copy_file $_f "rtl/[file dirname $_r]" [file tail $_r]
+        lappend _rel_files "$rel_dir/rtl/$_r"
+        if {[regexp {^(.*/ip_pool/[^/]+/[^/]+/[^/]+)/} $_f -> _ipdir] && ![dict exists $_done $_ipdir]} {
+            dict set _done $_ipdir 1
+            regexp {^ip/[^/]+/[^/]+} $_r _ipr
+            foreach _lic [glob -nocomplain -directory $_ipdir LICENSE* LICENCE* COPYING* NOTICE*] {
+                ::CBFlow::Release::copy_file $_lic "rtl/$_ipr" [file tail $_lic]
+            }
+        }
+    }
+    # pool include directories: every file under them (headers are not in the file list)
+    foreach _d [dict get $fl incdirs] {
+        if {![regexp {/ip_pool/|/rtl/ip/} $_d] || ![file isdirectory $_d]} continue
+        set _stack [list $_d]
+        while {[llength $_stack]} {
+            set _cur [lindex $_stack 0]; set _stack [lrange $_stack 1 end]
+            foreach _e [glob -nocomplain -directory $_cur *] {
+                if {[file isdirectory $_e]} { lappend _stack $_e; continue }
+                set _r [oss_release_rtl_relpath $_e]
+                ::CBFlow::Release::copy_file $_e "rtl/[file dirname $_r]" [file tail $_r]
+            }
+        }
+    }
+    set _rel_inc [lmap _d [dict get $fl incdirs] {
+        expr {[regexp {/ip_pool/} $_d] || [regexp {/rtl/ip/} $_d] ? "$rel_dir/rtl/[oss_release_rtl_relpath $_d]" : $_d}
+    }]
+    oss_filelist_write $out_f [dict create files $_rel_files incdirs $_rel_inc defines [dict get $fl defines]]
+}

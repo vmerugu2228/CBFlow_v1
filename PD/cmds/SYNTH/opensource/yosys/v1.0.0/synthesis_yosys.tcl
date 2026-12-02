@@ -74,24 +74,19 @@ flow_proc read_design {
         write_port_stub [dict get $_v netlist] $_b $_stub
         yosys read_verilog -lib $_stub
     }
-    set _srcs {}
-    set _fh [open $_fl]
-    foreach _src [split [read $_fh] "\n"] {
-        set _src [string trim $_src]
-        if {$_src eq "" || [string match "#*" $_src] || [string match "//*" $_src]} continue
-        handle_info "  RTL: $_src"
-        lappend _srcs $_src
-    }
-    close $_fh
+    # filelist entries: sources, plus +incdir+ / +define+ lines of pool IPs (oss_filelist_read)
+    set _flist [oss_filelist_read $_fl]
+    set _srcs [dict get $_flist files]
+    foreach _src $_srcs { handle_info "  RTL: $_src" }
     # synth(input,rtl_format): verilog -> yosys's Verilog front end;
     # sverilog -> the slang front end (yosys-slang plugin: full IEEE 1800 —
     # packages, structs, interfaces, the PeakRDL register block), the whole
     # filelist elaborated at once from the top
     switch -- [oss_get synth input,rtl_format] {
-        verilog  { foreach _src $_srcs { yosys read_verilog -defer $_src } }
+        verilog  { foreach _src $_srcs { yosys read_verilog -defer {*}[oss_fl_args $_flist yosys_verilog] $_src } }
         sverilog {
             yosys plugin -i slang
-            yosys read_slang --top $design_name {*}$_srcs
+            yosys read_slang --top $design_name {*}[oss_fl_args $_flist yosys_slang] {*}$_srcs
         }
         default  { error "synth(input,rtl_format) must be verilog or sverilog, got '[oss_get synth input,rtl_format]'" }
     }

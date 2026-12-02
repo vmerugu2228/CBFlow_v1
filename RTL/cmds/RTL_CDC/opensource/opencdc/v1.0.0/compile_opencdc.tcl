@@ -26,7 +26,7 @@ if {![namespace exists ::flow]} { namespace eval ::flow { variable exec_mode "au
 set ::flow::exec_mode "auto"
 
 flow_proc elaborate {
-    oss_run "$::REPORTS_DIR/elaborate.log" yosys -q -p "plugin -i slang; read_slang --top [rtl_top] [rtl_init_out stubs.v] [join [rtl_init_sources]]; hierarchy -top [rtl_top]; proc; write_json [oss_stage_out design.json]; stat"
+    oss_run "$::REPORTS_DIR/elaborate.log" yosys -q -p "plugin -i slang; read_slang --top [rtl_top] [join [rtl_init_fl_args yosys_slang]] [rtl_init_out stubs.v] [join [rtl_init_sources]]; hierarchy -top [rtl_top]; proc; write_json [oss_stage_out design.json]; stat"
     oss_write_file [oss_stage_out compile.status] "PASS\n"
     handle_info "RTL elaborated (yosys-slang) -> design.json"
 }
