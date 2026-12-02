@@ -1,2 +1,8 @@
 .work/
 __pycache__/
+
+# IP data (family sources / views / qualification, recipes, generated catalog)
+# is kept out of git; the pool's README, policy and schema are tracked
+/*/
+!/schema/
+/catalog.json
