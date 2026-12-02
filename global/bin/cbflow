@@ -190,6 +190,7 @@ Run Commands (run from within a run directory):
   cbflow run set-dep --node export_data1 --deps place1
                                               Rewire a node (--reset restores)
   cbflow run interactive --node place1        Interactive tool session on a node
+  cbflow run summary                          Detailed run summary (+ <design>.summary)
   cbflow run lsf-status                       Show LSF job queue status
   cbflow run clean --confirm                  Delete work + logs
   cbflow run release --tag PLACE_EXIT         Milestone-gated release (from workspace)

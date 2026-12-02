@@ -1,0 +1,9 @@
+# sr_wbs — implementation decisions (where uarch.md section 9 is not precise)
+- D1 Offsets are byte offsets 0x00 / 0x04 / 0x08 / 0x0C on the 12-bit APB address (uarch says "word offsets on wbs_adr_i[7:0]"; the Wishbone-to-APB conversion is outside the block). Offsets 0x010-0xFFF read 0, ignore writes, no pslverr (periph_conv); the generated block decodes paddr[3:0], the upper bits gate psel.
+- D2 CTRL has only bit 0 (core reset hold); bits [31:1] read 0. core_hold is the CTRL[0] flop.
+- D3 STATUS bits are the live values of the four synchronous inputs (no storage, not sticky, no synchroniser); STATUS writes are ignored. "Watchdog reset seen" stays set for as long as the driver of st_wdt (the watchdog's sticky reset-cause flag) holds it.
+- D4 ITCM_ADDR stores bits [12:2] only (bits [1:0] and [31:13] read 0) and reads back the address of the next ITCM_DATA access. The increment is modulo 2048 words (0x1FFC -> 0x0000). ITCM_ADDR is writable with CTRL[0] = 0 as well.
+- D5 ITCM_DATA is a SystemRDL `external` register. With CTRL[0] = 1 each APB access gives exactly one ld_req, in the first access-phase cycle (ld_req / ld_we / ld_addr / ld_wdata are decoded from the register block's flops, not re-registered); the address increments at the end of that cycle. A write completes without a wait state; a read has one wait state (prdata = ld_rdata of the cycle after ld_req).
+- D6 ITCM_DATA writes always write the whole 32-bit pwdata: pstrb is ignored (the loader port has no byte mask). CTRL and ITCM_ADDR honour pstrb.
+- D7 With CTRL[0] = 0, ITCM_DATA accesses complete normally with no wait state and no pslverr ("ack with no effect"): write dropped, read 0, no ld_req, address unchanged.
+- D8 The block does not check st_core_reset before a loader access: CTRL[0] alone enables the loader (the top level must give the loader ITCM port 0 whenever core_hold = 1).

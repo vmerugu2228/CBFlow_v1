@@ -61,6 +61,13 @@ features:  [{id: F1, name: gcd compute, priority: P1, milestone: M1, tests: [...
   a `slave` has `valid` as an input) and `apb4` (every APB4 signal must be a
   port with the `prefix`). One register interface per spec; `registers:`
   names a SystemRDL file or an `.xlsx` register sheet.
+- Bus interfaces `axi4`, `axi4_lite`, `ahb_lite`: the required core signals
+  must be ports with the `prefix` (optional ids / user / qos may also exist);
+  `custom`: a protocol the schema does not model — `signals:` lists its ports
+  and `desc:` (plus uarch.md) its cycle contract. Optional `parameters:
+  [{name, value, desc}]` records the elaborated parameters (unique names).
+  Specs recovered from existing RTL: reverse-engineering skill
+  (`.claude/skills/reverse-engineering/`).
 - Memories carry the MBIST intent (algorithm, controller group) DFT reads later.
   spec_check validates them: unique instance, macro, depth / width ≥ 1, at least
   one port, port types `rw` / `r` / `w`, and with `mbist.enable` (default true) a

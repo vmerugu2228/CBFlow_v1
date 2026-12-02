@@ -314,6 +314,9 @@ flow_proc apply_changes {
             # re-encoded) wiring leaves pins without a route (EST-0026 / RSZ-0074) — and
             # legalize_route re-routes the block afterwards (route scope full).
             if {[oss_get eco oss,route,scope] ne "full"} { error "repair mode needs eco(oss,route,scope) full (the wiring is stripped for the repair)" }
+            # the block is re-routed from scratch: antennas need repairing again (diodes after
+            # the global route in legalize_route), as in PNR route (P1 ECO1: 689 nets without it)
+            set ::eco_antenna 1
             set _nw 0
             foreach _net [[ord::get_db_block] getNets] {
                 if {[$_net isSpecial] || [$_net getSigType] in {POWER GROUND}} continue

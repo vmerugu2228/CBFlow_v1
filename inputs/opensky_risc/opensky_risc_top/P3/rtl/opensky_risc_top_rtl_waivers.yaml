@@ -1,0 +1,37 @@
+# opensky_risc_top P0 — RTL check waivers (RTL_LINT / RTL_CDC / UPF_CHECK, open-source flow)
+# rule / file: globs; line, message (regex): optional narrowing.
+# reason, owner, expires (YYYY-MM-DD) are mandatory; an expired waiver does
+# not apply. Approved by the chip lead 2026-11-29.
+waivers:
+  # ---- RTL_LINT
+  - rule: SYNCASYNCNET
+    file: opensky_risc_top.sv
+    message: "'reset'"
+    reason: "the JTAG TAP (sr_dtm) is reset asynchronously by the pin reset because tck may not run during reset; every clk-domain flop uses it synchronously"
+    owner: vmerugu
+    expires: 2027-03-31
+
+  # ---- RTL_CDC: the JTAG DTM <-> debug module crossing (the only one in the design)
+  - rule: CDC001
+    file: "*design_sv2v.v"
+    message: "u_dtm\\.(dmi_bundle_q|rsp_data_q)'"
+    reason: "DMI request bundle (tck->clk) and response data (clk->tck) are held stable while a toggle crosses a 2-flop synchroniser and are sampled only after the toggle is synchronised; SDC max_delay bounds the paths to one clk_core period"
+    owner: vmerugu
+    expires: 2027-03-31
+  - rule: CDC002
+    file: "*design_sv2v.v"
+    message: "u_dtm\\.(dmi_bundle_q|rsp_data_q)'"
+    reason: "multi-bit DMI bundles cross by toggle handshake (data held stable, sampled after the synchronised toggle), not gray code; see CDC001"
+    owner: vmerugu
+    expires: 2027-03-31
+  - rule: CDC003
+    file: "*design_sv2v.v"
+    message: "u_dtm\\.rsp_data_q'"
+    reason: "rsp_data_q reaches tdo through the DMI capture register only after the response toggle is synchronised; the data is stable for the whole capture"
+    owner: vmerugu
+    expires: 2027-03-31
+  - rule: CDC-SKIPPED-BLOCK
+    file: "*design_sv2v.v"
+    reason: "opencdc does not analyse combinational always blocks; every clock-crossing register (sr_dtm) is analysed, and the only tck-domain combinational block is the TAP next-state logic (single domain)"
+    owner: vmerugu
+    expires: 2027-03-31

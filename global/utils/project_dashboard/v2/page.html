@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartGrid v2 · __PROJECT__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* SmartGrid v2 — the project as a die plot (design language of the
+   rtl2gds animated flow): disciplines are hard macros, blocks are cells,
+   releases travel the metal route, blocked releases loop back on poly, exit
+   gates are vias awaiting a decision, live runs blink in their macro.
+   Colours: plot-paper white, ink, metal blue (flow), poly red (blocked /
+   failed), via yellow (decision needed), green (met). */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1113);--ink:light-dark(#15171a,#eceee9);--mute:light-dark(#5b6068,#9da3aa);--rule:light-dark(#d6d7d2,#30343a);--field:light-dark(#f1f1ec,#171a1e);--metal:light-dark(#2557e8,#7096ff);--poly:light-dark(#d33a31,#ff6e64);--via:light-dark(#f0b400,#ffcf3d);--good:light-dark(#1d8a50,#4cc38a);--panel:light-dark(#f7f7f4,#15181b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--metal)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 max(3vw,16px)}
+header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between;padding:24px 0 16px}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--metal);margin:0 0 4px}
+h1{font-size:clamp(28px,3.6vw,42px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:700}
+.lede{margin:0;max-width:72ch;color:var(--mute);font-size:15px}
+.lede b{color:var(--ink);font-weight:600}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,.tog,a.btn{font:600 14px/1 "Hanken Grotesk",sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button:hover,select:hover,a.btn:hover{border-color:var(--ink)}
+button:focus-visible,select:focus-visible,.seg:focus-visible,g[role=button]:focus-visible{outline:2px solid var(--metal);outline-offset:2px}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:96px;justify-content:center}
+.speed{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.speed button{border:0;border-radius:0;min-width:46px;padding:0 10px;justify-content:center}
+.speed button[aria-pressed=true]{background:var(--field);box-shadow:inset 0 -2px 0 var(--metal)}
+.mode{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);padding:0 4px}
+.mode i{width:9px;height:9px;border-radius:50%;background:var(--good);animation:pulse 1s ease-in-out infinite alternate}
+.mode.replay i{background:var(--metal)}
+.mode.off i{background:var(--poly);animation:none}
+.figwrap{overflow-x:auto;border:1px solid var(--rule);border-radius:12px;background:var(--bg)}
+#die{display:block;width:100%;height:auto}
+@media(max-width:700px){#die{min-width:820px}}
+#die text{font-family:"Hanken Grotesk",sans-serif;fill:var(--ink)}
+#die .q{fill:var(--mute)}
+#die .b{font-weight:600}
+#die .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.box{fill:var(--bg);stroke:var(--rule);stroke-width:1.25}
+.mac{cursor:pointer}
+.mac:hover .box{stroke:var(--mute)}
+.mac.on .box{stroke:var(--metal);stroke-width:2}
+.mac .hat{opacity:0;transition:opacity .3s}
+.mac.on .hat{opacity:1}
+.mac.pin .box{stroke-dasharray:5 3}
+.tick{opacity:0}
+.mac.done .tick{opacity:1}
+.cell{fill:var(--field);stroke:var(--rule);transition:fill .3s}
+.cell.done{fill:color-mix(in srgb,var(--metal) 45%,var(--bg));stroke:transparent}
+.cell.part{fill:color-mix(in srgb,var(--via) 55%,var(--bg));stroke:transparent}
+.cell.fail{fill:color-mix(in srgb,var(--poly) 60%,var(--bg));stroke:transparent}
+.cell.run{fill:var(--metal);stroke:var(--metal);animation:blink .8s ease-in-out infinite alternate}
+.cell.flash{fill:var(--metal);stroke:var(--metal)}
+.cell.flashbad{fill:var(--poly);stroke:var(--poly)}
+.brow{cursor:pointer}
+.brow:hover text{fill:var(--metal)}
+.chip rect{fill:var(--bg);stroke:var(--rule);transition:all .25s}
+.chip.on rect{stroke:var(--metal);stroke-width:2;fill:color-mix(in srgb,var(--metal) 10%,var(--bg))}
+.chip.live rect{stroke:var(--metal);stroke-width:2;fill:color-mix(in srgb,var(--metal) 14%,var(--bg));animation:pulse 1s ease-in-out infinite alternate}
+.chip.stale rect{stroke:var(--via);stroke-dasharray:4 3}
+.gate path{fill:var(--bg);stroke:var(--mute);stroke-width:1.25}
+.gate text{font-size:9.5px;font-weight:700}
+.gate.wait path{fill:var(--via);stroke:var(--via);animation:pulse 1s ease-in-out infinite alternate}
+.gate.wait text{fill:#1a1500 !important}
+.gate.ok path{fill:var(--good);stroke:var(--good)}
+.gate.ok text{fill:#fff !important}
+.gate{cursor:pointer}
+.route{stroke:var(--metal);stroke-width:2;fill:none;opacity:.35}
+.cr path{stroke:var(--poly);fill:none;stroke-width:1.5;opacity:.25}
+.cr.on path{opacity:1;stroke-width:2.25}
+.link{stroke:var(--metal);stroke-width:1.5;fill:none;stroke-dasharray:4 4;animation:dash .6s linear infinite}
+.link.data{stroke:var(--mute)}
+.link.bad{stroke:var(--poly)}
+.slink{stroke:var(--rule);stroke-width:1.25}
+.slink.on{stroke:var(--metal);stroke-width:2;stroke-dasharray:4 4;animation:dash .6s linear infinite}
+.spine{fill:color-mix(in srgb,var(--metal) 9%,var(--bg));stroke:var(--metal);stroke-width:1.5}
+#pc{fill:var(--metal);transition:x .5s ease,width .5s ease}
+.term .box{stroke:var(--mute)}
+.term.done .box{stroke:var(--good);stroke-width:2;fill:color-mix(in srgb,var(--good) 12%,var(--bg))}
+.tok rect{stroke-width:1.5}
+.tok text{font-size:11.5px;font-weight:600}
+@keyframes blink{from{opacity:1}to{opacity:.45}}
+@keyframes pulse{from{opacity:1}to{opacity:.55}}
+@keyframes dash{to{stroke-dashoffset:-8}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;margin:10px 2px 0;font-size:14px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{display:inline-block;width:22px;height:0;border-top:2px solid var(--metal)}
+.legend i.r{border-color:var(--poly)}
+.legend i.d{border-top:2px dashed var(--metal)}
+.legend i.g{width:12px;height:12px;border:0;background:var(--via);transform:rotate(45deg)}
+.legend i.c{width:12px;height:12px;border:0;background:var(--metal);border-radius:2px}
+.legend i.cd{width:12px;height:12px;border:0;background:color-mix(in srgb,var(--metal) 45%,var(--bg));border-radius:2px}
+.legend i.cf{width:12px;height:12px;border:0;background:color-mix(in srgb,var(--poly) 60%,var(--bg));border-radius:2px}
+.bar{margin:16px 0 0;border:1px solid var(--rule);border-radius:12px;padding:14px 16px;display:grid;gap:12px;background:var(--panel)}
+.bar.gate{background:color-mix(in srgb,var(--via) 20%,var(--bg));border-color:var(--via)}
+.bar.bad{background:color-mix(in srgb,var(--poly) 10%,var(--bg));border-color:color-mix(in srgb,var(--poly) 50%,var(--rule))}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+#now{font-size:16px;flex:1 1 360px}
+#now b{font-weight:700}
+#now small{display:block;color:var(--mute);font-size:14px}
+.bar.gate #now small{color:var(--ink)}
+#decide{display:none;gap:8px;flex-wrap:wrap;align-items:center}
+.bar.gate #decide,.bar.bad #decide{display:flex}
+.prog{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.seg{all:unset;cursor:pointer;display:grid;gap:5px;font-size:13px;color:var(--mute);padding:2px 0}
+.seg span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg.cur{color:var(--ink);font-weight:600}
+.trk{height:6px;border-radius:3px;background:var(--rule);overflow:hidden;display:flex}
+.trk i{display:block;height:100%;width:0;background:var(--metal);transition:width .4s}
+.trk i.f{background:var(--poly)}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.95fr) minmax(0,1fr);gap:20px;margin:20px 0 8px}
+.card{border:1px solid var(--rule);border-radius:12px;padding:18px;background:var(--bg)}
+.card h2{font-size:20px;line-height:1.2;margin:0 0 2px;letter-spacing:-.01em}
+.card .sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+.pinrow{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#follow{min-height:34px;font-size:13px;padding:0 12px;display:none}
+#follow.show{display:inline-flex}
+.subs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;padding:0;list-style:none}
+.subs li{font-size:13px;padding:4px 9px;border-radius:6px;border:1px solid var(--rule);background:var(--field)}
+.subs li.done{border-color:color-mix(in srgb,var(--metal) 40%,var(--rule))}
+.subs li.done::before{content:"✓ ";color:var(--metal)}
+.subs li.on{background:var(--metal);border-color:var(--metal);color:#fff}
+table.bl{width:100%;border-collapse:collapse;font-size:14px}
+table.bl td{padding:7px 4px;border-top:1px solid var(--rule);vertical-align:top}
+table.bl td.n{font-weight:600;white-space:nowrap}
+table.bl tr.sel td{background:var(--field)}
+table.bl tr{cursor:pointer}
+.st{font-size:12px;font-weight:700;padding:2px 7px;border-radius:5px;white-space:nowrap}
+.st.done{background:color-mix(in srgb,var(--good) 18%,var(--bg));color:var(--good)}
+.st.fail{background:color-mix(in srgb,var(--poly) 15%,var(--bg));color:var(--poly)}
+.st.part{background:color-mix(in srgb,var(--via) 25%,var(--bg))}
+.st.run{background:var(--metal);color:#fff}
+.st.none{color:var(--mute)}
+.small{font-size:12.5px;color:var(--mute)}
+.mets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.met{border-radius:8px;background:var(--panel);padding:10px 12px}
+.met b{display:block;font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.met b.ok{color:var(--good)}
+.met b.bad{color:var(--poly)}
+.met span{font-size:13px;color:var(--mute)}
+.gates{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.gates li{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.gates li i{flex:none;width:11px;height:11px;transform:rotate(45deg);border:1.5px solid var(--mute)}
+.gates li.wait i{background:var(--via);border-color:var(--via)}
+.gates li.ok i{background:var(--good);border-color:var(--good)}
+.gates li em{font-style:normal;color:var(--mute);margin-left:auto;font-size:13px;white-space:nowrap}
+.tallies{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:12px 0 0}
+.tallies b{color:var(--ink);font-variant-numeric:tabular-nums}
+#log{list-style:none;margin:0;padding:0;font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;max-height:470px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+#log li{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:8px}
+#log li span{color:var(--mute)}
+#log li b{font-weight:500}
+#log li.k-wait b{color:color-mix(in srgb,var(--via) 55%,var(--ink))}
+#log li.k-ok b{color:var(--good)}
+#log li.k-bad b{color:var(--poly)}
+#log li.k-pub b{color:var(--metal)}
+#log li.k-mute{opacity:.7}
+#log li p{margin:0;overflow-wrap:anywhere}
+.note{font-size:14px;color:var(--mute);margin:10px 0 36px}
+.err{color:var(--poly);font-weight:600}
+@media(max-width:1150px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.logc{grid-column:1/-1}#log{max-height:320px}}
+@media(max-width:660px){.grid{grid-template-columns:minmax(0,1fr)}.prog{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* embed mode (?embed=1): only the die and the project log, for the
+   classic SmartGrid project page */
+body.embed header,body.embed .legend,body.embed #bar,body.embed .grid>.card:not(.logc),body.embed .note{display:none}
+body.embed .wrap{max-width:none;padding:0}
+body.embed .grid{grid-template-columns:minmax(0,1fr);margin:14px 0 0}
+body.embed #log{max-height:300px}
+body.embed .logc .sub a{margin-left:8px}
+@media(prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <p class="eyebrow">SmartGrid v2 · preview</p>
+    <h1 id="title">__PROJECT__</h1>
+    <p class="lede" id="lede">Loading project state…</p>
+  </div>
+  <div class="ctrls" role="group" aria-label="View">
+    <span class="mode" id="mode"><i></i><span id="modetxt">Live</span></span>
+    <button class="primary" id="play" type="button">Replay</button>
+    <button id="step" type="button" disabled>Step</button>
+    <div class="speed" role="group" aria-label="Replay speed">
+      <button type="button" data-s="1" aria-pressed="false">1×</button>
+      <button type="button" data-s="4" aria-pressed="true">4×</button>
+      <button type="button" data-s="16" aria-pressed="false">16×</button>
+    </div>
+    <select id="phase" aria-label="Phase"></select>
+    <select id="hours" aria-label="Activity window">
+      <option value="24">24 h activity</option><option value="48" selected>48 h activity</option>
+      <option value="168">7 days activity</option><option value="720">30 days activity</option>
+    </select>
+    <a class="btn" href="/">Project page</a>
+  </div>
+</header>
+
+<div class="figwrap"><svg id="die" role="img" aria-label="Die-style view of the project: disciplines as macros, blocks as cells, exit gates, releases and live runs"></svg></div>
+<div class="legend" aria-hidden="true">
+  <span><i></i>Release handoff</span>
+  <span><i class="r"></i>Blocked release / failed stage</span>
+  <span><i class="g"></i>Exit gate needs a decision</span>
+  <span><i class="c"></i>Run in progress</span>
+  <span><i class="cd"></i>Released, passing</span>
+  <span><i class="cf"></i>Released, blocked</span>
+  <span><i class="d"></i>Run or data access</span>
+</div>
+
+<div class="bar" id="bar" aria-live="polite">
+  <div class="row">
+    <div id="now"><b>Loading</b><small>Reading the tracker, releases and run databases</small></div>
+    <div id="decide"></div>
+  </div>
+  <div class="prog" id="prog"></div>
+</div>
+
+<div class="grid">
+  <section class="card" aria-labelledby="c-name">
+    <div class="pinrow">
+      <div><h2 id="c-name">—</h2><p class="sub" id="c-sub"></p></div>
+      <button type="button" id="follow">Follow live</button>
+    </div>
+    <ul class="subs" id="c-flows"></ul>
+    <table class="bl" id="c-blocks"></table>
+  </section>
+  <section class="card" aria-labelledby="m-h">
+    <h2 id="m-h">Closure metrics</h2>
+    <p class="sub" id="m-sub">Values from the published release reports</p>
+    <div class="mets" id="mets"></div>
+    <ul class="gates" id="gates"></ul>
+    <div class="tallies" id="tallies"></div>
+  </section>
+  <section class="card logc" aria-labelledby="l-h">
+    <h2 id="l-h">Project log</h2>
+    <p class="sub" id="l-sub">Releases published and stages run<a href="/v2" id="l-open" hidden>Open SmartGrid v2 ↗</a></p>
+    <ol id="log"></ol>
+  </section>
+</div>
+<p class="note" id="note">Live view of the project from the SmartGrid tracker, the release area and the run databases; it refreshes every 15 s. Replay plays the phase's history. Click a macro, a block or a gate to inspect it.</p>
+</div>
+
+<script>
+{
+const PROJECT = '__PROJECT__';
+const EMBED = new URLSearchParams(location.search).get('embed')==='1';
+if(EMBED){
+  document.body.classList.add('embed');
+  const base=document.createElement('base'); base.target='_top'; document.head.appendChild(base);
+  // tell the host page our height so its frame fits the content
+  const post=()=>parent.postMessage({sgv2Height: Math.ceil(document.documentElement.scrollHeight)}, '*');
+  new ResizeObserver(post).observe(document.body); addEventListener('load', post);
+}
+const $ = id => document.getElementById(id);
+const svg = $('die');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = t => String(t ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const pts = a => a.map(p=>p.join(',')).join(' ');
+const short = e => e.replace(/_EXIT$/,'').replace(/_SIGNOFF$/,'').replace(/^DV_/,'').slice(0,4);
+const fmtT = t => { if(!t) return ''; const d=new Date(t); return isNaN(d)?t:d.toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); };
+const ago = t => { const s=(Date.now()-new Date(t))/1000; if(!(s>=0)) return ''; if(s<90) return 'just now'; if(s<5400) return Math.round(s/60)+' min ago'; if(s<129600) return Math.round(s/3600)+' h ago'; return Math.round(s/86400)+' d ago'; };
+
+let D = null;          // state from the server
+let L = null;          // geometry
+let V = null;          // view: what the die shows now
+let pinned = null, selBlock = null;
+let mode = 'live', speed = 4, timer = null, pollTimer = null;
+let queue = [], seen = new Set(), replayIdx = 0, replayEv = [];
+
+// ── data ──────────────────────────────────────────────────────────────────
+async function load(){
+  const ph = $('phase').value, hrs = $('hours').value;
+  const r = await fetch(`/v2/api/state?${ph?'phase='+encodeURIComponent(ph)+'&':''}hours=${hrs}`);
+  if(!r.ok) throw new Error(`state: HTTP ${r.status} ${await r.text()}`);
+  return r.json();
+}
+const evKey = e => `${e.kind}|${e.t}|${e.block||''}|${e.flow||''}|${e.stage||e.milestone||''}|${e.run||''}`;
+function liveView(d){
+  const cells = {}; for(const [k,c] of Object.entries(d.cells)) cells[k] = {...c};
+  for(const r of d.running){ if(!r.col) continue; const k=`${r.col}|${r.block}`; cells[k] = {...(cells[k]||{state:'none'}), run:r}; }
+  return {cells, gates: d.gates.map(g=>({...g})), cur:null, flash:{}};
+}
+// group consecutive stage events of one run into one step
+function groupEvents(evs){
+  const out=[];
+  for(const e of evs){
+    const last=out[out.length-1];
+    if(last && last.kind==='done' && e.kind==='done' && last.run===e.run){ last.stages.push(e.stage); last.t=e.t; continue; }
+    out.push(e.kind==='done' ? {...e, stages:[e.stage]} : {...e});
+  }
+  return out;
+}
+
+// ── geometry + drawing ────────────────────────────────────────────────────
+function geo(VW){
+  const m=20, term=70, gap=14, nC=D.columns.length;
+  const colW=(VW-2*m-2*term-(nC+1)*gap)/nC;
+  const x1=c=>m+term+gap+c*(colW+gap), x2=c=>x1(c)+colW, cx=c=>x1(c)+colW/2;
+  const nb=D.blocks.length, many=nb>12;
+  const rowH=22, top=160;
+  const H = many ? 70+Math.ceil(nb/Math.max(1,Math.floor((colW-16)/16)))*16+30 : Math.max(150, 62+nb*rowH+26);
+  const bot=top+H, midY=top+Math.min(H/2, 46);
+  const lane1=bot+80, lane2=lane1+68, VH=lane2+50;
+  const outX=VW-m-term;
+  const ci = k => D.columns.findIndex(c=>c.key===k);
+  return {VW,VH,m,term,gap,colW,x1,x2,cx,top,H,bot,midY,lane1,lane2,outX,many,rowH,ci,nC};
+}
+function cellXY(c, i){
+  if(!L.many) return {x:L.x1(c)+10, y:L.top+56+i*L.rowH};
+  const per=Math.max(1,Math.floor((L.colW-16)/16));
+  return {x:L.x1(c)+8+(i%per)*16, y:L.top+58+Math.floor(i/per)*16};
+}
+function runShort(r){ const s=(r.run||'').split('_'+r.block+'_'); return s.length>1 ? s.slice(1).join('_') : (r.run||''); }
+function runChips(){
+  const out=[], seenR=new Set();
+  for(const r of D.running){ if(!seenR.has(r.run)){ seenR.add(r.run); out.push({...r, live:true}); } }
+  const recent=[...D.events].reverse().filter(e=>e.run);
+  for(const e of recent){ if(out.length>=6) break; if(!seenR.has(e.run)){ seenR.add(e.run); out.push({run:e.run, run_dir:e.run_dir, flow:e.flow, block:e.block, col:e.col, live:false}); } }
+  return out;
+}
+function draw(){
+  const VW=Math.max(960, Math.round(svg.parentElement.clientWidth));
+  L=geo(VW);
+  svg.setAttribute('viewBox', `0 0 ${VW} ${L.VH}`);
+  const C=D.columns;
+  let h=`<defs>
+   <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--metal)"/></marker>
+   <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--poly)"/></marker>
+   <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="var(--rule)"/></pattern>
+   <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="var(--metal)" stroke-width="1.4" opacity=".16"/></pattern></defs>`;
+  const dx0=L.x1(0)-8, dw0=L.x2(L.nC-1)-L.x1(0)+16;
+  h+=`<rect x="${dx0}" y="${L.top-14}" width="${dw0}" height="${L.H+40}" rx="10" fill="var(--field)"/><rect x="${dx0}" y="${L.top-14}" width="${dw0}" height="${L.H+40}" rx="10" fill="url(#dots)"/>`;
+  h+=`<text x="${L.m}" y="18" class="q" font-size="12">Exit gates · phase ${esc(D.header.phase)}</text>`;
+  // spine
+  h+=`<rect class="spine" x="${L.m}" y="86" width="${VW-2*L.m}" height="32" rx="8"/>
+   <text x="${L.m+14}" y="107" font-size="13" class="b">CBflow control plane</text>
+   <text x="${L.m+164}" y="107" font-size="12" class="q">${esc(PROJECT)} · ${esc(D.header.technology||'')} · ${D.blocks.length} blocks · RACE engine</text>
+   <text id="spnode" x="${VW-L.m-14}" y="107" font-size="12" text-anchor="end" class="q">idle</text>
+   <rect id="pc" x="${L.x1(0)}" y="122" width="${L.colW}" height="4" rx="2" opacity="0"/>`;
+  C.forEach((c,i)=>{ h+=`<line class="slink" id="sl${i}" x1="${L.cx(i)}" y1="126" x2="${L.cx(i)}" y2="${L.top}"/>`; });
+  h+=`<line class="route" x1="${L.m+L.term}" y1="${L.midY}" x2="${L.outX}" y2="${L.midY}"/>`;
+  // blocked-release arcs (column c back to c-1)
+  for(let i=1;i<L.nC;i++){ const y=L.bot+20; h+=`<g class="cr" id="cr${i}"><path d="M${L.cx(i)-10} ${L.bot} L${L.cx(i)-10} ${y} L${L.cx(i-1)+10} ${y} L${L.cx(i-1)+10} ${L.bot}" marker-end="url(#ar)"/></g>`; }
+  h+=`<text x="${L.x1(0)+6}" y="${L.bot+40}" font-size="12" style="fill:var(--poly)">Blocked releases and failed stages flow back upstream</text>`;
+  h+=`<g id="fx"></g>`;
+  // terminals
+  const ty=L.midY-48;
+  h+=`<g class="term" id="tin"><rect class="box" x="${L.m}" y="${ty}" width="${L.term}" height="104" rx="8"/>
+    <path d="M${L.m+22} ${ty+14}h20l9 9v32h-29z" fill="none" stroke="var(--mute)"/><path d="M${L.m+42} ${ty+14}v9h9" fill="none" stroke="var(--mute)"/>
+    <line x1="${L.m+27}" y1="${ty+32}" x2="${L.m+45}" y2="${ty+32}" stroke="var(--rule)"/><line x1="${L.m+27}" y1="${ty+39}" x2="${L.m+45}" y2="${ty+39}" stroke="var(--rule)"/>
+    <text x="${L.m+L.term/2}" y="${ty+80}" font-size="12" text-anchor="middle" class="b">Spec</text><text x="${L.m+L.term/2}" y="${ty+95}" font-size="11" text-anchor="middle" class="q">+ RTL</text></g>`;
+  let gg=''; for(let a=0;a<4;a++) for(let b=0;b<4;b++) gg+=`<rect x="${L.outX+17+a*9}" y="${ty+12+b*9}" width="7" height="7" fill="var(--mute)" opacity="${(a+b)%3?0.35:0.7}"/>`;
+  h+=`<g class="term" id="tout"><rect class="box" x="${L.outX}" y="${ty}" width="${L.term}" height="104" rx="8"/>${gg}
+    <text x="${L.outX+L.term/2}" y="${ty+80}" font-size="12" text-anchor="middle" class="b">GDSII</text><text x="${L.outX+L.term/2}" y="${ty+95}" font-size="11" text-anchor="middle" class="q">tapeout</text></g>`;
+  // macros
+  C.forEach((c,ci)=>{
+    const x=L.x1(ci), color=D.colors[c.discipline]||'var(--metal)';
+    let rows='';
+    D.blocks.forEach((b,i)=>{
+      const p=cellXY(ci,i);
+      rows+=`<g class="brow" data-b="${esc(b.name)}"><rect class="cell" id="c${ci}_${i}" x="${p.x}" y="${p.y}" width="12" height="12" rx="2"><title>${esc(b.name)} · ${esc(c.title)}</title></rect>`;
+      if(!L.many) rows+=`<text x="${p.x+18}" y="${p.y+10.5}" font-size="12">${esc(b.name.length>16?b.name.slice(0,15)+'…':b.name)}</text><text id="t${ci}_${i}" x="${x+L.colW-8}" y="${p.y+10.5}" font-size="11" text-anchor="end" class="q mono"></text>`;
+      rows+=`</g>`;
+    });
+    h+=`<g class="mac" id="m${ci}" role="button" tabindex="0" aria-label="Inspect ${esc(c.title)}">
+      <rect class="box" x="${x}" y="${L.top}" width="${L.colW}" height="${L.H}" rx="8"/>
+      <rect class="hat" x="${x}" y="${L.top}" width="${L.colW}" height="${L.H}" rx="8" fill="url(#hatch)"/>
+      <rect x="${x}" y="${L.top}" width="4" height="${L.H}" rx="2" fill="${color}"/>
+      <text x="${x+12}" y="${L.top+24}" font-size="13.5" class="b">${esc(c.title)}</text>
+      <text x="${x+12}" y="${L.top+40}" font-size="11.5" class="q">${c.flows.length} flows enabled</text>
+      ${rows}
+      <text id="mf${ci}" x="${x+12}" y="${L.top+L.H-10}" font-size="11" class="q"></text>
+      <g class="tick"><circle cx="${x+L.colW-13}" cy="${L.top+13}" r="7" fill="var(--good)"/><path d="M${x+L.colW-16.5} ${L.top+13}l2.5 2.5l4.5-5" stroke="#fff" stroke-width="1.6" fill="none"/></g>
+    </g>`;
+  });
+  // gates
+  const byCol={}; D.gates.forEach((g,i)=>{ (byCol[g.col]=byCol[g.col]||[]).push(i); });
+  L.gx={};
+  for(const [col,idx] of Object.entries(byCol)){ const ci=L.ci(col); idx.forEach((gi,j)=>{ L.gx[gi]=L.x1(ci)+(j+1)*L.colW/(idx.length+1); }); }
+  D.gates.forEach((g,i)=>{ const x=L.gx[i];
+    h+=`<line x1="${x}" y1="66" x2="${x}" y2="86" stroke="var(--rule)" stroke-dasharray="3 3"/>
+      <g class="gate" id="g${i}" role="button" tabindex="0"><title>${esc(g.exit)} (${esc(g.discipline)})</title><path d="M${x} 38l14 14l-14 14l-14-14z"/><text x="${x}" y="55" text-anchor="middle">${esc(short(g.exit))}</text></g>
+      <text id="gl${i}" x="${x}" y="32" font-size="11" text-anchor="middle" font-weight="600" opacity="0">${esc(g.exit)}</text>`; });
+  // lanes
+  const chips=runChips(); L.chips=chips;
+  h+=`<text x="${L.m}" y="${L.lane1-10}" font-size="12" class="q">Runs — live and most recent (click to open in the run dashboard)</text>`;
+  const n1=Math.max(chips.length,1), w1=Math.min(300,(VW-2*L.m-(n1-1)*10)/n1);
+  chips.forEach((r,i)=>{ const x=L.m+i*(w1+10); h+=`<g class="chip ${r.live?(r.stale?'stale':'live'):''}" id="r${i}" style="cursor:pointer" data-run="${esc(r.run_dir||'')}" data-flow="${esc(r.flow)}"><rect x="${x}" y="${L.lane1}" width="${w1}" height="34" rx="7"/><text x="${x+w1/2}" y="${L.lane1+15}" font-size="12" text-anchor="middle">${esc((r.live?'▶ ':'')+r.block+' · '+r.flow+(r.stage?' · '+r.stage:''))}</text><text x="${x+w1/2}" y="${L.lane1+28}" font-size="10.5" text-anchor="middle" class="q mono">${esc(runShort(r))}</text><title>${esc(r.run)}${r.since?' · running since '+fmtT(r.since):''}${r.stale?' · DB idle > 1 h (stuck? lsf-manager watch)':''}</title></g>`; });
+  if(!chips.length) h+=`<text x="${L.m}" y="${L.lane1+21}" font-size="12" class="q">No run activity in the last ${D.hours} h</text>`;
+  const DATA=['Release area','SmartGrid tracker','RACE databases',`Library tag ${D.header.lib_config_tag||'—'}`,'Checklists & waivers'];
+  L.dataN=DATA.length; const w2=(VW-2*L.m-(DATA.length-1)*10)/DATA.length;
+  L.dcx=i=>L.m+i*(w2+10)+w2/2;
+  h+=`<text x="${L.m}" y="${L.lane2-10}" font-size="12" class="q">Data — what the view reads</text>`;
+  DATA.forEach((t,i)=>{ const x=L.m+i*(w2+10); h+=`<g class="chip" id="d${i}"><rect x="${x}" y="${L.lane2}" width="${w2}" height="34" rx="7"/><text x="${x+w2/2}" y="${L.lane2+21}" font-size="12.5" text-anchor="middle">${esc(t)}</text></g>`; });
+  L.rcx=i=>L.m+i*(w1+10)+w1/2;
+  h+=`<g id="toks"></g>`;
+  svg.innerHTML=h;
+  C.forEach((c,ci)=>{ const g=$('m'+ci); g.addEventListener('click',e=>{ const br=e.target.closest('.brow'); if(br){ selBlock=br.dataset.b; } pin(ci); }); g.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();pin(ci);} }); });
+  D.gates.forEach((g,i)=>{ $('g'+i).addEventListener('click',()=>{ pin(L.ci(g.col)); showGate(i); }); });
+  chips.forEach((r,i)=>{ $('r'+i).addEventListener('click',()=>{ if(r.run_dir){ const disc=(D.columns.find(c=>c.key===r.col)||{}).discipline; if(disc) window.open(`/dashboard/${disc}?run=${encodeURIComponent(r.run_dir)}`,'_blank'); } }); });
+  paint();
+}
+
+// ── paint the view ────────────────────────────────────────────────────────
+function cellOf(ci,b){ return V.cells[`${D.columns[ci].key}|${b}`]; }
+function paint(){
+  if(!L||!V) return;
+  const cur=V.cur, curCi=cur&&cur.col?L.ci(cur.col):-1;
+  D.columns.forEach((c,ci)=>{
+    const g=$('m'+ci); if(!g) return;
+    let done=0, any=false, runN=0;
+    D.blocks.forEach((b,i)=>{
+      const el=$(`c${ci}_${i}`), cl=cellOf(ci,b.name), fl=V.flash[`${c.key}|${b.name}`];
+      el.setAttribute('class', 'cell'+(fl?(fl==='bad'?' flashbad':' flash'):(cl&&cl.run?' run':(cl?' '+cl.state:''))));
+      if(cl&&cl.state==='done') done++; if(cl&&cl.state!=='none') any=true; if(cl&&cl.run) runN++;
+      const t=$(`t${ci}_${i}`);
+      if(t) t.textContent = cl&&cl.run ? '▶ '+cl.run.stage : (cl&&cl.milestone ? short(cl.milestone)+(cl.state==='done'?' ✓':cl.state==='fail'?' ✕':' ·') : '');
+    });
+    g.classList.toggle('on', ci===curCi || runN>0);
+    g.classList.toggle('pin', pinned===ci);
+    g.classList.toggle('done', done===D.blocks.length && D.blocks.length>0);
+    $('mf'+ci).textContent = `${done}/${D.blocks.length} released${runN?` · ${runN} running`:''}`;
+    $('sl'+ci).classList.toggle('on', ci===curCi);
+  });
+  const pc=$('pc'); if(curCi>=0){ pc.setAttribute('x',L.x1(curCi)); pc.setAttribute('width',L.colW); pc.setAttribute('opacity','1'); } else pc.setAttribute('opacity','0');
+  V.gates.forEach((g,i)=>{ const el=$('g'+i); el.classList.toggle('wait',g.state==='wait'); el.classList.toggle('ok',g.state==='ok'); $('gl'+i).setAttribute('opacity', g.state==='wait'?'1':'0'); });
+  $('tin').classList.toggle('done', Object.keys(V.cells).some(k=>k.startsWith(D.columns[0].key+'|')));
+  $('tout').classList.toggle('done', V.gates.some(g=>g.tapeout&&g.state==='ok'));
+  $('spnode').textContent = cur ? describe(cur).slice(0,90) : (mode==='live'?`live · updated ${new Date(D.generated).toLocaleTimeString()}`:'replay');
+  const fx=$('fx'); fx.innerHTML='';
+  if(cur && curCi>=0){
+    const x0=L.cx(curCi);
+    const ri=L.chips.findIndex(r=>r.run===cur.run);
+    if(ri>=0) fx.insertAdjacentHTML('beforeend', `<path class="link${cur.kind==='fail'?' bad':''}" d="M${x0} ${L.bot} L${L.rcx(ri)} ${L.lane1}"/>`);
+    const di = cur.kind==='publish' ? 0 : (cur.kind ? 2 : -1);
+    if(di>=0) fx.insertAdjacentHTML('beforeend', `<path class="link data" d="M${x0+4} ${L.bot} L${L.dcx(di)} ${L.lane2}"/>`);
+    if(cur.kind==='publish') fx.insertAdjacentHTML('beforeend', `<path class="link data" d="M${x0+8} ${L.bot} L${L.dcx(1)} ${L.lane2}"/>`);
+  }
+  for(let i=1;i<L.nC;i++) $('cr'+i).classList.toggle('on', !!(cur && cur.back===i));
+  for(let i=0;i<L.dataN;i++) $('d'+i).classList.toggle('on', !!(cur && ((cur.kind==='publish'&&(i===0||i===1||(i===4&&cur.waivers))) || ((cur.kind==='done'||cur.kind==='fail'||cur.kind==='bypass')&&i===2))));
+  panel(); metrics(); prog();
+}
+
+function describe(e){
+  if(e.kind==='publish') return `${e.block} ${e.flow} → ${e.milestone} ${e.verdict||'published'}`;
+  if(e.kind==='done') return `${e.block} ${e.flow}: ${e.stages?e.stages.length+' stage'+(e.stages.length>1?'s':'')+' done ('+e.stages.slice(-3).join(', ')+')':e.stage+' done'}`;
+  if(e.kind==='fail') return `${e.block} ${e.flow}: ${e.stage} FAILED`;
+  if(e.kind==='bypass') return `${e.block} ${e.flow}: ${e.stage} bypassed`;
+  return '';
+}
+function evClass(e){ return e.kind==='publish' ? (e.verdict==='PASS'?'ok':(e.verdict?'bad':'pub')) : (e.kind==='fail'?'bad':(e.kind==='bypass'?'mute':'pub')); }
+
+function panel(){
+  const ci = pinned!=null ? pinned : (V.cur&&V.cur.col ? L.ci(V.cur.col) : lastActiveCol());
+  const c=D.columns[ci];
+  $('c-name').textContent = c.title;
+  $('c-sub').textContent = `${c.flows.length} flows enabled · phase ${D.header.phase}`;
+  const active=new Set(Object.values(V.cells).filter(x=>x&&x.flow).map(x=>x.flow));
+  const runF=new Set(D.running.map(r=>r.flow));
+  $('c-flows').innerHTML = c.flows.map(f=>`<li class="${runF.has(f)?'on':(active.has(f)?'done':'')}">${esc(f)}</li>`).join('');
+  $('c-blocks').innerHTML = D.blocks.map(b=>{
+    const cl=cellOf(ci,b.name), st=cl?(cl.run?'run':cl.state):'none';
+    const ck=cl&&cl.checks?Object.entries(cl.checks).filter(([k])=>k!=='NA').map(([k,v])=>`${v} ${k}`).join(' · '):'';
+    const lbl={done:'PASS',fail:'BLOCKED',part:'PUBLISHED',run:'RUNNING',none:'—'}[st];
+    const link=cl&&cl.flows?cl.flows.map(x=>`<a href="${x.pid?'/published/'+x.pid:'/project/'+PROJECT+'/releases'}" title="${esc(x.pid?x.verdict:'release area, not published to SmartGrid')}">${esc(x.flow)} · ${esc(x.milestone)}</a>${x.pid?'':' <span class="small">(release area)</span>'}${x.state==='done'?' ✓':x.state==='fail'?' ✕':''}`).join('<br>'):(cl&&cl.pid?`<a href="/published/${cl.pid}">${esc(cl.flow)} · ${esc(cl.milestone)}</a>`:'');
+    const run=cl&&cl.run?`<div class="small">▶ ${esc(cl.run.flow)} ${esc(cl.run.stage)} · ${esc(cl.run.run)} · ${ago(cl.run.since)}</div>`:'';
+    return `<tr class="${selBlock===b.name?'sel':''}" data-b="${esc(b.name)}"><td class="n">${esc(b.name)}<div class="small">${esc(b.level)}</div></td><td><span class="st ${st}">${esc(lbl)}</span></td><td>${link}${ck?`<div class="small">${esc(ck)}${cl.waivers?` · ${cl.waivers} waived`:''}</div>`:''}${run}${cl&&cl.t?`<div class="small">${ago(cl.t)}</div>`:''}</td></tr>`;
+  }).join('');
+  $('c-blocks').querySelectorAll('tr').forEach(tr=>tr.addEventListener('click',()=>{ selBlock=tr.dataset.b; paint(); }));
+  $('follow').classList.toggle('show', pinned!=null);
+}
+function lastActiveCol(){
+  // the column of the latest release of this phase, else of the latest activity
+  const ev=[...D.events].reverse();
+  const e=ev.find(x=>x.col&&x.kind==='publish'&&x.phase===D.header.phase) || ev.find(x=>x.col&&(!x.phase||x.phase===D.header.phase)) || ev.find(x=>x.col);
+  return e?L.ci(e.col):0;
+}
+function metrics(){
+  const ci = pinned!=null ? pinned : (V.cur&&V.cur.col ? L.ci(V.cur.col) : lastActiveCol());
+  const c=D.columns[ci];
+  const b = selBlock || (V.cur&&V.cur.block) || (D.blocks.find(x=>cellOf(ci,x.name))||D.blocks[0]||{}).name;
+  const cl = b ? cellOf(ci,b) : null;
+  const names = D.top_metrics[c.discipline] || [];
+  $('m-sub').textContent = cl&&cl.pid ? `${b} · ${(cl.flows||[cl]).map(x=>x.flow).join(' + ')} · from the published releases` : `${b||'—'} · nothing published in ${c.title} for phase ${D.header.phase}`;
+  const met = {...((cl&&cl.metrics)||{})}, note = {};
+  // a top metric reported per scenario ("<scenario> setup WNS"): the worst value
+  for(const n of names){
+    if(met[n]!=null) continue;
+    const vals=Object.entries(met).filter(([k])=>k.toLowerCase().endsWith(' '+n.toLowerCase())).map(([,v])=>parseFloat(v)).filter(v=>!isNaN(v));
+    if(vals.length){ met[n]=String(/WNS|TNS|slack/i.test(n)?Math.min(...vals):Math.max(...vals)); if(vals.length>1) note[n]=` · worst of ${vals.length} scenarios`; }
+  }
+  let shown = names.filter(n=>met[n]!=null);
+  if(shown.length<4) shown = shown.concat(Object.keys(met).filter(n=>!shown.includes(n)&&!/R2R|R2O|I2R|I2O|func_|scan_|test_/.test(n))).slice(0,6);
+  if(!shown.length) shown = names.length?names:['Status'];
+  const good = (n,v)=>{ const x=parseFloat(v); if(isNaN(x)) return ''; if(/WNS|TNS|slack/i.test(n)) return x>=0?'ok':'bad'; if(/violation|error|uvm_errors/i.test(n)) return x===0?'ok':'bad'; return ''; };
+  $('mets').innerHTML = shown.slice(0,6).map(n=>{ const v=met[n]; const x=Number(v); const shownV = v==null ? '—' : (v!=='' && isFinite(x) && !Number.isInteger(x) ? x.toFixed(3) : v);
+    return `<div class="met"><b class="${v==null?'':good(n,v)}" title="${esc(v)}">${esc(shownV)}</b><span>${esc(n)}${note[n]||''}</span></div>`; }).join('');
+  $('gates').innerHTML = V.gates.map((g,i)=>`<li class="${g.state}" data-i="${i}"><i></i>${esc(g.exit)} <span class="small">${esc(g.discipline)}</span><em>${g.state==='ok'?'released':g.state==='wait'?(g.blocked.length?g.blocked.length+' blocked':g.released.length+'/'+D.blocks.length+' released'):'not started'}</em></li>`).join('') || '<li class="small">No exits planned for this phase</li>';
+  $('gates').querySelectorAll('li[data-i]').forEach(li=>li.addEventListener('click',()=>showGate(+li.dataset.i)));
+  const pubs=D.events.filter(e=>e.kind==='publish'&&e.phase===D.header.phase);
+  const blocked=pubs.filter(e=>e.verdict&&e.verdict!=='PASS').length, waived=pubs.reduce((a,e)=>a+(e.waivers||0),0);
+  $('tallies').innerHTML = `<span>Releases published <b>${pubs.length}</b></span><span>Blocked <b>${blocked}</b></span><span>Waivers <b>${waived}</b></span><span>Running now <b>${D.running.length}</b></span>`;
+}
+function prog(){
+  $('prog').querySelectorAll('.seg').forEach((el,ci)=>{
+    const key=D.columns[ci].key; let d=0,f=0;
+    D.blocks.forEach(b=>{ const c=V.cells[`${key}|${b.name}`]; if(c&&c.state==='done') d++; else if(c&&c.state==='fail') f++; });
+    const n=Math.max(1,D.blocks.length);
+    el.querySelector('i').style.width=(100*d/n)+'%'; el.querySelector('i.f').style.width=(100*f/n)+'%';
+    el.classList.toggle('cur', V.cur&&V.cur.col===key);
+  });
+}
+function buildProg(){
+  $('prog').style.gridTemplateColumns = `repeat(${D.columns.length},minmax(0,1fr))`;
+  $('prog').innerHTML = D.columns.map((c,i)=>`<button class="seg" type="button" data-c="${i}" aria-label="Inspect ${esc(c.title)}"><span>${esc(c.title)}</span><div class="trk"><i></i><i class="f"></i></div></button>`).join('');
+  $('prog').querySelectorAll('.seg').forEach(el=>el.addEventListener('click',()=>pin(+el.dataset.c)));
+}
+
+// ── decision bar ──────────────────────────────────────────────────────────
+function setNow(title, sub, kind, actions){
+  const el=$('now'); el.innerHTML=''; const b=document.createElement('b'); b.textContent=title; const s=document.createElement('small'); s.textContent=sub; el.append(b,s);
+  $('bar').classList.toggle('gate', kind==='gate'); $('bar').classList.toggle('bad', kind==='bad');
+  $('decide').innerHTML = (actions||[]).map(a=>`<a class="btn" href="${esc(a[1])}"${a[2]?' target="_blank"':''}>${esc(a[0])}</a>`).join('');
+}
+function showGate(i){
+  const g=V.gates[i];
+  const sub = g.state==='ok' ? `Released by every block (${g.released.length})` :
+    `${g.released.length}/${D.blocks.length} blocks released` + (g.blocked.length?` · blocked: ${g.blocked.join(', ')}`:'') + (g.waivers?` · ${g.waivers} waivers`:'') + ' · decide per block: fix and re-release, or waive within policy';
+  setNow(`${g.exit} — ${g.state==='ok'?'gate met':g.state==='wait'?'decision needed':'not started'}`, sub, g.state==='wait'?'gate':'', [['Checklist','/project/'+PROJECT+'/checklist'],['Releases','/project/'+PROJECT+'/releases']]);
+}
+function idleBar(){
+  const w=V.gates.findIndex(g=>g.state==='wait');
+  if(w>=0) return showGate(w);
+  const last=[...D.events].reverse()[0];
+  if(D.running.length) return setNow(`${D.running.length} run${D.running.length>1?'s':''} in progress`, D.running.map(r=>`${r.block} ${r.flow} ${r.stage}`).join(' · '), '');
+  setNow('Up to date', last?`Last activity: ${describe(last)} · ${ago(last.t)}`:'No releases or runs yet for this phase', '');
+}
+
+// ── log ───────────────────────────────────────────────────────────────────
+function logLine(e, prepend=true){
+  const li=document.createElement('li'); li.className='k-'+evClass(e);
+  const n=document.createElement('span'); n.textContent=fmtT(e.t).replace(',','');
+  const p=document.createElement('p'); const b=document.createElement('b');
+  b.textContent=(e.kind==='publish'?(e.by||'publish'):(e.user||e.flow||''))+': ';
+  let msg=describe(e);
+  if(e.kind==='publish'){ const ck=e.checks||{}; if(ck.FAIL) msg+=` · ${ck.FAIL} checks FAIL`; if(e.waivers) msg+=` · ${e.waivers} waived`; if(e.phase!==D.header.phase) msg+=` · ${e.phase}`; }
+  else if(e.run) msg+=` · ${e.run}`;
+  p.append(b, document.createTextNode(msg)); li.append(n,p);
+  const ol=$('log'); prepend?ol.prepend(li):ol.append(li); while(ol.children.length>150) ol.lastChild.remove();
+}
+
+// ── animation ─────────────────────────────────────────────────────────────
+function animTok(path, label, color){
+  if(reduce||!L) return;
+  const w=label.length*6.6+18;
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g'); g.setAttribute('class','tok');
+  g.innerHTML=`<rect x="${-w/2}" y="-11" width="${w}" height="22" rx="11" fill="var(--bg)" stroke="${color}"/><text x="0" y="4" text-anchor="middle" style="fill:${color}">${esc(label)}</text>`;
+  $('toks').appendChild(g);
+  const seg=[]; let tot=0; for(let k=1;k<path.length;k++){ const a=path[k-1], b=path[k], d=Math.hypot(b[0]-a[0],b[1]-a[1]); seg.push([a,b,d]); tot+=d; }
+  const dur=1100/Math.min(speed,4), t0=performance.now();
+  const step=now=>{ let u=Math.min(1,(now-t0)/dur); u=u<.5?2*u*u:1-((-2*u+2)**2)/2; let d=u*tot;
+    for(let k=0;k<seg.length;k++){ const [a,b,l]=seg[k]; if(d<=l||k===seg.length-1){ const r=l?Math.min(1,d/l):0; g.setAttribute('transform',`translate(${a[0]+(b[0]-a[0])*r},${a[1]+(b[1]-a[1])*r})`); break; } d-=l; }
+    if(u<1) requestAnimationFrame(step); else setTimeout(()=>g.remove(), 250); };
+  requestAnimationFrame(step);
+}
+function applyEvent(e){
+  const ci=e.col?L.ci(e.col):-1;
+  V.cur={...e}; V.flash={};
+  if(ci<0) return;
+  const key=`${e.col}|${e.block}`;
+  if(e.kind==='publish'){
+    if(e.phase===D.header.phase){
+      const st=e.verdict==='PASS'?'done':((e.verdict==='BLOCKED'||e.verdict==='FAIL')?'fail':'part');
+      const prev=V.cells[key]||{flows:[]};
+      const flows=(prev.flows||[]).filter(x=>x.flow!==e.flow).concat([{flow:e.flow, milestone:e.milestone, verdict:e.verdict, pid:e.pid, t:e.t, state:st}]);
+      const worst=flows.some(x=>x.state==='fail')?'fail':(flows.some(x=>x.state==='part')?'part':'done');
+      V.cells[key]={...prev, state:worst, flows, flow:e.flow, milestone:e.milestone, verdict:e.verdict, pid:e.pid, t:e.t, checks:e.checks, waivers:e.waivers, metrics:{...(prev.metrics||{}), ...(e.metrics||{})}};
+      const gi=V.gates.findIndex(g=>g.exit===e.milestone);
+      if(gi>=0 && mode==='replay'){ const g=V.gates[gi]; if(st==='done'){ if(!g.released.includes(e.block)) g.released.push(e.block); g.blocked=g.blocked.filter(x=>x!==e.block); } else if(st==='fail'&&!g.blocked.includes(e.block)) g.blocked.push(e.block); g.state = g.released.length===D.blocks.length?'ok':'wait'; }
+    }
+    if(e.verdict==='PASS'){
+      const to = ci+1<L.nC ? L.x1(ci+1) : L.outX;
+      animTok([[L.x2(ci),L.midY],[to,L.midY]], `${e.block} · ${e.milestone}`, 'var(--metal)');
+    } else if(e.verdict){
+      V.cur.back = ci>0 ? ci : null;
+      if(ci>0) animTok([[L.cx(ci)-10,L.bot],[L.cx(ci)-10,L.bot+20],[L.cx(ci-1)+10,L.bot+20],[L.cx(ci-1)+10,L.bot]], `${e.block} · ${e.verdict}`, 'var(--poly)');
+      V.flash[key]='bad';
+    }
+  } else if(e.kind==='fail'){ V.flash[key]='bad'; V.cur.back = ci>0?ci:null; }
+  else if(e.kind==='done'){ V.flash[key]='ok'; }
+}
+function narrate(e){
+  const kind = e.kind==='fail'||(e.kind==='publish'&&e.verdict&&e.verdict!=='PASS') ? 'bad' : '';
+  let sub='';
+  if(e.kind==='publish'){ const ck=e.checks||{}; sub=`Published by ${e.by||'?'} · ${fmtT(e.t)} · ${Object.entries(ck).filter(([k])=>k!=='NA').map(([k,v])=>v+' '+k).join(' · ')||'no checklist'}${e.waivers?' · '+e.waivers+' waived':''}`; }
+  else sub=`${e.run||''} · ${e.user||''} · ${fmtT(e.t)}`;
+  const acts = e.kind==='publish'&&e.pid ? [['Open release','/published/'+e.pid]] : (e.run_dir ? [['Open run','/dashboard/'+((D.columns.find(c=>c.key===e.col)||{}).discipline||'PD')+'?run='+encodeURIComponent(e.run_dir),true]] : []);
+  setNow(describe(e), sub, kind, acts);
+}
+function playOne(e){
+  applyEvent(e); logLine(e); narrate(e); paint();
+}
+
+// ── replay ────────────────────────────────────────────────────────────────
+function startReplay(){
+  clearTimeout(timer);
+  mode='replay'; setMode();
+  replayEv = groupEvents(D.events.filter(e=>e.kind!=='publish'||e.phase===D.header.phase));
+  replayIdx=0;
+  V={cells:{}, gates:D.gates.map(g=>({...g, released:[], blocked:[], state:'none'})), cur:null, flash:{}};
+  $('log').innerHTML=''; $('play').textContent='Pause'; $('step').disabled=false;
+  paint(); timer=setTimeout(replayNext, 400);
+}
+function replayNext(){
+  clearTimeout(timer);
+  if(replayIdx>=replayEv.length){ return endReplay(); }
+  const e=replayEv[replayIdx++];
+  playOne(e);
+  if(mode==='replay') timer=setTimeout(replayNext, (e.kind==='publish'?1600:1100)/speed);
+}
+function endReplay(){
+  clearTimeout(timer); mode='live'; setMode();
+  $('play').textContent='Replay'; $('step').disabled=true;
+  goLive(true);
+}
+function setMode(){ $('mode').className='mode'+(mode==='replay'?' replay':(mode==='off'?' off':'')); $('modetxt').textContent = mode==='replay'?`Replay · ${replayIdx}/${replayEv.length}`:(mode==='off'?'Offline':'Live'); }
+
+// ── live ──────────────────────────────────────────────────────────────────
+function goLive(fresh){
+  V=liveView(D); V.cur=null;
+  if(fresh){ $('log').innerHTML=''; [...D.events].slice(-150).forEach(e=>logLine(e)); }
+  paint(); idleBar();
+}
+async function poll(){
+  clearTimeout(pollTimer);
+  try{
+    const d=await load();
+    const phaseChanged = !D || d.header.phase!==D.header.phase;
+    const fresh = d.events.filter(e=>!seen.has(evKey(e)));
+    d.events.forEach(e=>seen.add(evKey(e)));
+    const shape = !D || d.blocks.length!==D.blocks.length || d.gates.length!==D.gates.length || JSON.stringify(runChipsOf(d))!==JSON.stringify(runChipsOf(D));
+    D=d; render(phaseChanged||shape);
+    if(mode!=='replay' && !phaseChanged && fresh.length && fresh.length<40){
+      // animate what happened since the last refresh, then settle on the live state
+      queue.push(...groupEvents(fresh)); drainQueue();
+    } else if(mode!=='replay'){ goLive(phaseChanged); }
+    if(mode==='off'){ mode='live'; setMode(); }
+  }catch(err){
+    mode = mode==='replay'?mode:'off'; setMode();
+    setNow('Cannot reach the SmartGrid daemon', String(err.message||err), 'bad');
+  }
+  pollTimer=setTimeout(poll, 15000);
+}
+function runChipsOf(d){ return d.running.map(r=>r.run+r.stage).concat(d.events.slice(-6).map(e=>e.run||'')); }
+function drainQueue(){
+  if(mode==='replay') return;
+  if(!queue.length){ V=liveView(D); paint(); idleBar(); return; }
+  const e=queue.shift(); applyEvent(e); logLine(e); narrate(e); paint();
+  timer=setTimeout(drainQueue, 1400);
+}
+function render(redraw){
+  const h=D.header;
+  $('title').textContent = `${PROJECT}`;
+  const tp = h.tapeout_date ? Math.round((new Date(h.tapeout_date)-Date.now())/86400000) : null;
+  $('lede').innerHTML = `Phase <b>${esc(h.phase)}</b>${h.current_phase&&h.current_phase!==h.phase?` (current ${esc(h.current_phase)})`:''} · ${esc(h.technology||'')} ${h.metal_stack?'· '+esc(h.metal_stack):''} · library tag <b>${esc(h.lib_config_tag||'—')}</b>${h.tapeout_date?` · tape-out ${esc(h.tapeout_date)}${tp!=null?` (${tp>=0?tp+' days to go':-tp+' days ago'})`:''}`:''} · ${D.blocks.length} blocks · ${D.gates.length} exits this phase`;
+  const sel=$('phase');
+  if(!sel.options.length || sel.dataset.sig!==h.phases.join(',')){
+    sel.innerHTML = h.phases.map(p=>`<option value="${esc(p)}"${p===h.phase?' selected':''}>Phase ${esc(p)}${p===h.current_phase?' (current)':''}</option>`).join('');
+    sel.dataset.sig=h.phases.join(',');
+  }
+  if(redraw){ buildProg(); draw(); }
+}
+
+// ── controls ──────────────────────────────────────────────────────────────
+function pin(ci){ pinned = (pinned===ci) ? null : ci; paint(); }
+$('play').addEventListener('click',()=>{
+  if(mode==='replay'){ if(timer){ clearTimeout(timer); timer=null; $('play').textContent='Resume'; } else { $('play').textContent='Pause'; replayNext(); } }
+  else startReplay();
+});
+$('step').addEventListener('click',()=>{ if(mode!=='replay') return; clearTimeout(timer); timer=null; $('play').textContent='Resume'; replayNext(); clearTimeout(timer); timer=null; setMode(); });
+document.querySelectorAll('.speed button').forEach(b=>b.addEventListener('click',()=>{ speed=+b.dataset.s; document.querySelectorAll('.speed button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); }));
+$('phase').addEventListener('change',()=>{ if(mode==='replay') endReplay(); seen=new Set(); D=null; poll(); });
+$('hours').addEventListener('change',()=>{ seen=new Set(); D=null; poll(); });
+$('follow').addEventListener('click',()=>{ pinned=null; selBlock=null; paint(); });
+const ro=new ResizeObserver(()=>{ if(!D) return; const w=Math.max(960,Math.round(svg.parentElement.clientWidth)); if(!L||w!==L.VW) draw(); });
+ro.observe(svg.parentElement);
+setInterval(()=>{ if(mode==='replay') setMode(); }, 500);
+// ?replay=1&speed=<1|4|16>: start in replay (demo links)
+const QS=new URLSearchParams(location.search);
+if(QS.get('speed')){ const sb=document.querySelector(`.speed button[data-s="${QS.get('speed')}"]`); if(sb) sb.click(); }
+if(EMBED) $('l-open').hidden=false;
+poll().then(()=>{ if(QS.get('replay')==='1' && D) startReplay(); });
+}
+</script>
+</body>
+</html>

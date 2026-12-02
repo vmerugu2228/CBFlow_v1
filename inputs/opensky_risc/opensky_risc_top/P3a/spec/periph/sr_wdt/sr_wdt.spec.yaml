@@ -1,0 +1,136 @@
+# =============================================================================
+# sr_wdt — block specification (CBflow spec schema v1), SR-E1 watchdog
+# Source: SR-E1 uarch.md section 9 (WDT) and 10 (reset), design specification
+# section 6.
+# =============================================================================
+spec_version: 1
+block: sr_wdt
+version: "1.0"
+vendor: smartsocs.com
+library: opensky_risc
+description: >
+  32-bit watchdog of the SR-E1 microcontroller subsystem. A down counter counts
+  clk cycles while enabled; software kicks it through the KEY register. Expiry
+  (COUNT == 0) or, in window mode, a kick that comes too early raises wdt_rst
+  for 16 clock cycles (the subsystem reset) and sets the sticky reset-cause bit
+  STATUS[0], which survives rst and is cleared only by por or by software.
+  CTRL / LOAD / WINDOW accept one write after the unlock key. An optional
+  interrupt warns when the count is below half the load value.
+
+clocks:
+  - name: clk_core
+    port: clk
+    period_ns: 20.0
+    uncertainty_ns: 0.25
+
+resets:
+  - name: rst
+    port: rst
+    active: high
+    synchronous: true
+  - name: por
+    port: por
+    active: high
+    synchronous: true
+
+ports:
+  - {name: clk,           dir: in,  width: 1,  desc: "50 MHz system clock"}
+  - {name: rst,           dir: in,  width: 1,  desc: "system reset, synchronous active high (includes the watchdog's own reset): resets everything except STATUS[0] and the wdt_rst pulse"}
+  - {name: por,           dir: in,  width: 1,  desc: "pin reset, synchronous active high: clears STATUS[0] and the wdt_rst pulse (the top level asserts rst with it)"}
+  - {name: s_apb_psel,    dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_penable, dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pwrite,  dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pprot,   dir: in,  width: 3,  interface: csr}
+  - {name: s_apb_paddr,   dir: in,  width: 12, interface: csr, desc: "byte address inside the block; offsets without a register read 0 and ignore writes"}
+  - {name: s_apb_pwdata,  dir: in,  width: 32, interface: csr}
+  - {name: s_apb_pstrb,   dir: in,  width: 4,  interface: csr}
+  - {name: s_apb_pready,  dir: out, width: 1,  interface: csr}
+  - {name: s_apb_prdata,  dir: out, width: 32, interface: csr}
+  - {name: s_apb_pslverr, dir: out, width: 1,  interface: csr, desc: "always 0"}
+  - {name: irq,           dir: out, width: 1,  desc: "level interrupt: CTRL.enable & CTRL.irq_en & (COUNT < LOAD / 2)"}
+  - {name: wdt_rst,       dir: out, width: 1,  desc: "subsystem reset request: high for 16 clock cycles after an expiry / window violation (registered)"}
+
+interfaces:
+  - name: csr
+    protocol: apb4
+    mode: slave
+    prefix: s_apb_
+    registers: sr_wdt_regs.rdl
+    base_address: 0x0
+
+io_timing:
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_SR_WDT
+      elements: [.]
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+rtl:
+  top: sr_wdt
+  language: systemverilog
+  sources: [../../../rtl/sr_wdt.sv]
+
+features:
+  - id: F1
+    name: register access
+    desc: "Reset values 0 (after rst: all but STATUS[0]; after por + rst: all). COUNT read-only, KEY reads 0, unmapped offsets (0x18-0xFFC) read 0 and ignore writes, pslverr never set"
+    priority: P1
+    milestone: M2
+    tests: [sr_wdt_reg_reset_test, sr_wdt_reg_access_test]
+    coverage: [reg_read_all, unmapped_access]
+  - id: F2
+    name: key lock
+    desc: "CTRL, LOAD and WINDOW ignore writes while locked (the state after rst). A full 32-bit write of 0x5AFE_C0DE to KEY unlocks; the next write to CTRL, LOAD or WINDOW (one write, to one of them) is accepted and relocks. The unlock stays pending across reads, writes to KEY / STATUS / unmapped offsets and kicks. Any other KEY value does nothing"
+    priority: P1
+    milestone: M2
+    tests: [sr_wdt_lock_test, sr_wdt_unlock_single_write_test, sr_wdt_bad_key_test]
+    coverage: [write_locked, write_unlocked, second_write_locked]
+  - id: F3
+    name: countdown and kick
+    desc: "While CTRL.enable = 0, COUNT follows LOAD (one cycle later). While enabled COUNT decrements by 1 every clock cycle. A full 32-bit write of 0xFEED_D060 to KEY (kick) while enabled reloads COUNT from LOAD; a kick while disabled has no effect. A watchdog kicked in time never expires. A LOAD written while enabled is used from the next kick / expiry on"
+    priority: P1
+    milestone: M2
+    tests: [sr_wdt_count_test, sr_wdt_kick_test]
+    coverage: [kick_early, kick_late, load_small, load_large]
+  - id: F4
+    name: expiry reset
+    desc: "A cycle with CTRL.enable = 1, rst = 0 and COUNT == 0 is an expiry (it wins over a kick in the same cycle): wdt_rst is high for exactly 16 clock cycles starting the next cycle, STATUS[0] is set and COUNT reloads from LOAD. wdt_rst does not depend on rst (it must complete while the reset it causes is active); a new expiry during the pulse restarts the 16 cycles. With LOAD = 0, enabling expires at once"
+    priority: P1
+    milestone: M2
+    tests: [sr_wdt_expiry_test, sr_wdt_rst_pulse_test]
+    coverage: [expiry, pulse_16, pulse_through_rst]
+  - id: F5
+    name: sticky reset cause
+    desc: "STATUS[0] is set by an expiry / window violation, is not changed by rst, and is cleared by por or by writing 1 to it (a new expiry in the same cycle wins over the write; por wins over everything)"
+    priority: P1
+    milestone: M2
+    tests: [sr_wdt_status_sticky_test, sr_wdt_status_w1c_test, sr_wdt_por_test]
+    coverage: [status_through_rst, status_por, status_w1c]
+  - id: F6
+    name: window mode
+    desc: "With CTRL.window_en = 1 a kick while COUNT > WINDOW is a violation: it acts as an expiry in that cycle (wdt_rst, STATUS[0], COUNT reloads). A kick while COUNT <= WINDOW is a normal kick. With window_en = 0 WINDOW is ignored"
+    priority: P1
+    milestone: M2
+    tests: [sr_wdt_window_test]
+    coverage: [kick_in_window, kick_before_window]
+  - id: F7
+    name: early interrupt
+    desc: "irq = CTRL.enable & CTRL.irq_en & (COUNT < LOAD / 2) (LOAD / 2 rounded down), combinational from the registers: it rises when the count falls below half the load value and falls at the next kick (or expiry reload, or disable)"
+    priority: P1
+    milestone: M2
+    tests: [sr_wdt_irq_test]
+    coverage: [irq_half, irq_cleared_by_kick, irq_masked]
+  - id: F8
+    name: disable protection
+    desc: "Once enabled the watchdog keeps running: only an unlocked CTRL write (or rst) clears CTRL.enable"
+    priority: P1
+    milestone: M2
+    tests: [sr_wdt_disable_test]
+    coverage: [disable_locked, disable_unlocked]

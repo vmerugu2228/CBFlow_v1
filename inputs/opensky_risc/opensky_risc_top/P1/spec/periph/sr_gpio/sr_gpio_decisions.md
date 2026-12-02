@@ -1,0 +1,13 @@
+# sr_gpio — implementation decisions (where uarch.md section 9 was not precise)
+- IN reads the 2-flop-synchronised value of all 16 pads whatever OE says; a pin change shows in IN after 2 rising clock edges.
+- IP is an external register (state kept in sr_gpio.sv, not in the generated block) because its read value mixes live level bits and sticky edge bits.
+- IP[n], level type (ITYPE[n] = 0): reads (synchronised pin n == IPOL[n]); writes to that bit have no effect.
+- IP[n], edge type (ITYPE[n] = 1): set by the IPOL[n] edge (1 rising, 0 falling) of the synchronised pin, cleared by writing 1; set wins over a clear in the same cycle.
+- The sticky edge bit is held at 0 while ITYPE[n] = 0 (no stale edge appears when a pin is switched to edge type; edges are captured only in edge type).
+- IP has no fixed reset value: after reset ITYPE = IPOL = 0 (level, active low), so IP[n] reads 1 while pin n is low; "reset 0" of uarch 9 cannot hold for IP. irq is 0 after reset because IE = 0.
+- irq[n] = IE[n] & IP[n] (combinational from registers; IP not masked by IE). An edge is visible on irq 3 rising clock edges after the pad changes (2 sync + 1 capture); a level after 2.
+- Synchroniser and edge-detect flops reset to 0; a pin that is high at reset release therefore looks like a rising edge 2 cycles later, which is not captured because ITYPE resets to 0.
+- PINMUX[n] = 1 replaces gpio_o[14+n] by pwm_i[n] and forces gpio_oe[14+n] = 1; OUT / OE keep their values, PU / PD, IN and the registers are unaffected. pwm_i is taken as synchronous (it comes from sr_timer), no synchroniser.
+- gpio_o / gpio_oe / gpio_pu / gpio_pd are driven straight from the register flops (plus the PINMUX mux), no extra output register.
+- Register bits above the listed field widths are reserved: read 0, writes ignored. Byte strobes (pstrb) are honoured.
+- Offsets 0x28-0xFFC have no register: the access completes in the first access cycle, reads 0, writes nothing, pslverr 0 (address bits [11:6] are decoded in sr_gpio.sv, outside the generated block, which only sees paddr[5:0]).

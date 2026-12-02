@@ -1,0 +1,15 @@
+# sr_clint — implementation decisions (where uarch.md section 7 / the brief was not precise)
+- Register names: MSIP 0x0000, MTIMECMP 0x4000, MTIMECMPH 0x4004, MTIME 0xBFF8, MTIMEH 0xBFFC, TICKDIV 0xC000 (SiFive CLINT hart-0 offsets; only hart 0 exists, msip/mtimecmp of other harts are unmapped).
+- MSIP bits 31:1 and TICKDIV bits 31:16 are reserved: read 0, writes ignored (SiFive CLINT: msip upper bits hardwired 0).
+- irq_msi is the MSIP.msip register flop itself (already registered, no extra pipeline stage): it changes on the clock edge that ends the APB write.
+- irq_mti is one flop after the compare: it reflects mtime / mtimecmp of the previous cycle; reset value 0.
+- The compare is unsigned 64-bit, mtime >= mtimecmp (RISC-V privileged spec), so mtimecmp = all ones still fires when mtime = all ones.
+- mtimecmp low / high are two independent 32-bit registers with no shadowing: software must use the usual sequence (write high = all ones / low / high) to avoid a spurious irq_mti, as on the SiFive CLINT.
+- mtime wraps silently from 2^64-1 to 0; the low-to-high carry is one 64-bit add (both halves load in the same cycle).
+- A software write to either half of mtime (any byte strobe set) drops the whole 64-bit increment of that cycle: the written half takes the bus value, the other half holds. A write with pstrb = 0 does not count as a write.
+- A dropped tick is lost, not deferred; the prescaler is free running and is not restarted by a write to mtime or tickdiv.
+- Tick = prescaler count + 1 >= tickdiv, then the count restarts at 0: tickdiv N >= 2 gives exactly one tick every N cycles, 0 and 1 give a tick every cycle; lowering tickdiv below the running count ticks in that cycle (never a 65536-cycle wrap). First tick after reset is tickdiv cycles after reset release.
+- tickdiv is 16 bits (max divide 65535); mtime counts ticks, not clk cycles (the spec's "1 MHz from 50 MHz").
+- paddr[1:0] are ignored: the system's AHB-to-APB bridge always presents a word-aligned paddr, with the byte lanes on pstrb (periph_conv.md). Unmapped word offsets read 0, ignore writes; pslverr is tied 0; pready comes from the generated PeakRDL APB interface (observed: zero wait states for reads and writes; a register write takes effect on the clock edge that ends the access cycle).
+- pprot is ignored (no privilege check on CLINT registers).
+- mtime is not readable atomically over a 32-bit bus: software uses the hi/lo/hi read loop.

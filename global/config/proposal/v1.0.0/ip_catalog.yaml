@@ -1,0 +1,16 @@
+# Internal and commercial IP for proposals (rfp2proposal skill) — DATA ONLY,
+# owned by the chip lead. Open-source IP is in ip_pool/catalog.json (openip
+# skill); this file lists what is NOT open source. Empty until filled — the
+# agent never invents an IP, a vendor or a price.
+#
+# ip:
+#   - name: <unique name>
+#     source: internal | commercial
+#     vendor: <company>                # commercial only
+#     function: <what it does>         # matched against RFP IP needs
+#     protocols: [axi4:slave, ...]     # as ip_pool (protocol:role)
+#     nodes: [<tech node>, ...]        # nodes it is available / proven on
+#     licence_model: <per-project | per-unit royalty | ...>
+#     cost: <number>                   # per licence_model, in the rate card currency
+#     notes: <text>
+ip: []

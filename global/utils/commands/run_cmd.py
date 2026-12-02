@@ -1097,7 +1097,8 @@ def cmd_status(args: argparse.Namespace) -> int:
         logger.info(f"  Status DB:      (not yet created — run a stage first)")
 
     all_status = status_prov.get_all_status()
-    completed = [s for s, info in all_status.items() if info.get('status') == 'DONE']
+    from core.db import COMPLETED_STATES as _DONE_STATES
+    completed = [s for s, info in all_status.items() if info.get('status') in _DONE_STATES]
 
     def show_stage_status(stage, label_suffix=""):
         """Helper to display stage status from DB or stamps."""
@@ -1121,8 +1122,16 @@ def cmd_status(args: argparse.Namespace) -> int:
             logger.info(f"  [FAIL] {label:<30} {ts}")
         elif status == 'INVALIDATED':
             logger.info(f"  [INVD] {label:<30} needs rerun")
+        elif status in ('BYPASSED', 'BYPASSED_BY_DECISION'):
+            logger.info(f"  [BYP ] {label:<30} {ts}" + (' (decision)' if status == 'BYPASSED_BY_DECISION' else ''))
+        elif status == 'FORCE_VALIDATED':
+            logger.info(f"  [FVAL] {label:<30} {ts}")
         else:
-            logger.info(f"  [RDY ] {label:<30}")
+            failed = status_prov.get_failed_subnodes(stage) if using_db else []
+            if failed:
+                logger.info(f"  [FAIL] {label:<30} {', '.join(failed)}")
+            else:
+                logger.info(f"  [RDY ] {label:<30}")
 
     # Show status for base stages
     show_details = getattr(args, 'details', False)
@@ -1367,6 +1376,42 @@ def cmd_retrace(args: argparse.Namespace) -> int:
 
     logger.info(f"  To rerun: cbflow run all")
     return 0
+
+
+def cmd_summary(args: argparse.Namespace) -> int:
+    """Detailed summary of the run: terminal + <run_dir>/<design_name>.summary."""
+    if not is_run_directory():
+        logger.error("Not in a valid run directory")
+        return 1
+    import json as _json
+    import run_summary
+    run_dir = os.getcwd()
+    flow_type = get_flow_type()
+    try:
+        stages = get_all_stages(flow_type)
+    except Exception as e:                      # stage order only orders the table
+        logger.warning(f"stage order unavailable ({e}); DB order used")
+        stages = []
+    from tcl_config_parser import _load_node_config
+    node_config = _load_node_config(flow_type, run_dir=run_dir)
+    tool = '/'.join(x for x in (node_config.get(f'tool,{k}', '').strip('"')
+                                for k in ('vendor', 'name', 'version')) if x)
+    try:
+        lines, data = run_summary.build(run_dir, stages, tool)
+    except ValueError as e:
+        logger.error(str(e))
+        return 1
+    text = '\n'.join(lines) + '\n'
+    print(text, end='')
+    if not args.no_write:
+        out = args.output or os.path.join(run_dir, f"{data['design']}.summary")
+        with open(out, 'w') as fh:
+            fh.write(text)
+        if args.json:
+            with open(out + '.json', 'w') as fh:
+                _json.dump(data, fh, indent=1, default=str)
+        logger.info(f"summary written: {out}" + (f" (+ {out}.json)" if args.json else ''))
+    return 0 if data['verdict'].startswith('PASS') else (2 if data['verdict'] in ('RUNNING', 'INCOMPLETE') else 1)
 
 
 def cmd_report(args: argparse.Namespace) -> int:
@@ -3478,6 +3523,7 @@ def cmd_help(args: argparse.Namespace) -> int:
     logger.info("")
 
     logger.info(f"EMAIL & REPORTING:")
+    logger.info("  cbflow run summary                Detailed run summary (terminal + <design>.summary)")
     logger.info("  cbflow run email --to user@co.com --template run-status")
     logger.info("  cbflow run email --to user@co.com --template run-summary --preview")
     logger.info("  cbflow run email --to user@co.com --template checklist")
@@ -3973,6 +4019,23 @@ Examples:
                                help='Dump setup.tcl and config.tcl contents (default: on)')
     report_parser.add_argument('--no-dump', dest='dump_setup', action='store_false',
                                help='Skip dumping setup file contents')
+
+    summary_parser = subparsers.add_parser('summary', help='Detailed run summary (terminal + <design>.summary)',
+        formatter_class=_fmt, description="""Detailed summary of the run, any flow / discipline: identity, every
+stage's status / jobs / wall time / peak memory / retries / validation, the first
+error of each failed stage, QoR by stage (PD), the flow's own result reports (STA,
+PV, LEC, lint / CDC / DFT / DV sign-off), checklist, releases and outputs.
+Printed and written to <run_dir>/<design_name>.summary.
+Exit: 0 PASS, 1 FAIL, 2 running / incomplete.
+
+Examples:
+  cbflow run summary                       Print + write <design>.summary
+  cbflow run summary --json                Also write <design>.summary.json
+  cbflow run summary --output /tmp/x.txt   Write elsewhere
+  cbflow run summary --no-write            Terminal only""")
+    summary_parser.add_argument('--output', '-o', help='Summary file (default <run_dir>/<design_name>.summary)')
+    summary_parser.add_argument('--json', action='store_true', help='Also write <summary>.json')
+    summary_parser.add_argument('--no-write', action='store_true', help='Print only, write no file')
 
     # lsf-status command
     lsf_parser = subparsers.add_parser('lsf-status', help='Show LSF job status',
@@ -4606,6 +4669,7 @@ def main() -> int:
         'stage': cmd_stage,
         'status': cmd_status,
         'report': cmd_report,
+        'summary': cmd_summary,
         'retrace': cmd_retrace,
         'clean': cmd_clean,
         'list-nodes': cmd_list_nodes,
@@ -4648,7 +4712,7 @@ def main() -> int:
 
 
 # ── roles / access (core.access): one gate per `cbflow run` verb ────────────
-_READ_VERBS = {'status', 'report', 'list-nodes', 'show-graph', 'list-branches', 'release-info',
+_READ_VERBS = {'status', 'report', 'summary', 'list-nodes', 'show-graph', 'list-branches', 'release-info',
                'release-check', 'targets', 'logs', 'validate', 'lsf-status', 'gui', 'help', 'debug'}
 
 

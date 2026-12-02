@@ -1,0 +1,102 @@
+# sr_clint — block specification (CBflow spec schema v1), SR-E1 peripheral
+spec_version: 1
+block: sr_clint
+version: "1.0"
+vendor: smartsocs.com
+library: opensky_risc
+description: >
+  Core-local interruptor (SiFive CLINT register layout, one hart) behind an APB4
+  slave. msip drives the machine software interrupt. A 64-bit mtime counter
+  increments by 1 on every tick; a tick occurs every tickdiv clk cycles (tickdiv
+  0 or 1: every cycle). irq_mti is the registered unsigned compare
+  mtime >= mtimecmp. mtime is software writable; a software write to either
+  half wins over the increment of that cycle (the whole 64-bit increment is
+  dropped). Unmapped offsets read 0, ignore writes, never raise pslverr.
+
+clocks:
+  - name: clk_core
+    port: clk
+    period_ns: 20.0
+    uncertainty_ns: 0.25
+
+resets:
+  - name: rst
+    port: rst
+    active: high
+    synchronous: true
+
+ports:
+  - {name: clk,           dir: in,  width: 1,  desc: "50 MHz system clock"}
+  - {name: rst,           dir: in,  width: 1,  desc: "synchronous active-high reset"}
+  - {name: s_apb_psel,    dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_penable, dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pwrite,  dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pprot,   dir: in,  width: 3,  interface: csr}
+  - {name: s_apb_paddr,   dir: in,  width: 16, interface: csr, desc: "byte address inside the block"}
+  - {name: s_apb_pwdata,  dir: in,  width: 32, interface: csr}
+  - {name: s_apb_pstrb,   dir: in,  width: 4,  interface: csr}
+  - {name: s_apb_pready,  dir: out, width: 1,  interface: csr}
+  - {name: s_apb_prdata,  dir: out, width: 32, interface: csr}
+  - {name: s_apb_pslverr, dir: out, width: 1,  interface: csr}
+  - {name: irq_msi,       dir: out, width: 1,  desc: "machine software interrupt = msip[0]"}
+  - {name: irq_mti,       dir: out, width: 1,  desc: "machine timer interrupt = registered (mtime >= mtimecmp)"}
+  - {name: mtime,         dir: out, width: 64, desc: "current mtime value"}
+
+interfaces:
+  - name: csr
+    protocol: apb4
+    mode: slave
+    prefix: s_apb_
+    registers: sr_clint_regs.rdl
+    base_address: 0x0
+
+io_timing:
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_SR_CLINT
+      elements: [.]
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+rtl:
+  top: sr_clint
+  language: systemverilog
+  sources: [../../../rtl/sr_clint.sv]
+
+features:
+  - id: F1
+    name: register access
+    desc: "APB read / write of msip, mtimecmp, mtimecmph, mtime, mtimeh, tickdiv; reset values (msip 0, mtimecmp all ones, mtime 0, tickdiv 50); reserved bits read 0; byte strobes; unmapped offsets read 0, ignore writes, no pslverr"
+    priority: P1
+    milestone: M2
+    tests: [sr_clint_reg_reset_test, sr_clint_reg_access_test, sr_clint_unmapped_test]
+  - id: F2
+    name: software interrupt
+    desc: "irq_msi equals msip bit 0 (the register flop), from the cycle after the APB write completes"
+    priority: P1
+    milestone: M2
+    tests: [sr_clint_msip_test]
+  - id: F3
+    name: mtime tick
+    desc: "mtime increments by 1 every tickdiv clk cycles (free-running prescaler, tickdiv 0 or 1 = every cycle); 32-bit carry from mtime into mtimeh; wrap at 2^64; a tickdiv change takes effect without a tick being lost for more than one new period"
+    priority: P1
+    milestone: M2
+    tests: [sr_clint_tick_test, sr_clint_tickdiv_test, sr_clint_carry_test]
+  - id: F4
+    name: mtime write
+    desc: "software writes to mtime / mtimeh; a write to either half suppresses the increment of that cycle; the mtime output port equals the register"
+    priority: P1
+    milestone: M2
+    tests: [sr_clint_mtime_write_test]
+  - id: F5
+    name: timer interrupt
+    desc: "irq_mti is the registered unsigned 64-bit compare mtime >= mtimecmp (one cycle after the compare inputs); 0 after reset; rises when mtime reaches mtimecmp, falls when mtimecmp is raised above mtime"
+    priority: P1
+    milestone: M2
+    tests: [sr_clint_mti_test, sr_clint_mti_clear_test]

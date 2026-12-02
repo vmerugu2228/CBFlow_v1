@@ -1,0 +1,121 @@
+# sr_wbs — block specification (CBflow spec schema v1), SR-E1 management slave
+spec_version: 1
+block: sr_wbs
+version: "1.0"
+vendor: smartsocs.com
+library: opensky_risc
+description: >
+  Management-SoC control / status and ITCM loader registers. The Wishbone
+  protocol is converted to APB4 outside this block; here it is an APB4 register
+  block (CTRL 0x00, STATUS 0x04, ITCM_ADDR 0x08, ITCM_DATA 0x0C) plus pins.
+  core_hold = CTRL[0] (reset 0: the core boots by itself). STATUS[3:0] show the
+  synchronous inputs st_wfi, st_wdt, st_halted, st_core_reset. ITCM_ADDR[12:2]
+  is the ITCM word address. Every ITCM_DATA access (read or write) with
+  CTRL[0] = 1 issues one ld_req pulse (ld_we = write, ld_addr = the current word
+  address, ld_wdata = the write data) and then increments the address by one
+  word (wraps after word 2047). A read returns ld_rdata, which the memory gives
+  in the cycle after ld_req: the APB access is extended by one cycle (pready
+  low). With CTRL[0] = 0 an ITCM_DATA write is ignored and a read returns 0,
+  with no ld_req and no increment. Unmapped offsets read 0, ignore writes,
+  never raise pslverr. No interrupt.
+
+clocks:
+  - name: clk_core
+    port: clk
+    period_ns: 20.0
+    uncertainty_ns: 0.25
+
+resets:
+  - name: rst
+    port: rst
+    active: high
+    synchronous: true
+
+ports:
+  - {name: clk,           dir: in,  width: 1,  desc: "50 MHz system clock"}
+  - {name: rst,           dir: in,  width: 1,  desc: "synchronous active-high reset"}
+  - {name: s_apb_psel,    dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_penable, dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pwrite,  dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pprot,   dir: in,  width: 3,  interface: csr}
+  - {name: s_apb_paddr,   dir: in,  width: 12, interface: csr, desc: "byte address inside the block"}
+  - {name: s_apb_pwdata,  dir: in,  width: 32, interface: csr}
+  - {name: s_apb_pstrb,   dir: in,  width: 4,  interface: csr}
+  - {name: s_apb_pready,  dir: out, width: 1,  interface: csr}
+  - {name: s_apb_prdata,  dir: out, width: 32, interface: csr}
+  - {name: s_apb_pslverr, dir: out, width: 1,  interface: csr}
+  - {name: core_hold,     dir: out, width: 1,  desc: "core reset hold = CTRL[0] (reset 0)"}
+  - {name: st_core_reset, dir: in,  width: 1,  desc: "core is in reset (synchronous) -> STATUS[0]"}
+  - {name: st_halted,     dir: in,  width: 1,  desc: "core halted in debug mode (synchronous) -> STATUS[1]"}
+  - {name: st_wdt,        dir: in,  width: 1,  desc: "watchdog reset seen (synchronous) -> STATUS[2]"}
+  - {name: st_wfi,        dir: in,  width: 1,  desc: "core waiting in WFI (synchronous) -> STATUS[3]"}
+  - {name: ld_req,        dir: out, width: 1,  desc: "ITCM loader request: one 1-cycle pulse per ITCM_DATA access while CTRL[0] = 1"}
+  - {name: ld_we,         dir: out, width: 1,  desc: "1 = write, 0 = read (valid with ld_req)"}
+  - {name: ld_addr,       dir: out, width: 11, desc: "ITCM word address = ITCM_ADDR[12:2] (valid with ld_req)"}
+  - {name: ld_wdata,      dir: out, width: 32, desc: "write word (valid with ld_req and ld_we)"}
+  - {name: ld_rdata,      dir: in,  width: 32, desc: "read word, valid in the cycle after a read ld_req"}
+
+interfaces:
+  - name: csr
+    protocol: apb4
+    mode: slave
+    prefix: s_apb_
+    registers: sr_wbs_regs.rdl
+    base_address: 0x0
+
+io_timing:
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_SR_WBS
+      elements: [.]
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+rtl:
+  top: sr_wbs
+  language: systemverilog
+  sources: [../../../rtl/sr_wbs.sv]
+
+features:
+  - id: F1
+    name: register access
+    desc: "APB read / write of CTRL (bit 0, other bits read 0) and ITCM_ADDR (bits [12:2], other bits read 0); reset values 0; byte strobes honoured for CTRL and ITCM_ADDR; offsets 0x010-0xFFF read 0, ignore writes, no pslverr; CTRL / STATUS / ITCM_ADDR accesses complete without wait states"
+    priority: P1
+    milestone: M2
+    tests: [sr_wbs_reg_reset_test, sr_wbs_reg_access_test, sr_wbs_unmapped_test]
+  - id: F2
+    name: core hold and status
+    desc: "core_hold = CTRL[0], from a flop, reset 0. STATUS[0] = st_core_reset, [1] = st_halted, [2] = st_wdt, [3] = st_wfi: the live input values (no storage, not sticky); STATUS is read-only (writes ignored), bits [31:4] read 0"
+    priority: P1
+    milestone: M2
+    tests: [sr_wbs_hold_test, sr_wbs_status_test]
+  - id: F3
+    name: ITCM loader write
+    desc: "with CTRL[0] = 1 an ITCM_DATA write issues exactly one ld_req pulse with ld_we = 1, ld_addr = ITCM_ADDR[12:2], ld_wdata = pwdata (the whole word, byte strobes ignored), completes without a wait state, and the address then increments by one word"
+    priority: P1
+    milestone: M2
+    tests: [sr_wbs_itcm_write_test, sr_wbs_itcm_burst_test]
+  - id: F4
+    name: ITCM loader read
+    desc: "with CTRL[0] = 1 an ITCM_DATA read issues exactly one ld_req pulse with ld_we = 0 and ld_addr = ITCM_ADDR[12:2]; prdata = ld_rdata of the cycle after ld_req (one wait state: pready is low in the ld_req cycle and high in the next); the address then increments by one word"
+    priority: P1
+    milestone: M2
+    tests: [sr_wbs_itcm_read_test, sr_wbs_itcm_readback_test]
+  - id: F5
+    name: address auto-increment and wrap
+    desc: "ITCM_ADDR reads back the address of the next access; it increments by 4 (one word) per ITCM_DATA access with CTRL[0] = 1 and wraps from 0x1FFC to 0x0000; a write to ITCM_ADDR sets it"
+    priority: P1
+    milestone: M2
+    tests: [sr_wbs_addr_incr_test, sr_wbs_addr_wrap_test]
+  - id: F6
+    name: loader locked while the core runs
+    desc: "with CTRL[0] = 0 an ITCM_DATA write is ignored and a read returns 0: no ld_req, no address increment, no wait state, no pslverr"
+    priority: P1
+    milestone: M2
+    tests: [sr_wbs_itcm_locked_test]

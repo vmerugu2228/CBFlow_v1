@@ -1,0 +1,9 @@
+# ipq_common_cells_fifo_v3 (ippool P0) lint waivers; pool IP findings are third-party (not counted)
+# rule / file globs; reason, owner, expires (YYYY-MM-DD) mandatory.
+waivers:
+  - rule: SYNCASYNCNET
+    file: ipq_common_cells_fifo_v3.sv
+    message: "rst_ni"
+    reason: "pool IP fifo_v3 (common_cells v1.40.0, silicon proven) uses rst_ni as async reset and in sync logic; finding is inside the IP, reported at the wrapper port"
+    owner: vmerugu
+    expires: 2027-06-30

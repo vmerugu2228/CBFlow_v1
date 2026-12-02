@@ -35,6 +35,23 @@ closure, with +incdir / +define), `{recipes}`, `{work}`, `{ip}`; `pass` = regex 
 3. **test**: the function's smoke / upstream test passes.
 Every function of a family must pass all three for `qualified`.
 
+## Hard (analog / mixed-signal) IP — `kind: hard`, category `analog` (`ip_pool_hard.py`)
+Recipe: `tech: sky130A`, `views: {gds, lef, mag, spice, cdl, verilog, lib, xschem, doc: [globs]}`
+(no `vendor_files`), optional `cbflow_views: {verilog: [model.v]}` (CBflow-authored files in
+`recipes/<family>/`, e.g. a behavioural model upstream lacks), `provides[].top` = the GDS cell /
+`.subckt` / model module, `supplies: [{pin, volts}]`, `specs: {...}`; `qual: {skip_drc|skip_lvs:
+"<reason>", drc_waive: [rule substrings], test: {cmd, pass}}` (`{pdk}` `{ip}` `{work}` `{recipes}`).
+Import vendors only the views to `views/<kind>/` (GDS .gz unpacked; up to `max_file_bytes_hard`).
+Gates per cell:
+1. **views**: GDS holds the cell, SPICE / CDL has `.subckt <cell>`, a Verilog model defines it
+   (LEF / Liberty optional: reported; a missing LEF is generated with Magic `lef write -hide`
+   into `generated/lef/`, size recorded).
+2. **drc**: KLayout `sky130A_mr.drc` (PV options) **and** Magic `drc(full)`: both 0 open.
+3. **lvs**: Magic extraction vs the SPICE netlist, Netgen sky130A setup: "Circuits match uniquely"
+   (reference copy normalises PDK diode `D` elements to Magic's `X` form).
+4. **model**: the behavioural model compiles (iverilog -g2012, else verilator); optional test.
+Library: `library-manager add --tag <T> --category analog --path ip_pool/analog/<f>/<v>/views`.
+
 ## Interface / feature -> IP (first choice first; tiers as of 2026-12)
 | Need | Pool function (family) |
 |---|---|

@@ -1,0 +1,118 @@
+# =============================================================================
+# sr_gpio — block specification (CBflow spec schema v1), SR-E1 GPIO
+# Source: SR-E1 uarch.md section 9 (GPIO), design specification section 6.
+# =============================================================================
+spec_version: 1
+block: sr_gpio
+version: "1.0"
+vendor: smartsocs.com
+library: opensky_risc
+description: >
+  16-pin GPIO of the SR-E1 microcontroller subsystem. Per-pin output value,
+  output enable, pull-up and pull-down. Pad inputs pass through 2-flop
+  synchronisers. Pins 0-7 have a level or edge interrupt each (irq[7:0], one
+  PLIC source per pin). PINMUX routes the two timer PWM signals to pins 14 / 15.
+
+clocks:
+  - name: clk_core
+    port: clk
+    period_ns: 20.0
+    uncertainty_ns: 0.25
+
+resets:
+  - name: rst
+    port: rst
+    active: high
+    synchronous: true
+
+ports:
+  - {name: clk,           dir: in,  width: 1,  desc: "50 MHz system clock"}
+  - {name: rst,           dir: in,  width: 1,  desc: "synchronous active-high reset"}
+  - {name: s_apb_psel,    dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_penable, dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pwrite,  dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pprot,   dir: in,  width: 3,  interface: csr}
+  - {name: s_apb_paddr,   dir: in,  width: 12, interface: csr, desc: "byte address inside the block; offsets without a register read 0 and ignore writes"}
+  - {name: s_apb_pwdata,  dir: in,  width: 32, interface: csr}
+  - {name: s_apb_pstrb,   dir: in,  width: 4,  interface: csr}
+  - {name: s_apb_pready,  dir: out, width: 1,  interface: csr}
+  - {name: s_apb_prdata,  dir: out, width: 32, interface: csr}
+  - {name: s_apb_pslverr, dir: out, width: 1,  interface: csr, desc: "always 0"}
+  - {name: gpio_i,        dir: in,  width: 16, desc: "pad inputs (asynchronous; 2-flop synchroniser inside)"}
+  - {name: gpio_o,        dir: out, width: 16, desc: "pad output value: OUT, or pwm_i[n] on pin 14+n when PINMUX[n] = 1"}
+  - {name: gpio_oe,       dir: out, width: 16, desc: "pad output enable: OE, forced 1 on pin 14+n when PINMUX[n] = 1"}
+  - {name: gpio_pu,       dir: out, width: 16, desc: "pad pull-up enable = PU"}
+  - {name: gpio_pd,       dir: out, width: 16, desc: "pad pull-down enable = PD"}
+  - {name: pwm_i,         dir: in,  width: 2,  desc: "timer PWM outputs (synchronous to clk)"}
+  - {name: irq,           dir: out, width: 8,  desc: "level interrupts, pins 0-7: irq[n] = IE[n] & IP[n]"}
+
+interfaces:
+  - name: csr
+    protocol: apb4
+    mode: slave
+    prefix: s_apb_
+    registers: sr_gpio_regs.rdl
+    base_address: 0x0
+
+io_timing:
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_SR_GPIO
+      elements: [.]
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+rtl:
+  top: sr_gpio
+  language: systemverilog
+  sources: [../../../rtl/sr_gpio.sv]
+
+features:
+  - id: F1
+    name: register access
+    desc: "APB read / write of every register, reset values 0 (IN and IP follow the pins: with ITYPE = IPOL = 0 after reset IP[n] reads 1 while pin n is low), IN read-only, unmapped offsets (up to 0xFFC) read 0 and ignore writes, pslverr never set"
+    priority: P1
+    milestone: M2
+    tests: [sr_gpio_reg_reset_test, sr_gpio_reg_access_test]
+    coverage: [reg_read_all, reg_write_all, unmapped_access]
+  - id: F2
+    name: pin output and direction
+    desc: "gpio_o = OUT, gpio_oe = OE, gpio_pu = PU, gpio_pd = PD, per pin, combinational from the registers"
+    priority: P1
+    milestone: M2
+    tests: [sr_gpio_output_test, sr_gpio_pull_test]
+    coverage: [each_pin_out, each_pin_oe]
+  - id: F3
+    name: pin input
+    desc: "IN returns gpio_i through a 2-flop synchroniser (a pin change is visible in IN after 2 rising clock edges), for every pin whatever its direction"
+    priority: P1
+    milestone: M2
+    tests: [sr_gpio_input_test]
+    coverage: [each_pin_in]
+  - id: F4
+    name: level interrupt
+    desc: "ITYPE[n] = 0: IP[n] = (synchronised pin n == IPOL[n]); read-only, writes to IP[n] have no effect; irq[n] = IE[n] & IP[n]"
+    priority: P1
+    milestone: M2
+    tests: [sr_gpio_irq_level_test]
+    coverage: [level_high, level_low, level_masked]
+  - id: F5
+    name: edge interrupt
+    desc: "ITYPE[n] = 1: IP[n] is set by a rising (IPOL[n] = 1) or falling (IPOL[n] = 0) edge of the synchronised pin n and stays set until 1 is written to IP[n]; an edge in the cycle of the clearing write keeps the bit set; irq[n] = IE[n] & IP[n]. The sticky bit is held at 0 while ITYPE[n] = 0"
+    priority: P1
+    milestone: M2
+    tests: [sr_gpio_irq_edge_test]
+    coverage: [edge_rise, edge_fall, edge_w1c, edge_masked]
+  - id: F6
+    name: PWM pin mux
+    desc: "PINMUX[n] = 1 (n = 0, 1): gpio_o[14+n] = pwm_i[n] and gpio_oe[14+n] = 1 whatever OUT / OE say; PINMUX[n] = 0: plain GPIO"
+    priority: P1
+    milestone: M2
+    tests: [sr_gpio_pinmux_test]
+    coverage: [pwm0_mux, pwm1_mux]

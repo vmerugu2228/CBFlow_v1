@@ -92,6 +92,7 @@ SAFE_ARGS = {
 
     # ── run (sandbox-only) ────────────────────────────────────────────
     ('run', 'status'):        [],
+    ('run', 'summary'):       ['--no-write'],
     ('run', 'list-nodes'):    [],
     ('run', 'list-branches'): [],
     ('run', 'logs'):          ['--list'],
@@ -148,6 +149,7 @@ SANDBOX_WORKAREA = {
 
 SANDBOX_RUNDIR = {
     ('run', 'status'),
+    ('run', 'summary'),
     ('run', 'list-nodes'),
     ('run', 'list-branches'),
     ('run', 'logs'),
@@ -345,6 +347,9 @@ def _run_one(cbflow_bin: str, path: tuple, args: list, cwd: str,
         'not_validated',
         'no lib_config tags',
         'library data not present',
+        # run summary: exit 1 / 2 = the run's verdict (FAIL / incomplete)
+        # in a complete report, not a command error
+        'run verdict:',
     )
     hay = (msg + '\n' + full_out).lower()
     if any(p in hay for p in expected_patterns):

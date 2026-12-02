@@ -1,0 +1,119 @@
+# sr_i2c — block specification (CBflow spec schema v1), SR-E1 peripheral I2C0 master
+spec_version: 1
+block: sr_i2c
+version: "1.0"
+vendor: smartsocs.com
+library: opensky_risc
+description: >
+  I2C0 master (standard / fast mode) behind an APB4 slave. Open-drain pads: a
+  line is driven low while its *_oe output is 1 and released otherwise; scl_i /
+  sda_i are the pad values (2-flop synchronisers). Software runs the bus one
+  byte at a time: a CMD write executes [START] -> [write TXDATA and sample the
+  ack | read a byte and drive ack / nack] -> [STOP] and sets STATUS.done. SCL =
+  clk / (4 x (DIV + 1)): every bit is four phases of DIV + 1 clk cycles (SCL
+  low, high, high, low). Whenever the master releases SCL it waits until scl_i
+  reads high before it goes on (clock stretching). Arbitration is lost when the
+  master releases SDA but samples it low with SCL high. irq = CTRL.ien &
+  STATUS.done. Unmapped offsets read 0, ignore writes, never raise pslverr.
+
+clocks:
+  - name: clk_core
+    port: clk
+    period_ns: 20.0
+    uncertainty_ns: 0.25
+
+resets:
+  - name: rst
+    port: rst
+    active: high
+    synchronous: true
+
+ports:
+  - {name: clk,           dir: in,  width: 1,  desc: "50 MHz system clock"}
+  - {name: rst,           dir: in,  width: 1,  desc: "synchronous active-high reset"}
+  - {name: s_apb_psel,    dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_penable, dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pwrite,  dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pprot,   dir: in,  width: 3,  interface: csr}
+  - {name: s_apb_paddr,   dir: in,  width: 12, interface: csr, desc: "byte address inside the block"}
+  - {name: s_apb_pwdata,  dir: in,  width: 32, interface: csr}
+  - {name: s_apb_pstrb,   dir: in,  width: 4,  interface: csr}
+  - {name: s_apb_pready,  dir: out, width: 1,  interface: csr}
+  - {name: s_apb_prdata,  dir: out, width: 32, interface: csr}
+  - {name: s_apb_pslverr, dir: out, width: 1,  interface: csr}
+  - {name: irq,           dir: out, width: 1,  desc: "level interrupt = CTRL.ien & STATUS.done"}
+  - {name: scl_i,         dir: in,  width: 1,  desc: "SCL pad value (asynchronous)"}
+  - {name: scl_oe,        dir: out, width: 1,  desc: "1 = drive SCL low (open drain)"}
+  - {name: sda_i,         dir: in,  width: 1,  desc: "SDA pad value (asynchronous)"}
+  - {name: sda_oe,        dir: out, width: 1,  desc: "1 = drive SDA low (open drain)"}
+
+interfaces:
+  - name: csr
+    protocol: apb4
+    mode: slave
+    prefix: s_apb_
+    registers: sr_i2c_regs.rdl
+    base_address: 0x0
+
+io_timing:
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_SR_I2C
+      elements: [.]
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+rtl:
+  top: sr_i2c
+  language: systemverilog
+  sources: [../../../rtl/sr_i2c.sv]
+
+features:
+  - id: F1
+    name: register access
+    desc: "APB read / write of CTRL, DIV, TXDATA; CMD write-only (reads 0); RXDATA read-only; STATUS busy / tip / rx_ack read-only, arb_lost / done write-1-to-clear; all reset values 0; reserved bits read 0; unmapped offsets (0x18 and above) read 0, ignore writes, no pslverr"
+    priority: P1
+    milestone: M2
+    tests: [sr_i2c_reg_reset_test, sr_i2c_reg_access_test, sr_i2c_unmapped_test]
+  - id: F2
+    name: start, stop, repeated start
+    desc: "CMD.start: with the bus not owned, SDA falls while SCL is high, then SCL falls a quarter period (DIV + 1 clk) later; with the bus owned (after a previous command without stop, SCL held low) SDA is released, SCL released, then the same START (repeated start). CMD.stop: SDA low with SCL low, SCL released, SDA released a quarter period later. Between commands of one transaction the master holds SCL low and STATUS.tip is 0. A CMD with read or write but no start while the bus is not owned, a CMD with stop only while the bus is not owned, and a CMD with none of start / stop / read / write are ignored (no done)"
+    priority: P1
+    milestone: M2
+    tests: [sr_i2c_start_stop_test, sr_i2c_repeated_start_test, sr_i2c_cmd_ignored_test]
+  - id: F3
+    name: byte write
+    desc: "CMD.write sends TXDATA MSB first (SDA changes while SCL is low, a quarter period after SCL fell), then releases SDA for the ninth clock and samples the ack into STATUS.rx_ack (0 = acked). STATUS.done is set at the end of the command (after the STOP if CMD.stop). write wins if read and write are both set"
+    priority: P1
+    milestone: M2
+    tests: [sr_i2c_write_test, sr_i2c_write_nack_test]
+  - id: F4
+    name: byte read
+    desc: "CMD.read releases SDA for 8 clocks, shifts the byte in MSB first (sampled while SCL is high) into RXDATA, then drives the ninth bit: SDA low (ack) or released (nack, CMD.nack = 1)"
+    priority: P1
+    milestone: M2
+    tests: [sr_i2c_read_test, sr_i2c_read_nack_test]
+  - id: F5
+    name: clock rate and stretching
+    desc: "SCL period = 4 x (DIV + 1) clk cycles when DIV >= 2, scl_i follows the release within DIV - 2 clk cycles and no slave stretches (the high phase is timed from the release; for DIV < 2 or a slow rise the 2-flop synchroniser latency lengthens the period). The master leaves the first SCL-high quarter only when the synchronised scl_i is high: a slave holding SCL low stretches the clock for as long as it likes; the bit is sampled after the release"
+    priority: P1
+    milestone: M2
+    tests: [sr_i2c_scl_rate_test, sr_i2c_clock_stretch_test]
+  - id: F6
+    name: arbitration and bus busy
+    desc: "arbitration lost: while sending a 1 data bit of a written byte, or a nack after a read, SDA reads low at the SCL-high sample point: the master releases both lines at once, ends the command, gives up the bus and sets STATUS.arb_lost and STATUS.done. STATUS.busy is set by a START condition on the pads (SDA falling with SCL high) and cleared by a STOP condition (SDA rising with SCL high) or CTRL.enable = 0, whoever drives the bus"
+    priority: P1
+    milestone: M2
+    tests: [sr_i2c_arb_lost_test, sr_i2c_bus_busy_test]
+  - id: F7
+    name: enable and interrupt
+    desc: "CTRL.enable = 0: lines released immediately, a running command is aborted without done, bus ownership dropped, CMD writes ignored. irq = CTRL.ien & STATUS.done; writing 1 to STATUS.done clears it"
+    priority: P1
+    milestone: M2
+    tests: [sr_i2c_irq_test, sr_i2c_disable_test]

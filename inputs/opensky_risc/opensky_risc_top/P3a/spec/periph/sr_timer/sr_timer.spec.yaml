@@ -1,0 +1,121 @@
+# =============================================================================
+# sr_timer — block specification (CBflow spec schema v1), SR-E1 timer / PWM
+# Source: SR-E1 uarch.md section 9 (TIMER), design specification section 6.
+# =============================================================================
+spec_version: 1
+block: sr_timer
+version: "1.0"
+vendor: smartsocs.com
+library: opensky_risc
+description: >
+  Two identical 32-bit timers (n = 0, 1; registers at 0x00 + n x 0x20) of the
+  SR-E1 microcontroller subsystem. Each has a 16-bit prescaler, an up counter
+  that wraps to 0 after RELOAD (periodic or one-shot), a compare register that
+  sets an interrupt flag and defines the PWM duty, a PWM output and a level
+  interrupt.
+
+clocks:
+  - name: clk_core
+    port: clk
+    period_ns: 20.0
+    uncertainty_ns: 0.25
+
+resets:
+  - name: rst
+    port: rst
+    active: high
+    synchronous: true
+
+ports:
+  - {name: clk,           dir: in,  width: 1,  desc: "50 MHz system clock"}
+  - {name: rst,           dir: in,  width: 1,  desc: "synchronous active-high reset"}
+  - {name: s_apb_psel,    dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_penable, dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pwrite,  dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pprot,   dir: in,  width: 3,  interface: csr}
+  - {name: s_apb_paddr,   dir: in,  width: 12, interface: csr, desc: "byte address inside the block; offsets without a register read 0 and ignore writes"}
+  - {name: s_apb_pwdata,  dir: in,  width: 32, interface: csr}
+  - {name: s_apb_pstrb,   dir: in,  width: 4,  interface: csr}
+  - {name: s_apb_pready,  dir: out, width: 1,  interface: csr}
+  - {name: s_apb_prdata,  dir: out, width: 32, interface: csr}
+  - {name: s_apb_pslverr, dir: out, width: 1,  interface: csr, desc: "always 0"}
+  - {name: pwm_o,         dir: out, width: 2,  desc: "pwm_o[n] = T[n].CTRL.pwm_en & (T[n].COUNT < T[n].CMP)"}
+  - {name: irq,           dir: out, width: 2,  desc: "level interrupts: irq[n] = T[n].CTRL.irq_en & (T[n].IP != 0)"}
+
+interfaces:
+  - name: csr
+    protocol: apb4
+    mode: slave
+    prefix: s_apb_
+    registers: sr_timer_regs.rdl
+    base_address: 0x0
+
+io_timing:
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_SR_TIMER
+      elements: [.]
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+rtl:
+  top: sr_timer
+  language: systemverilog
+  sources: [../../../rtl/sr_timer.sv]
+
+features:
+  - id: F1
+    name: register access
+    desc: "APB read / write of every register of both timers, reset values 0, IP write-1-to-clear, unmapped offsets (0x18-0x1C, 0x38-0xFFC) read 0 and ignore writes, pslverr never set"
+    priority: P1
+    milestone: M2
+    tests: [sr_timer_reg_reset_test, sr_timer_reg_access_test]
+    coverage: [reg_read_all, reg_write_all, unmapped_access]
+  - id: F2
+    name: prescaled periodic count
+    desc: "While CTRL.enable = 1 a count tick happens every PRESCALE + 1 clock cycles (the first one PRESCALE + 1 cycles after the enable takes effect; the prescale counter is cleared while disabled). On a tick COUNT increments, or returns to 0 when COUNT == RELOAD (which sets IP.wrap). COUNT holds its value while disabled and is writable at any time (a write wins over a tick in the same cycle). If COUNT is above RELOAD it counts on and overflows naturally at 2^32 without setting IP.wrap"
+    priority: P1
+    milestone: M2
+    tests: [sr_timer_periodic_test, sr_timer_prescale_test, sr_timer_count_write_test]
+    coverage: [prescale_0, prescale_n, reload_0, reload_n]
+  - id: F3
+    name: one-shot
+    desc: "With CTRL.oneshot = 1 the wrap tick sets COUNT to 0, sets IP.wrap and clears CTRL.enable; the counter stays at 0 until software enables it again"
+    priority: P1
+    milestone: M2
+    tests: [sr_timer_oneshot_test]
+    coverage: [oneshot_stop, oneshot_restart]
+  - id: F4
+    name: compare match
+    desc: "A count tick on which COUNT == CMP (the value before the tick's update) sets IP.cmp. IP bits are sticky, cleared by writing 1; an event in the same cycle as the clearing write keeps the bit set"
+    priority: P1
+    milestone: M2
+    tests: [sr_timer_compare_test, sr_timer_ip_w1c_test]
+    coverage: [cmp_lt_reload, cmp_eq_reload, cmp_gt_reload]
+  - id: F5
+    name: interrupt
+    desc: "irq[n] = CTRL.irq_en & (IP.cmp | IP.wrap) of timer n; level, drops when the IP bits are cleared or irq_en is 0"
+    priority: P1
+    milestone: M2
+    tests: [sr_timer_irq_test]
+    coverage: [irq_cmp, irq_wrap, irq_masked]
+  - id: F6
+    name: PWM
+    desc: "pwm_o[n] = CTRL.pwm_en & (COUNT < CMP), combinational from the registers (does not depend on CTRL.enable): high for CMP of every RELOAD + 1 ticks; CMP = 0 always low, CMP > RELOAD always high"
+    priority: P1
+    milestone: M2
+    tests: [sr_timer_pwm_test]
+    coverage: [duty_0, duty_mid, duty_100]
+  - id: F7
+    name: timer independence
+    desc: "The two timers are identical and independent: registers, counters, pwm_o[n] and irq[n] of one are not affected by the other"
+    priority: P1
+    milestone: M2
+    tests: [sr_timer_independence_test]
+    coverage: [both_running]

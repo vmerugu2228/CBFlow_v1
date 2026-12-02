@@ -340,13 +340,21 @@ def _lefs_from_tag_file(path, _depth=0):
     tag_dir = os.path.dirname(os.path.abspath(path))
     try:
         with open(path, errors='replace') as f:
-            text = f.read().replace('$_lib_tag_dir', tag_dir).replace('${_lib_tag_dir}', tag_dir)
+            text = f.read()
     except OSError:
         return []
+    for var in ('_lib_tag_dir', '_project_tag_dir'):
+        text = text.replace('${' + var + '}', tag_dir).replace('$' + var, tag_dir)
     out = [p for p in _lefs_in_tcl_text(text) if os.path.isfile(p)]
-    for sm in re.finditer(r'source\s+"([^"]+\.tcl)"', text):
-        if sm.group(1) != path:
-            out.extend(_lefs_from_tag_file(sm.group(1), _depth + 1))
+    srcs = [sm.group(1) for sm in re.finditer(r'source\s+"([^"]+\.tcl)"', text)]
+    # a project tag sources its base tag: source [file join <dir> .. .. <TAG> lib_config.tcl]
+    for sm in re.finditer(r'source\s+\[file\s+join\s+([^\]]+)\]', text):
+        parts = [x.strip('"{}') for x in sm.group(1).split()]
+        if parts and parts[-1].endswith('.tcl'):
+            srcs.append(os.path.normpath(os.path.join(*parts)))
+    for sp in srcs:
+        if os.path.abspath(sp) != os.path.abspath(path):
+            out.extend(_lefs_from_tag_file(sp, _depth + 1))
     return out
 
 
@@ -407,6 +415,12 @@ def _find_resolved_config(run_dir):
             p = os.path.join(work, flow, node, 'run', 'config.tcl')
             if os.path.isfile(p):
                 return p
+    # flows without that node type (FP has no init_design): any node's resolved config —
+    # every node sources the same project / tech / library tag
+    for flow in dash_config.registry.flow_types():
+        cands = sorted(glob.glob(os.path.join(work, flow, '*', 'run', 'config.tcl')))
+        if cands:
+            return cands[0]
     return ''
 
 

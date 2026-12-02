@@ -1255,10 +1255,24 @@ proc cbflow_node_type {node} {
     error "node $node has no type: set [cbflow_flow_arr](node_types,$node) in the node config"
 }
 
-# The current node's (first) upstream node.
+# The current node's (first) upstream node that produced data: bypassed nodes
+# on the first-dependency chain are walked past (a bypassed stage writes no
+# outputs), so bypassing route1 makes pro1 read cts_opt1's database.
 proc cbflow_upstream_node {} {
     set _d [lindex [cbflow_node_deps $::NODE_NAME] 0]
     if {$_d eq ""} { error "node $::NODE_NAME has no upstream dependency ([cbflow_flow_arr](dependencies,$::NODE_NAME))" }
+    set _skipped {}
+    while {[cbflow_node_bypassed $_d]} {
+        lappend _skipped $_d
+        set _n [lindex [cbflow_node_deps $_d] 0]
+        if {$_n eq "" || $_n in $_skipped} {
+            error "every node upstream of $::NODE_NAME is bypassed ([join $_skipped { <- }]) — nothing to read"
+        }
+        set _d $_n
+    }
+    if {[llength $_skipped]} {
+        puts "INFO: $::NODE_NAME reads from $_d — bypassed upstream skipped: [join $_skipped {, }]"
+    }
     return $_d
 }
 

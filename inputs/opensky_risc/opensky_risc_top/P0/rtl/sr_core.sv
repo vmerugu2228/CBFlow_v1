@@ -1,0 +1,963 @@
+// SR-E1 CPU core: RV32IMAC + Zicsr + Zifencei (optional Zba / Zbb, Smepmp),
+// M / U modes, 8-region PMP, 5-stage in-order pipeline (IF, ID, EX, MEM, WB).
+// Interface contract: work/core_if.md. Micro-architecture: work/uarch.md.
+`default_nettype none
+
+module sr_core
+    import sr_pkg::*;
+#(
+    parameter logic [31:0] RESET_PC  = 32'h0001_0000,
+    parameter bit          USER_MODE = 1'b1,
+    parameter bit          ZBA_ZBB   = 1'b0,
+    parameter bit          SMEPMP    = 1'b0,
+    parameter bit          FAST_MUL  = 1'b1,
+    parameter logic [31:0] MVENDORID = 32'd0,
+    parameter logic [31:0] MARCHID   = 32'd0,
+    parameter logic [31:0] MIMPID    = 32'd1,
+    parameter logic [31:0] DM_BASE   = 32'h0000_0000
+) (
+    input  wire logic        clk,
+    input  wire logic        rst,
+
+    // instruction fetch
+    output logic             if_req,
+    output logic [31:0]      if_addr,
+    input  wire logic        if_gnt,
+    input  wire logic        if_rvalid,
+    input  wire logic [31:0] if_rdata,
+    input  wire logic        if_err,
+
+    // fast data read (from EX)
+    output logic             dr_req,
+    output logic [31:0]      dr_addr,
+    input  wire logic        dr_tcm,
+    input  wire logic [31:0] dr_rdata,
+
+    // data port (from MEM)
+    output logic             dm_req,
+    output logic [31:0]      dm_addr,
+    output logic             dm_we,
+    output logic [3:0]       dm_be,
+    output logic [31:0]      dm_wdata,
+    input  wire logic        dm_tcm,
+    input  wire logic        dm_gnt,
+    input  wire logic        dm_rvalid,
+    input  wire logic [31:0] dm_rdata,
+    input  wire logic        dm_err,
+
+    // interrupts and time
+    input  wire logic        irq_msi,
+    input  wire logic        irq_mti,
+    input  wire logic        irq_mei,
+    input  wire logic [63:0] mtime,
+
+    // debug
+    input  wire logic        dbg_haltreq,
+    input  wire logic        dbg_resumereq,
+    input  wire logic        dbg_reset_halt,
+    output logic             dbg_halted,
+    input  wire logic        dbg_reg_req,
+    input  wire logic        dbg_reg_we,
+    input  wire logic [15:0] dbg_reg_addr,
+    input  wire logic [31:0] dbg_reg_wdata,
+    output logic             dbg_reg_ack,
+    output logic [31:0]      dbg_reg_rdata,
+    output logic             dbg_reg_err,
+    input  wire logic        dbg_exec_req,
+    output logic             dbg_exec_done,
+    output logic             dbg_exec_err,
+
+    // status
+    output logic             core_wfi,
+    output logic             debug_mode,
+    output logic [1:0]       priv
+
+`ifdef RVFI
+    ,
+    output logic             rvfi_valid,
+    output logic [63:0]      rvfi_order,
+    output logic [31:0]      rvfi_insn,
+    output logic             rvfi_trap,
+    output logic             rvfi_halt,
+    output logic             rvfi_intr,
+    output logic [1:0]       rvfi_mode,
+    output logic [1:0]       rvfi_ixl,
+    output logic [4:0]       rvfi_rs1_addr,
+    output logic [4:0]       rvfi_rs2_addr,
+    output logic [31:0]      rvfi_rs1_rdata,
+    output logic [31:0]      rvfi_rs2_rdata,
+    output logic [4:0]       rvfi_rd_addr,
+    output logic [31:0]      rvfi_rd_wdata,
+    output logic [31:0]      rvfi_pc_rdata,
+    output logic [31:0]      rvfi_pc_wdata,
+    output logic [31:0]      rvfi_mem_addr,
+    output logic [3:0]       rvfi_mem_rmask,
+    output logic [3:0]       rvfi_mem_wmask,
+    output logic [31:0]      rvfi_mem_rdata,
+    output logic [31:0]      rvfi_mem_wdata
+`endif
+);
+    // =====================================================================
+    // Shared signals
+    // =====================================================================
+    // CSR unit outputs
+    logic        mstatus_mie, mstatus_tw, mprv_m;
+    logic        irq_req, irq_wake;
+    logic [4:0]  irq_cause;
+    logic [31:0] trap_vec, mepc, dpc;
+    logic        dcsr_step, dcsr_ebreakm, dcsr_ebreaku;
+    logic [7:0][7:0]  pmp_cfg;
+    logic [7:0][31:0] pmp_addr;
+    logic        mml, mmwp;
+    logic [1:0][31:0] tdata1, tdata2;
+    logic [31:0] csr_rdata;
+    logic        csr_illegal;
+
+    // redirects / flushes
+    logic        wb_flush, ex_redir, id_redir;
+    logic [31:0] wb_redir_pc, ex_redir_pc, id_target;
+    logic        resume_evt, exec_evt, park_set;
+    logic        redir_valid;
+    logic [31:0] redir_pc;
+
+    // debug / wfi state
+    logic        parked_q, exec_run_q, step_done_q, reset_halt_q, wfi_q;
+
+    // stage handshakes
+    logic        ex_ready, ex_advance, mem_ready, mem_done;
+
+    // =====================================================================
+    // IF
+    // =====================================================================
+    logic        f_valid, f_is_c, f_err, f_err_hi, f_pmp_fault, f_pmp_raw;
+    logic [31:0] f_instr, f_pc, f_pmp_addr;
+    logic        fetch_halt;
+
+    assign fetch_halt = parked_q || park_set || wfi_q;
+
+    sr_pmp #(.SMEPMP(SMEPMP)) u_pmp_if (
+        .cfg(pmp_cfg), .addr(pmp_addr), .mml(mml), .mmwp(mmwp),
+        .acc_addr(f_pmp_addr), .acc_r(1'b0), .acc_w(1'b0), .acc_x(1'b1),
+        .m_mode(priv == PrivM), .fault(f_pmp_raw)
+    );
+    assign f_pmp_fault = f_pmp_raw && !debug_mode;
+
+    sr_fetch #(.RESET_PC(RESET_PC)) u_fetch (
+        .clk(clk), .rst(rst),
+        .halt(fetch_halt), .redir_valid(redir_valid), .redir_pc(redir_pc),
+        .if_req(if_req), .if_addr(if_addr), .if_gnt(if_gnt),
+        .if_rvalid(if_rvalid), .if_rdata(if_rdata), .if_err(if_err),
+        .pmp_addr(f_pmp_addr), .pmp_fault(f_pmp_fault),
+        .id_valid(f_valid), .id_instr(f_instr), .id_pc(f_pc), .id_is_c(f_is_c),
+        .id_err(f_err), .id_err_hi(f_err_hi), .id_ready(ex_ready)
+    );
+
+    // =====================================================================
+    // ID
+    // =====================================================================
+    logic [31:0] c_exp, id_instr, id_imm;
+    logic        c_ill, dec_ill, id_illegal;
+    ctrl_t       dec_ctrl, id_ctrl;
+    exc_t        id_exc;
+    logic [31:0] rf_rdata1, rf_rdata2;
+    logic [4:0]  rf_raddr1;
+    logic        id_fire, id_pred;
+    logic        id_dbg_tag, id_irq_tag;
+    logic [1:0]  id_trig_x;
+
+    sr_rvc u_rvc (.c(f_instr[15:0]), .instr(c_exp), .illegal(c_ill));
+
+    assign id_instr = f_is_c ? c_exp : f_instr;
+
+    sr_decode #(.ZBA_ZBB(ZBA_ZBB)) u_decode (
+        .instr(id_instr), .priv(priv), .debug_mode(debug_mode), .tw(mstatus_tw),
+        .ctrl(dec_ctrl), .imm(id_imm), .illegal(dec_ill)
+    );
+    assign id_illegal = dec_ill || (f_is_c && c_ill);
+
+    assign id_dbg_tag = !debug_mode && (dbg_haltreq || reset_halt_q || (dcsr_step && step_done_q));
+    assign id_irq_tag = irq_req && !dcsr_step;
+
+    // execute-address triggers (not in debug mode; breakpoint exceptions not in M-mode with MIE =
+    // 0)
+    always_comb begin
+        for (int i = 0; i < 2; i++) begin
+            id_trig_x[i] = tdata1[i][2] && (tdata2[i] == f_pc) && !debug_mode
+                         && ((priv == PrivM) ? tdata1[i][6] : tdata1[i][3])
+                         && (tdata1[i][12] || !(priv == PrivM && !mstatus_mie));
+        end
+    end
+
+    always_comb begin
+        id_exc = '0;
+        if (id_dbg_tag) begin
+            id_exc.v     = 1'b1;
+            id_exc.dbg   = 1'b1;
+            id_exc.cause = reset_halt_q ? DbgReset : (dbg_haltreq ? DbgHaltreq : DbgStep);
+        end else if (id_irq_tag) begin
+            id_exc.v     = 1'b1;
+            id_exc.irq   = 1'b1;
+            id_exc.cause = irq_cause;
+        end else if (|id_trig_x) begin
+            id_exc.v     = 1'b1;
+            id_exc.dbg   = id_trig_x[0] ? tdata1[0][12] : tdata1[1][12];
+            id_exc.cause = id_exc.dbg ? DbgTrigger : ExcBreakpoint;
+            id_exc.tval  = f_pc;
+        end else if (f_err) begin
+            id_exc.v     = 1'b1;
+            id_exc.cause = ExcInstrFault;
+            id_exc.tval  = f_err_hi ? (f_pc + 32'd2) : f_pc;
+        end else if (id_illegal) begin
+            id_exc.v     = 1'b1;
+            id_exc.cause = ExcIllegal;
+            id_exc.tval  = f_is_c ? {16'd0, f_instr[15:0]} : f_instr;
+        end else if (dec_ctrl.ecall) begin
+            id_exc.v     = 1'b1;
+            id_exc.cause = (priv == PrivM) ? ExcEcallM : ExcEcallU;
+        end else if (dec_ctrl.ebreak) begin
+            id_exc.v     = 1'b1;
+            id_exc.dbg   = debug_mode || ((priv == PrivM) ? dcsr_ebreakm : dcsr_ebreaku);
+            id_exc.cause = id_exc.dbg ? DbgEbreak : ExcBreakpoint;
+            id_exc.tval  = f_pc;
+        end
+    end
+
+    // an instruction carrying an exception does nothing else
+    always_comb begin
+        id_ctrl = dec_ctrl;
+        if (id_exc.v) id_ctrl = '0;
+    end
+
+    // static prediction: JAL and backward branches redirect from ID
+    assign id_pred   = id_ctrl.jal || (id_ctrl.branch && id_imm[31]);
+    assign id_target = f_pc + id_imm;
+    assign id_fire   = f_valid && ex_ready && !wb_flush && !ex_redir;
+    assign id_redir  = id_fire && id_pred;
+
+    // register file (the debug module reads / writes it while the core is parked)
+    logic        rf_we;
+    logic [4:0]  rf_waddr;
+    logic [31:0] rf_wdata;
+    logic        dbg_gpr_sel, dbg_csr_sel;
+
+    assign dbg_gpr_sel = (dbg_reg_addr[15:5] == 11'h080);
+    assign dbg_csr_sel = (dbg_reg_addr[15:12] == 4'h0);
+    assign rf_raddr1   = parked_q ? dbg_reg_addr[4:0] : id_instr[19:15];
+
+    sr_regfile u_regfile (
+        .clk(clk),
+        .raddr1(rf_raddr1), .raddr2(id_instr[24:20]),
+        .rdata1(rf_rdata1), .rdata2(rf_rdata2),
+        .we(rf_we), .waddr(rf_waddr), .wdata(rf_wdata)
+    );
+
+    // =====================================================================
+    // EX
+    // =====================================================================
+    logic        ex_valid;
+    logic [31:0] ex_pc, ex_instr, ex_imm, ex_rs1v, ex_rs2v;
+    logic        ex_is_c, ex_pred;
+    ctrl_t       ex_ctrl;
+    exc_t        ex_exc;
+
+    // MEM / WB stage registers referenced by forwarding
+    logic        mem_valid;
+    logic [31:0] mem_pc, mem_instr, mem_alu, mem_wdata;
+    logic        mem_is_c, mem_fast;
+    logic [3:0]  mem_be;
+    ctrl_t       mem_ctrl;
+    exc_t        mem_exc;
+    logic signed [50:0] mem_plo;
+    logic signed [48:0] mem_phi;
+    logic        mem_ev_branch, mem_ev_mispred;
+
+    logic        wb_valid;
+    logic [31:0] wb_pc, wb_instr, wb_result;
+    logic        wb_is_c;
+    ctrl_t       wb_ctrl;
+    exc_t        wb_exc;
+    logic        wb_ev_branch, wb_ev_mispred;
+    logic [31:0] wb_wdata;
+
+    logic [4:0]  ex_rs1, ex_rs2, mem_rd, wb_rd;
+    assign ex_rs1 = ex_instr[19:15];
+    assign ex_rs2 = ex_instr[24:20];
+    assign mem_rd = mem_instr[11:7];
+    assign wb_rd  = wb_instr[11:7];
+
+    // ---- forwarding
+    logic        mem_fwd, mem_late, wb_fwd;
+    logic        rs1_from_mem, rs1_from_wb, rs2_from_mem, rs2_from_wb;
+    logic [31:0] rs1_fwd, rs2_fwd;
+    logic        haz_stall;
+
+    assign mem_fwd  = mem_valid && mem_ctrl.rd_we && (mem_rd != 5'd0);
+    assign mem_late = mem_ctrl.load || mem_ctrl.lr || mem_ctrl.sc || mem_ctrl.amo || mem_ctrl.csr
+                    || (mem_ctrl.mul && FAST_MUL);
+    assign wb_fwd   = wb_valid && wb_ctrl.rd_we && (wb_rd != 5'd0);
+
+    assign rs1_from_mem = ex_ctrl.rs1_use && mem_fwd && (mem_rd == ex_rs1);
+    assign rs2_from_mem = ex_ctrl.rs2_use && mem_fwd && (mem_rd == ex_rs2);
+    assign rs1_from_wb  = ex_ctrl.rs1_use && wb_fwd && (wb_rd == ex_rs1) && !rs1_from_mem;
+    assign rs2_from_wb  = ex_ctrl.rs2_use && wb_fwd && (wb_rd == ex_rs2) && !rs2_from_mem;
+
+    assign rs1_fwd   = rs1_from_mem ? mem_alu : (rs1_from_wb ? wb_wdata : ex_rs1v);
+    assign rs2_fwd   = rs2_from_mem ? mem_alu : (rs2_from_wb ? wb_wdata : ex_rs2v);
+    assign haz_stall = ex_valid && mem_late && (rs1_from_mem || rs2_from_mem);
+
+    // ---- ALU, branch, jump
+    logic [31:0] op_a, op_b, alu_add, alu_res, ex_link, ex_btarget;
+    logic        br_eq, br_lt, br_ltu, ex_taken, ex_mispred;
+
+    always_comb begin
+        if (ex_ctrl.a_zero)                        op_a = 32'd0;
+        else if (ex_ctrl.a_pc)                     op_a = ex_pc;
+        else if (ex_ctrl.csr && ex_ctrl.csr_imm)   op_a = {27'd0, ex_rs1};
+        else                                       op_a = rs1_fwd;
+    end
+    assign op_b = ex_ctrl.b_imm ? ex_imm : rs2_fwd;
+
+    sr_alu #(.ZBA_ZBB(ZBA_ZBB)) u_alu (.op(ex_ctrl.alu_op), .a(op_a), .b(op_b), .add(alu_add),
+        .result(alu_res));
+
+    assign ex_link    = ex_pc + (ex_is_c ? 32'd2 : 32'd4);
+    assign ex_btarget = ex_pc + ex_imm;
+    assign br_eq      = (rs1_fwd == rs2_fwd);
+    assign br_lt      = ($signed(rs1_fwd) < $signed(rs2_fwd));
+    assign br_ltu     = (rs1_fwd < rs2_fwd);
+
+    always_comb begin
+        unique case (ex_instr[14:12])
+            3'b000:  ex_taken = br_eq;
+            3'b001:  ex_taken = !br_eq;
+            3'b100:  ex_taken = br_lt;
+            3'b101:  ex_taken = !br_lt;
+            3'b110:  ex_taken = br_ltu;
+            default: ex_taken = !br_ltu;
+        endcase
+        if (!ex_ctrl.branch) ex_taken = 1'b0;
+    end
+    assign ex_mispred  = ex_ctrl.branch && (ex_taken != ex_pred);
+    assign ex_redir    = ex_advance && (ex_mispred || ex_ctrl.jalr);
+    assign ex_redir_pc = ex_ctrl.jalr ? {alu_add[31:1], 1'b0} : (ex_taken ? ex_btarget : ex_link);
+
+    // ---- multiply (stage 1) and divide
+    logic        mul_a_signed, mul_b_signed;
+    logic [32:0] mul_a, mul_b;
+    logic signed [50:0] mul_plo;
+    logic signed [48:0] mul_phi;
+
+    assign mul_a_signed = (ex_instr[13:12] != 2'b11);
+    assign mul_b_signed = (ex_instr[13:12] == 2'b01);
+    assign mul_a   = {mul_a_signed && rs1_fwd[31], rs1_fwd};
+    assign mul_b   = {mul_b_signed && rs2_fwd[31], rs2_fwd};
+    // 33 x 33 signed product split over the low 17 and the high 16 multiplier bits
+    logic signed [32:0] mul_as;
+    logic signed [17:0] mul_bl;
+    logic signed [15:0] mul_bh;
+    assign mul_as  = $signed(mul_a);
+    assign mul_bl  = $signed({1'b0, mul_b[16:0]});
+    assign mul_bh  = $signed(mul_b[32:17]);
+    assign mul_plo = FAST_MUL ? (mul_as * mul_bl) : 51'sd0;
+    assign mul_phi = FAST_MUL ? (mul_as * mul_bh) : 49'sd0;
+
+    logic        div_signed, div_rem, div_by_zero, div_ovf, div_special;
+    logic        div_start, div_busy, div_done, div_wait;
+    logic [31:0] div_result, div_special_res, ex_div_res;
+
+    assign div_signed  = !ex_instr[12];
+    assign div_rem     = ex_instr[13];
+    assign div_by_zero = (rs2_fwd == 32'd0);
+    assign div_ovf     = div_signed && (rs1_fwd == 32'h8000_0000) && (rs2_fwd == 32'hFFFF_FFFF);
+    assign div_special = div_by_zero || div_ovf;
+    always_comb begin
+        if (div_by_zero) div_special_res = div_rem ? rs1_fwd : 32'hFFFF_FFFF;
+        else             div_special_res = div_rem ? 32'd0   : 32'h8000_0000;
+    end
+    assign div_start  = ex_valid && ex_ctrl.div && !haz_stall && !div_special && !div_busy
+        && !wb_flush;
+    assign div_wait   = ex_valid && ex_ctrl.div && !div_special && !div_done;
+    assign ex_div_res = div_special ? div_special_res : div_result;
+
+    sr_div u_div (
+        .clk(clk), .rst(rst), .start(div_start), .kill(wb_flush), .ack(ex_advance),
+        .a(rs1_fwd), .b(rs2_fwd), .is_signed(div_signed), .is_rem(div_rem),
+        .busy(div_busy), .done(div_done), .result(div_result)
+    );
+
+    logic        mseq_wait;
+    logic [31:0] mseq_result;
+    if (!FAST_MUL) begin : g_mulseq
+        logic mseq_start, mseq_busy, mseq_done;
+        assign mseq_start = ex_valid && ex_ctrl.mul && !haz_stall && !mseq_busy && !wb_flush;
+        assign mseq_wait  = ex_valid && ex_ctrl.mul && !mseq_done;
+        sr_mulseq u_mulseq (
+            .clk(clk), .rst(rst), .start(mseq_start), .kill(wb_flush), .ack(ex_advance),
+            .a(rs1_fwd), .b(rs2_fwd), .a_signed(mul_a_signed), .b_signed(mul_b_signed),
+            .high(ex_instr[13:12] != 2'b00),
+            .busy(mseq_busy), .done(mseq_done), .result(mseq_result)
+        );
+    end else begin : g_mulfast
+        assign mseq_wait   = 1'b0;
+        assign mseq_result = 32'd0;
+    end
+
+    // ---- store data lanes
+    logic [31:0] ex_wdata;
+    logic [3:0]  ex_be;
+    always_comb begin
+        ex_wdata = rs2_fwd;
+        ex_be    = 4'b1111;
+        if (ex_ctrl.store) begin
+            unique case (ex_instr[13:12])
+                2'b00: begin ex_wdata = {4{rs2_fwd[7:0]}};  ex_be = 4'b0001 << alu_add[1:0]; end
+                2'b01: begin ex_wdata = {2{rs2_fwd[15:0]}}; ex_be = alu_add[1] ? 4'b1100
+                    : 4'b0011; end
+                default: ;
+            endcase
+        end
+    end
+
+    // ---- fast read launch; a read never shares a cycle with a write from MEM
+    logic ex_rd_like, ex_stall_wr, ex_stall;
+    assign ex_rd_like  = ex_ctrl.load || ex_ctrl.lr || ex_ctrl.amo;
+    assign ex_stall_wr = ex_valid && ex_rd_like && mem_valid && (mem_ctrl.store || mem_ctrl.sc
+        || mem_ctrl.amo);
+    assign ex_stall    = haz_stall || ex_stall_wr || div_wait || mseq_wait;
+    assign ex_advance  = ex_valid && !ex_stall && mem_ready && !wb_flush;
+    assign ex_ready    = !ex_valid || ex_advance;
+
+    assign dr_req  = !rst && ex_advance && ex_rd_like;
+    assign dr_addr = alu_add;
+
+    logic [31:0] ex_result;
+    always_comb begin
+        if (ex_ctrl.jal || ex_ctrl.jalr)       ex_result = ex_link;
+        else if (ex_ctrl.div)                  ex_result = ex_div_res;
+        else if (ex_ctrl.mul && !FAST_MUL)     ex_result = mseq_result;
+        else                                   ex_result = alu_res;
+    end
+
+    always_ff @(posedge clk) begin
+        if (rst || wb_flush) begin
+            ex_valid <= 1'b0;
+        end else if (ex_ready) begin
+            ex_valid <= id_fire;
+            if (id_fire) begin
+                ex_pc    <= f_pc;
+                ex_instr <= id_instr;
+                ex_is_c  <= f_is_c;
+                ex_ctrl  <= id_ctrl;
+                ex_imm   <= id_imm;
+                ex_rs1v  <= rf_rdata1;
+                ex_rs2v  <= rf_rdata2;
+                ex_pred  <= id_pred;
+                ex_exc   <= id_exc;
+            end
+        end else begin
+            // held: keep operands whose producer is leaving WB
+            if (rs1_from_wb) ex_rs1v <= wb_wdata;
+            if (rs2_from_wb) ex_rs2v <= wb_wdata;
+        end
+    end
+
+    // =====================================================================
+    // MEM
+    // =====================================================================
+    typedef enum logic [2:0] {S_FIRST, S_REQ, S_RSP, S_WR, S_WRSP} mstate_e;
+    mstate_e     mstate_q, mstate_n;
+    logic [31:0] amo_old_q;
+    logic        sc_ok_q;
+    logic        resv_v_q;
+    logic [26:0] resv_addr_q;
+
+    logic        m_word, m_half, m_misalign, m_rd_acc, m_wr_acc, m_atomic, m_pmp_fault, m_has_acc;
+    logic [1:0]  m_trig;
+    exc_t        m_exc_new, m_exc_out;
+    logic        m_exc_any, m_bus_err;
+    logic        resv_hit, sc_ok;
+    logic        m_need_bus, m_we;
+    logic [31:0] ld_word, ld_data, amo_new, mem_result;
+    logic [63:0] mul_prod;
+    logic        mem_kill;
+
+    assign mem_kill  = wb_flush;
+    assign m_atomic  = mem_ctrl.lr || mem_ctrl.sc || mem_ctrl.amo;
+    assign m_rd_acc  = mem_ctrl.load || mem_ctrl.lr || mem_ctrl.amo;
+    assign m_wr_acc  = mem_ctrl.store || mem_ctrl.sc || mem_ctrl.amo;
+    assign m_has_acc = m_rd_acc || m_wr_acc;
+    assign m_word    = m_atomic || (mem_instr[13:12] == 2'b10);
+    assign m_half    = !m_atomic && (mem_instr[13:12] == 2'b01);
+    assign m_misalign = m_has_acc && ((m_word && mem_alu[1:0] != 2'b00) || (m_half && mem_alu[0]));
+
+    sr_pmp #(.SMEPMP(SMEPMP)) u_pmp_d (
+        .cfg(pmp_cfg), .addr(pmp_addr), .mml(mml), .mmwp(mmwp),
+        .acc_addr(mem_alu), .acc_r(m_rd_acc), .acc_w(m_wr_acc), .acc_x(1'b0),
+        .m_mode(mprv_m), .fault(m_pmp_fault)
+    );
+
+    always_comb begin
+        for (int i = 0; i < 2; i++) begin
+            m_trig[i] = ((tdata1[i][0] && m_rd_acc) || (tdata1[i][1] && m_wr_acc))
+                && (tdata2[i] == mem_alu)
+                      && !debug_mode
+                      && ((priv == PrivM) ? tdata1[i][6] : tdata1[i][3])
+                      && (tdata1[i][12] || !(priv == PrivM && !mstatus_mie));
+        end
+    end
+
+    always_comb begin
+        m_exc_new = '0;
+        m_exc_new.tval = mem_alu;
+        if (|m_trig) begin
+            m_exc_new.v     = 1'b1;
+            m_exc_new.dbg   = m_trig[0] ? tdata1[0][12] : tdata1[1][12];
+            m_exc_new.cause = m_exc_new.dbg ? DbgTrigger : ExcBreakpoint;
+        end else if (m_misalign) begin
+            m_exc_new.v     = 1'b1;
+            m_exc_new.cause = m_wr_acc ? ExcStoreMisalign : ExcLoadMisalign;
+        end else if (m_has_acc && (m_pmp_fault || (m_atomic && !dm_tcm))) begin
+            m_exc_new.v     = 1'b1;
+            m_exc_new.cause = m_wr_acc ? ExcStoreFault : ExcLoadFault;
+        end
+    end
+    assign m_exc_any = mem_exc.v || m_exc_new.v;
+
+    assign resv_hit = resv_v_q && (resv_addr_q == mem_alu[31:5]);
+    assign sc_ok    = (mstate_q == S_FIRST) ? resv_hit : sc_ok_q;
+
+    // first-cycle bus need: slow read, store, or a successful SC
+    assign m_need_bus = (m_rd_acc && !mem_fast) || mem_ctrl.store || (mem_ctrl.sc && resv_hit);
+    assign m_we       = mem_ctrl.store || mem_ctrl.sc;
+
+    assign dm_req   = !rst && mem_valid && (((mstate_q == S_FIRST) && !mem_kill && !m_exc_any
+        && m_need_bus)
+                                    || (mstate_q == S_REQ) || (mstate_q == S_WR));
+    assign dm_addr  = mem_alu;
+    assign dm_we    = (mstate_q == S_WR) || m_we;
+    assign dm_be    = mem_be;
+    assign dm_wdata = (mstate_q == S_WR) ? amo_new : mem_wdata;
+
+    always_comb begin
+        mstate_n  = mstate_q;
+        mem_done  = 1'b0;
+        m_bus_err = 1'b0;
+        unique case (mstate_q)
+            S_FIRST: begin
+                if (m_exc_any || !m_has_acc) begin
+                    mem_done = 1'b1;
+                end else if (m_rd_acc && mem_fast) begin
+                    if (mem_ctrl.amo) mstate_n = S_WR;
+                    else              mem_done = 1'b1;
+                end else if (m_need_bus) begin
+                    if (dm_gnt) begin
+                        if (m_we && dm_tcm) mem_done = 1'b1;
+                        else                mstate_n = S_RSP;
+                    end else begin
+                        mstate_n = S_REQ;
+                    end
+                end else begin
+                    mem_done = 1'b1;           // SC without a reservation
+                end
+            end
+            S_REQ: begin
+                if (dm_gnt) begin
+                    if (m_we && dm_tcm) mem_done = 1'b1;
+                    else                mstate_n = S_RSP;
+                end
+            end
+            S_RSP: begin
+                if (dm_rvalid) begin
+                    if (dm_err) begin
+                        m_bus_err = 1'b1;
+                        mem_done  = 1'b1;
+                    end else if (mem_ctrl.amo) begin
+                        mstate_n = S_WR;
+                    end else begin
+                        mem_done = 1'b1;
+                    end
+                end
+            end
+            S_WR: begin
+                if (dm_gnt) begin
+                    if (dm_tcm) mem_done = 1'b1;
+                    else        mstate_n = S_WRSP;
+                end
+            end
+            default: begin   // S_WRSP
+                if (dm_rvalid) begin
+                    m_bus_err = dm_err;
+                    mem_done  = 1'b1;
+                end
+            end
+        endcase
+        if (!mem_valid) mem_done = 1'b0;
+    end
+    assign mem_ready = !mem_valid || mem_done;
+
+    // ---- load data
+    assign ld_word = (mstate_q == S_FIRST) ? dr_rdata : dm_rdata;
+    always_comb begin
+        logic [31:0] sh;
+        sh = ld_word >> {mem_alu[1:0], 3'b000};
+        unique case (mem_instr[14:12])
+            3'b000:  ld_data = {{24{sh[7]}}, sh[7:0]};
+            3'b001:  ld_data = {{16{sh[15]}}, sh[15:0]};
+            3'b100:  ld_data = {24'd0, sh[7:0]};
+            3'b101:  ld_data = {16'd0, sh[15:0]};
+            default: ld_data = sh;
+        endcase
+    end
+
+    // ---- AMO
+    always_comb begin
+        unique case (mem_instr[31:27])
+            5'b00001: amo_new = mem_wdata;
+            5'b00000: amo_new = amo_old_q + mem_wdata;
+            5'b00100: amo_new = amo_old_q ^ mem_wdata;
+            5'b01100: amo_new = amo_old_q & mem_wdata;
+            5'b01000: amo_new = amo_old_q | mem_wdata;
+            5'b10000: amo_new = ($signed(amo_old_q) < $signed(mem_wdata)) ? amo_old_q : mem_wdata;
+            5'b10100: amo_new = ($signed(amo_old_q) < $signed(mem_wdata)) ? mem_wdata : amo_old_q;
+            5'b11000: amo_new = (amo_old_q < mem_wdata) ? amo_old_q : mem_wdata;
+            default:  amo_new = (amo_old_q < mem_wdata) ? mem_wdata : amo_old_q;
+        endcase
+    end
+
+    // ---- multiply stage 2
+    logic signed [65:0] mul_sum;
+    assign mul_sum  = 66'(mem_plo) + (66'(mem_phi) <<< 17);
+    assign mul_prod = mul_sum[63:0];
+
+    always_comb begin
+        if (mem_ctrl.load || mem_ctrl.lr)      mem_result = mem_ctrl.lr ? ld_word : ld_data;
+        else if (mem_ctrl.sc)                  mem_result = {31'd0, !sc_ok};
+        else if (mem_ctrl.amo)                 mem_result = amo_old_q;
+        else if (mem_ctrl.mul && FAST_MUL)     mem_result = (mem_instr[13:12] == 2'b00)
+            ? mul_prod[31:0] : mul_prod[63:32];
+        else                                   mem_result = mem_alu;
+    end
+
+    always_comb begin
+        m_exc_out = mem_exc;
+        if (!mem_exc.v) begin
+            if (m_exc_new.v) begin
+                m_exc_out = m_exc_new;
+            end else if (m_bus_err) begin
+                m_exc_out.v     = 1'b1;
+                m_exc_out.cause = m_wr_acc ? ExcStoreFault : ExcLoadFault;
+                m_exc_out.tval  = mem_alu;
+                if (mem_ctrl.amo && mstate_q == S_RSP) m_exc_out.cause = ExcStoreFault;
+            end
+        end
+    end
+
+    logic wb_trap, wb_mret;      // forward declarations of WB events used by the reservation
+    logic m_commit;
+    assign m_commit = mem_valid && mem_done && !mem_kill && !m_exc_out.v;
+
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            mem_valid <= 1'b0;
+            mstate_q  <= S_FIRST;
+            resv_v_q  <= 1'b0;
+            sc_ok_q   <= 1'b0;
+        end else begin
+            // pipeline register
+            if (wb_flush) begin
+                mem_valid <= 1'b0;
+                mstate_q  <= S_FIRST;
+            end else if (mem_ready) begin
+                mem_valid <= ex_advance;
+                mstate_q  <= S_FIRST;
+                if (ex_advance) begin
+                    mem_pc         <= ex_pc;
+                    mem_instr      <= ex_instr;
+                    mem_is_c       <= ex_is_c;
+                    mem_ctrl       <= ex_ctrl;
+                    mem_alu        <= ex_result;
+                    mem_wdata      <= ex_wdata;
+                    mem_be         <= ex_be;
+                    mem_exc        <= ex_exc;
+                    mem_fast       <= dr_req && dr_tcm;
+                    mem_plo        <= mul_plo;
+                    mem_phi        <= mul_phi;
+                    mem_ev_branch  <= ex_ctrl.branch;
+                    mem_ev_mispred <= ex_mispred;
+                end
+            end else begin
+                mstate_q <= mstate_n;
+            end
+
+            // AMO old value, SC decision
+            if (mstate_q == S_FIRST) begin
+                sc_ok_q <= resv_hit;
+                if (mem_fast) amo_old_q <= dr_rdata;
+            end
+            if (mstate_q == S_RSP && dm_rvalid) amo_old_q <= dm_rdata;
+
+            // reservation
+            if (wb_trap || wb_mret) begin
+                resv_v_q <= 1'b0;
+            end else if (m_commit) begin
+                if (mem_ctrl.lr) begin
+                    resv_v_q    <= 1'b1;
+                    resv_addr_q <= mem_alu[31:5];
+                end else if (mem_ctrl.sc) begin
+                    resv_v_q <= 1'b0;
+                end else if ((mem_ctrl.store || mem_ctrl.amo) && resv_addr_q == mem_alu[31:5]) begin
+                    resv_v_q <= 1'b0;
+                end
+            end
+        end
+    end
+
+    // =====================================================================
+    // WB
+    // =====================================================================
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            wb_valid <= 1'b0;
+        end else begin
+            wb_valid <= mem_valid && mem_done && !mem_kill;
+            if (mem_valid && mem_done) begin
+                wb_pc         <= mem_pc;
+                wb_instr      <= mem_instr;
+                wb_is_c       <= mem_is_c;
+                wb_ctrl       <= mem_ctrl;
+                wb_result     <= mem_result;
+                wb_exc        <= m_exc_out;
+                wb_ev_branch  <= mem_ev_branch;
+                wb_ev_mispred <= mem_ev_mispred;
+            end
+        end
+    end
+
+    logic        wb_csr_acc, wb_csr_wen, wb_csr_ill, wb_retire, wb_dret, wb_csr_wr;
+    logic        wb_dbg_enter, wb_dbg_exc;
+    logic [31:0] wb_next;
+
+    assign wb_csr_acc = wb_valid && !wb_exc.v && wb_ctrl.csr;
+    assign wb_csr_wen = !(wb_instr[13] && wb_instr[19:15] == 5'd0);
+    assign wb_csr_ill = wb_csr_acc && csr_illegal;
+    assign wb_retire  = wb_valid && !wb_exc.v && !wb_csr_ill;
+
+    assign wb_dbg_enter = wb_valid && wb_exc.v && wb_exc.dbg;
+    assign wb_trap      = wb_valid && !debug_mode && ((wb_exc.v && !wb_exc.dbg) || wb_csr_ill);
+    assign wb_dbg_exc   = wb_valid &&  debug_mode && ((wb_exc.v && !wb_exc.dbg) || wb_csr_ill);
+    assign wb_mret      = wb_retire && wb_ctrl.mret;
+    assign wb_dret      = wb_retire && wb_ctrl.dret;
+    assign wb_csr_wr    = wb_retire && wb_ctrl.csr && wb_csr_wen;
+    assign park_set     = wb_dbg_enter || wb_dbg_exc;
+
+    assign wb_next  = wb_pc + (wb_is_c ? 32'd2 : 32'd4);
+    assign wb_flush = wb_trap || park_set || wb_mret || wb_dret || wb_csr_wr
+                    || (wb_retire && (wb_ctrl.fencei || wb_ctrl.wfi));
+    always_comb begin
+        if (wb_trap)      wb_redir_pc = trap_vec;
+        else if (wb_mret) wb_redir_pc = mepc;
+        else if (wb_dret) wb_redir_pc = dpc;
+        else              wb_redir_pc = wb_next;
+    end
+
+    assign wb_wdata = wb_ctrl.csr ? csr_rdata : wb_result;
+
+    // ---- debug register access (parked)
+    logic dbg_acc, dbg_acc_gpr, dbg_acc_csr;
+    assign dbg_acc     = parked_q && dbg_reg_req;
+    assign dbg_acc_gpr = dbg_acc && dbg_gpr_sel;
+    assign dbg_acc_csr = dbg_acc && dbg_csr_sel;
+
+    assign rf_we    = parked_q ? (dbg_acc_gpr && dbg_reg_we) : (wb_retire && wb_ctrl.rd_we);
+    assign rf_waddr = parked_q ? dbg_reg_addr[4:0] : wb_rd;
+    assign rf_wdata = parked_q ? dbg_reg_wdata : wb_wdata;
+
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            dbg_reg_ack   <= 1'b0;
+            dbg_reg_err   <= 1'b0;
+            dbg_reg_rdata <= 32'd0;
+        end else begin
+            dbg_reg_ack   <= dbg_acc;
+            dbg_reg_err   <= dbg_acc && (!(dbg_gpr_sel || dbg_csr_sel) || (dbg_csr_sel
+                && csr_illegal));
+            dbg_reg_rdata <= dbg_gpr_sel ? rf_rdata1 : csr_rdata;
+        end
+    end
+
+    // ---- CSR unit
+    logic [7:1] hpm_event;
+    assign hpm_event[1] = wb_retire && wb_ev_branch;
+    assign hpm_event[2] = wb_retire && wb_ev_mispred;
+    // one event per load-use stall, however long the load takes
+    logic haz_load_q;
+    always_ff @(posedge clk) begin
+        if (rst) haz_load_q <= 1'b0;
+        else     haz_load_q <= haz_stall && (mem_ctrl.load || mem_ctrl.lr);
+    end
+    assign hpm_event[3] = haz_stall && (mem_ctrl.load || mem_ctrl.lr) && !haz_load_q;
+    assign hpm_event[4] = wb_trap && !wb_exc.irq;
+    assign hpm_event[5] = wb_trap && wb_exc.v && wb_exc.irq;
+    assign hpm_event[6] = wb_retire && (wb_ctrl.mul || wb_ctrl.div);
+    assign hpm_event[7] = mem_valid && !mem_done;
+
+    sr_csr #(
+        .USER_MODE(USER_MODE), .ZBA_ZBB(ZBA_ZBB), .SMEPMP(SMEPMP),
+        .MVENDORID(MVENDORID), .MARCHID(MARCHID), .MIMPID(MIMPID)
+    ) u_csr (
+        .clk(clk), .rst(rst),
+        .acc_valid  (wb_csr_acc || dbg_acc_csr),
+        .acc_addr   (parked_q ? dbg_reg_addr[11:0] : wb_instr[31:20]),
+        .acc_op     (parked_q ? 2'b01 : wb_instr[13:12]),
+        .acc_wen    (parked_q ? dbg_reg_we : wb_csr_wen),
+        .acc_wdata  (parked_q ? dbg_reg_wdata : wb_result),
+        .acc_rdata  (csr_rdata),
+        .acc_illegal(csr_illegal),
+        .trap_valid (wb_trap),
+        .trap_irq   (wb_exc.v && wb_exc.irq),
+        .trap_cause (wb_exc.v ? wb_exc.cause : ExcIllegal),
+        .trap_pc    (wb_pc),
+        .trap_tval  (wb_exc.v ? (wb_exc.irq ? 32'd0 : wb_exc.tval) : wb_instr),
+        .mret       (wb_mret),
+        .dbg_enter  (park_set),
+        .dbg_cause  (wb_exc.cause[2:0]),
+        .dbg_pc     (wb_pc),
+        .dbg_leave  (resume_evt || wb_dret),
+        .retire     (wb_retire && !debug_mode),
+        .hpm_event  (hpm_event),
+        .irq_msi(irq_msi), .irq_mti(irq_mti), .irq_mei(irq_mei), .mtime(mtime),
+        .irq_req(irq_req), .irq_cause(irq_cause), .irq_wake(irq_wake),
+        .priv(priv), .debug_mode(debug_mode),
+        .mstatus_mie(mstatus_mie), .mstatus_tw(mstatus_tw), .mprv_m(mprv_m),
+        .trap_vec(trap_vec), .mepc(mepc), .dpc(dpc),
+        .dcsr_step(dcsr_step), .dcsr_ebreakm(dcsr_ebreakm), .dcsr_ebreaku(dcsr_ebreaku),
+        .pmp_cfg(pmp_cfg), .pmp_addr(pmp_addr),
+        .mseccfg_mml(mml), .mseccfg_mmwp(mmwp),
+        .tdata1(tdata1), .tdata2(tdata2)
+    );
+
+    // =====================================================================
+    // Debug park / resume, single step, WFI
+    // =====================================================================
+    assign resume_evt = parked_q && dbg_resumereq && !dbg_exec_req;
+    assign exec_evt   = parked_q && dbg_exec_req;
+
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            parked_q      <= 1'b0;
+            exec_run_q    <= 1'b0;
+            step_done_q   <= 1'b0;
+            reset_halt_q  <= dbg_reset_halt;
+            wfi_q         <= 1'b0;
+            dbg_exec_done <= 1'b0;
+            dbg_exec_err  <= 1'b0;
+        end else begin
+            if (park_set)                        parked_q <= 1'b1;
+            else if (resume_evt || exec_evt)     parked_q <= 1'b0;
+
+            if (park_set)      exec_run_q <= 1'b0;
+            else if (exec_evt) exec_run_q <= 1'b1;
+
+            dbg_exec_done <= park_set && exec_run_q;
+            dbg_exec_err  <= wb_dbg_exc && exec_run_q;
+
+            if (park_set) reset_halt_q <= 1'b0;
+
+            // single step: one instruction leaves ID after a resume, the next is tagged
+            if (resume_evt)                    step_done_q <= 1'b0;
+            else if (id_fire && !id_dbg_tag)   step_done_q <= 1'b1;
+
+            if (wb_retire && wb_ctrl.wfi && !debug_mode && !dcsr_step) wfi_q <= 1'b1;
+            else if (irq_wake || dbg_haltreq || park_set)              wfi_q <= 1'b0;
+        end
+    end
+
+    assign dbg_halted = parked_q;
+    assign core_wfi   = wfi_q;
+
+    // =====================================================================
+    // Redirect priority: debug resume / program buffer > WB > EX > ID
+    // =====================================================================
+    assign redir_valid = resume_evt || exec_evt || wb_flush || ex_redir || id_redir;
+    always_comb begin
+        if (resume_evt)    redir_pc = dpc;
+        else if (exec_evt) redir_pc = DM_BASE;
+        else if (wb_flush) redir_pc = wb_redir_pc;
+        else if (ex_redir) redir_pc = ex_redir_pc;
+        else               redir_pc = id_target;
+    end
+
+    // =====================================================================
+    // RVFI (simulation / formal only)
+    // =====================================================================
+`ifdef RVFI
+    logic [31:0] ex_next_pc;
+    logic [31:0] mem_rs1v_f, mem_rs2v_f, mem_next_f, wb_rs1v_f, wb_rs2v_f, wb_next_f;
+    logic [31:0] wb_maddr_f, wb_mrdata_f, wb_mwdata_f;
+    logic [3:0]  wb_rmask_f, wb_wmask_f;
+    logic        intr_q;
+
+    always_comb begin
+        if (ex_ctrl.jalr)        ex_next_pc = {alu_add[31:1], 1'b0};
+        else if (ex_ctrl.jal)    ex_next_pc = ex_btarget;
+        else if (ex_taken)       ex_next_pc = ex_btarget;
+        else                     ex_next_pc = ex_link;
+    end
+
+    always_ff @(posedge clk) begin
+        if (ex_advance) begin
+            mem_rs1v_f <= ex_ctrl.rs1_use ? rs1_fwd : 32'd0;
+            mem_rs2v_f <= ex_ctrl.rs2_use ? rs2_fwd : 32'd0;
+            mem_next_f <= ex_next_pc;
+        end
+        if (mem_valid && mem_done) begin
+            wb_rs1v_f   <= mem_rs1v_f;
+            wb_rs2v_f   <= mem_rs2v_f;
+            wb_next_f   <= mem_next_f;
+            wb_maddr_f  <= mem_alu;
+            wb_rmask_f  <= (m_rd_acc && !m_exc_out.v) ? (mem_ctrl.load ? (m_word ? 4'hF : (m_half
+                ? 4'h3 : 4'h1)) : 4'hF) : 4'h0;
+            wb_wmask_f  <= (m_wr_acc && !m_exc_out.v && !(mem_ctrl.sc && !sc_ok)) ? (mem_ctrl.store
+                ? (m_word ? 4'hF : (m_half ? 4'h3 : 4'h1)) : 4'hF) : 4'h0;
+            wb_mrdata_f <= mem_ctrl.amo ? amo_old_q : (mem_ctrl.lr ? ld_word : ld_data);
+            wb_mwdata_f <= mem_ctrl.amo ? amo_new : (mem_wdata >> {mem_alu[1:0], 3'b000});
+        end
+        if (rst) begin
+            rvfi_valid <= 1'b0;
+            rvfi_order <= 64'd0;
+            intr_q     <= 1'b0;
+        end else begin
+            rvfi_valid <= (wb_retire || wb_trap) && !debug_mode && !(wb_trap && wb_exc.v
+                && wb_exc.irq);
+            if (rvfi_valid) rvfi_order <= rvfi_order + 64'd1;
+            if (wb_trap && wb_exc.v && wb_exc.irq) intr_q <= 1'b1;
+            else if (wb_retire || wb_trap)         intr_q <= 1'b0;
+        end
+        rvfi_insn      <= wb_is_c ? {16'd0, wb_instr[15:0]} : wb_instr;
+        rvfi_trap      <= wb_trap;
+        rvfi_halt      <= 1'b0;
+        rvfi_intr      <= intr_q;
+        rvfi_mode      <= priv;
+        rvfi_ixl       <= 2'b01;
+        rvfi_rs1_addr  <= wb_ctrl.rs1_use ? wb_instr[19:15] : 5'd0;
+        rvfi_rs2_addr  <= wb_ctrl.rs2_use ? wb_instr[24:20] : 5'd0;
+        rvfi_rs1_rdata <= wb_rs1v_f;
+        rvfi_rs2_rdata <= wb_rs2v_f;
+        rvfi_rd_addr   <= (wb_retire && wb_ctrl.rd_we) ? wb_rd : 5'd0;
+        rvfi_rd_wdata  <= (wb_retire && wb_ctrl.rd_we && wb_rd != 5'd0) ? wb_wdata : 32'd0;
+        rvfi_pc_rdata  <= wb_pc;
+        rvfi_pc_wdata  <= wb_trap ? trap_vec : (wb_mret ? mepc : wb_next_f);
+        rvfi_mem_addr  <= wb_maddr_f;
+        rvfi_mem_rmask <= wb_trap ? 4'h0 : wb_rmask_f;
+        rvfi_mem_wmask <= wb_trap ? 4'h0 : wb_wmask_f;
+        rvfi_mem_rdata <= wb_mrdata_f;
+        rvfi_mem_wdata <= wb_mwdata_f;
+    end
+`endif
+
+    // WB uses a subset of the decoded control; the 66-bit product sum keeps 64 bits
+    logic unused_core;
+    assign unused_core = ^{wb_ctrl, mul_sum[65:64]};
+endmodule
+
+`default_nettype wire

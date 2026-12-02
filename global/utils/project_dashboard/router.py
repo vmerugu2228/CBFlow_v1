@@ -30,6 +30,7 @@ import tracker_db
 import floorplan
 import releases
 import chain as chain_status
+import ip_pool_page
 import schedule_config
 import checklist_stats
 
@@ -385,6 +386,9 @@ def make_handler(project):
                 return self._api_published()
             if path == '/api/project':
                 return self._api_project()
+            # /ippool[/<family>[/<version>]] — the CBflow open-source IP pool (framework-wide)
+            if path == '/ippool' or path.startswith('/ippool/'):
+                return self._page_ippool([unquote(s) for s in path[len('/ippool'):].split('/') if s])
             # /dashboard/<DISC> — the discipline's run dashboard (per-user
             # daemon); started on demand when it is not running
             if path.startswith('/dashboard/'):
@@ -677,6 +681,26 @@ def make_handler(project):
             pubs = tracker_db.list_published(state_paths.tracker_db(tgt_project), tgt_project)
             self._send(200, 'text/html; charset=utf-8',
                        _render_checklist_detail(tgt_project, pubs))
+
+        def _page_ippool(self, segs):
+            """IP pool catalog (/ippool) or one family version (/ippool/<family>[/<version>])."""
+            if len(segs) > 2:
+                return self._send(404, 'text/plain', 'not found')
+            page = {'digital': ip_pool_page.render_digital, 'analog': ip_pool_page.render_analog}
+            tab = segs[0] if segs and segs[0] in page else 'ippool'
+            if segs and segs[0] not in page:            # a family page: its kind's tab
+                dirs = ip_pool_page._family_dirs(segs[0])
+                tab = 'analog' if any(f'{os.sep}analog{os.sep}' in d for d in dirs.values()) else 'digital'
+            chrome = ''.join(['<header class="bar">', _brand_html(project, 'SmartGrid'),
+                              _main_tabs(tab), _byline_html(project), '</header>'])
+            if not segs:
+                return self._send(200, 'text/html; charset=utf-8', ip_pool_page.render_landing(chrome, _style()))
+            if len(segs) == 1 and segs[0] in page:
+                return self._send(200, 'text/html; charset=utf-8', page[segs[0]](chrome, _style()))
+            out = ip_pool_page.render_family(chrome, _style(), segs[0], segs[1] if len(segs) > 1 else None)
+            if out is None:
+                return self._send(404, 'text/plain', 'no such IP family / version in the pool')
+            self._send(200, 'text/html; charset=utf-8', out)
 
         def _page_chain(self, tgt_project):
             """Sign-off chain per phase: block x step from the release area."""
@@ -1216,6 +1240,14 @@ _STYLE = """
   .sg-tile-links a:hover { text-decoration:underline; }
   div.sg-tile:hover { transform:none; }
   .sg-tile-chain { --tile-accent: #0f766e; }
+  .sg-tile-ippool { --tile-accent: #7c3aed; }
+  .sg-main-tabs { display:flex; gap:4px; margin-left:12px; }
+  .sg-main-tabs a { padding:5px 14px; border-radius:6px; text-decoration:none; font-weight:600;
+                    color:inherit; opacity:.75; }
+  .sg-main-tabs a:hover { opacity:1; background:rgba(127,127,127,.12); }
+  .sg-main-tabs a.on { opacity:1; background:#7c3aed; color:#fff; }
+  .sg-tile-ippool .sg-tile-badge { background: #7c3aed; font-size:12px; font-weight:700; }
+  .sg-tile-ip-soft { --tile-accent: #2563eb; } .sg-tile-ip-soft .sg-tile-badge { background: #2563eb; }
   .sg-tile-chain .sg-tile-badge { background: #0f766e; font-size:16px; }
   .chain-wrap { overflow-x:auto; }
   .chain-tbl { border-collapse:collapse; font-size:11px; }
@@ -4045,7 +4077,7 @@ def _render_tier1(self_project, scope):
         '</head><body class="', body_class, '">',
         '<header class="bar">',
         _brand_html(self_project, 'SmartGrid'),
-        '  <div class="proj"><a href="/">All projects</a></div>',
+        _main_tabs('projects'),
         _byline_html(self_project),
         '</header>',
         '<section class="tier1-ctrl">',
@@ -4054,6 +4086,8 @@ def _render_tier1(self_project, scope):
         '</section>',
         empty_html,
         '<section class="proj-cards">', *cards_html, '</section>',
+        '<div class="sg-section-h">IP pool</div>',
+        '<section class="sg-tile-grid">', _render_ippool_card(), '</section>',
         '</body></html>',
     ])
 
@@ -4415,6 +4449,45 @@ def _chain_stats_safe(project):
         return chain_status.chain_stats(project)
     except Exception:
         return None
+
+
+def _main_tabs(active):
+    """Top-level SmartGrid tabs: all projects · IP pool (framework-wide)."""
+    tabs = [('projects', '/', 'Projects'), ('digital', '/ippool/digital', 'Digital IP'),
+            ('analog', '/ippool/analog', 'Analog IP')]
+    return ('<nav class="sg-main-tabs">' + ''.join(
+        f'<a href="{href}" class="{"on" if key == active else ""}">{html.escape(lbl)}</a>'
+        for key, href, lbl in tabs) + '</nav>')
+
+
+def _render_ippool_card():
+    """IP-pool tiles for the main SmartGrid page: digital (RTL) and analog (macros) apart."""
+    return _render_ippool_kind_card('soft', 'Digital IP', 'D') + _render_ippool_kind_card('hard', 'Analog IP', 'A')
+
+
+def _render_ippool_kind_card(kind, title, badge):
+    st = ip_pool_page.tile_stats(kind)
+    if st is None:
+        metric, lbl, sub, pct = '—', 'no catalog (ip_pool.py catalog --rebuild)', '', 0
+    else:
+        unit = 'cells' if kind == 'hard' else 'functions'
+        metric = f"{st['families']}"
+        lbl = f"families · {st['functions']} {unit}"
+        sub = f"{st['qualified']} qualified · {st['candidate']} candidate · {st['proven']} silicon-proven"
+        pct = round(100.0 * st['qualified'] / st['functions']) if st['functions'] else 0
+    return (
+        f'<a class="sg-tile sg-tile-ippool sg-tile-ip-{kind}" href="/ippool/{"analog" if kind == "hard" else "digital"}">'
+        f'  <div class="sg-tile-head">'
+        f'    <span class="sg-tile-badge">{badge}</span>'
+        f'    <span class="sg-tile-title">{html.escape(title)}</span>'
+        f'  </div>'
+        f'  <div class="sg-tile-body">'
+        f'    <div class="sg-tile-metric">{html.escape(metric)}</div>'
+        f'    <div class="sg-tile-metric-lbl">{html.escape(lbl)}</div>'
+        f'    <div class="pbar"><span style="width:{pct}%"></span></div>'
+        f'    <div class="sg-tile-sub">{html.escape(sub)}</div>'
+        f'  </div>'
+        f'</a>')
 
 
 def _render_chain_card(project, stats):

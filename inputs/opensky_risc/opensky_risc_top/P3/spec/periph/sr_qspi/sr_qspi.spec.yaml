@@ -1,0 +1,159 @@
+# sr_qspi — block specification (CBflow spec schema v1), SR-E1 QSPI flash controller
+spec_version: 1
+block: sr_qspi
+version: "1.0"
+vendor: smartsocs.com
+library: opensky_risc
+description: >
+  QSPI NOR flash controller with an execute-in-place (XIP) read port and a
+  manual byte mode. APB4 register block (CTRL 0x00, DIV 0x04, STATUS 0x08,
+  IE 0x0C, IP 0x10, MANUAL 0x14, MANUAL_RX 0x18). Flash pins sck, csn (active
+  low), io_i / io_o / io_oe [3:0]; SPI mode 0 (SCK idle low, outputs change on
+  the falling SCK edge, inputs sampled on the rising edge); SCK = clk / (2 x
+  (DIV + 1)); sck, csn, io_o and io_oe are flop outputs. io_i passes a 2-flop
+  synchroniser: the first flop samples the pads at the clk edge at which sck
+  rises, the shift register takes that sample two clk cycles later. XIP port:
+  read-only AHB-Lite slave for 16 MB (haddr[23:0]); every read returns the
+  aligned 32-bit word (flash byte at the lowest address = bits [7:0]). A 4-line
+  x 16-byte prefetch buffer (valid bit + 20-bit tag haddr[23:4] per line,
+  round-robin replacement) answers a hit with no wait state; a miss reads the
+  16-byte-aligned line from the flash (csn low, command byte, 24-bit address,
+  dummy cycles, 16 data bytes, csn high) and then answers. Line mode, command,
+  dummy cycles and 4-line address from CTRL (reset: XIP enabled, single line,
+  command 0x03, 0 dummy cycles). A write, or any access with CTRL.xip_en = 0,
+  gets the 2-cycle AHB error response. Manual mode (CTRL.xip_en = 0): a MANUAL
+  write with start = 1 shifts tx out on io[0] and captures a byte from io[1]
+  into MANUAL_RX (single line, MSB first); keep_cs = 1 leaves csn low after the
+  byte; STATUS.busy while a transfer runs; IP[0] set when the byte is done;
+  irq = IE[0] & IP[0]. A manual transfer and any CTRL write invalidate all
+  prefetch lines. Unmapped offsets read 0, ignore writes, never raise pslverr.
+
+clocks:
+  - name: clk_core
+    port: clk
+    period_ns: 20.0
+    uncertainty_ns: 0.25
+
+resets:
+  - name: rst
+    port: rst
+    active: high
+    synchronous: true
+
+ports:
+  - {name: clk,           dir: in,  width: 1,  desc: "50 MHz system clock"}
+  - {name: rst,           dir: in,  width: 1,  desc: "synchronous active-high reset"}
+  - {name: s_apb_psel,    dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_penable, dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pwrite,  dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pprot,   dir: in,  width: 3,  interface: csr}
+  - {name: s_apb_paddr,   dir: in,  width: 12, interface: csr, desc: "byte address inside the block"}
+  - {name: s_apb_pwdata,  dir: in,  width: 32, interface: csr}
+  - {name: s_apb_pstrb,   dir: in,  width: 4,  interface: csr}
+  - {name: s_apb_pready,  dir: out, width: 1,  interface: csr}
+  - {name: s_apb_prdata,  dir: out, width: 32, interface: csr}
+  - {name: s_apb_pslverr, dir: out, width: 1,  interface: csr}
+  - {name: irq,           dir: out, width: 1,  desc: "level interrupt = IE[0] & IP[0] (manual transfer done)"}
+  - {name: sck,           dir: out, width: 1,  desc: "flash clock (flop output, idle low), clk / (2 x (DIV + 1))"}
+  - {name: csn,           dir: out, width: 1,  desc: "flash chip select, active low (flop output, reset 1)"}
+  - {name: io_i,          dir: in,  width: 4,  desc: "flash data pads in (asynchronous; io[1] = MISO in single mode)"}
+  - {name: io_o,          dir: out, width: 4,  desc: "flash data pads out (flop outputs; io[0] = MOSI in single mode)"}
+  - {name: io_oe,         dir: out, width: 4,  desc: "flash data pads output enable, 1 = driven (flop outputs)"}
+  - {name: hsel,          dir: in,  width: 1,  desc: "XIP AHB-Lite slave: select"}
+  - {name: hready,        dir: in,  width: 1,  desc: "XIP AHB-Lite: bus ready in"}
+  - {name: haddr,         dir: in,  width: 32, desc: "XIP AHB-Lite: address (bits [23:0] used)"}
+  - {name: htrans,        dir: in,  width: 2,  desc: "XIP AHB-Lite: transfer type (bit 1 = NONSEQ / SEQ)"}
+  - {name: hwrite,        dir: in,  width: 1,  desc: "XIP AHB-Lite: 1 = write (answered with an error)"}
+  - {name: hsize,         dir: in,  width: 3,  desc: "XIP AHB-Lite: size (ignored: the aligned word is returned)"}
+  - {name: hrdata,        dir: out, width: 32, desc: "XIP AHB-Lite: read data, the aligned 32-bit word"}
+  - {name: hreadyout,     dir: out, width: 1,  desc: "XIP AHB-Lite: slave ready (1 when idle)"}
+  - {name: hresp,         dir: out, width: 1,  desc: "XIP AHB-Lite: 1 = error (2-cycle response)"}
+
+interfaces:
+  - name: csr
+    protocol: apb4
+    mode: slave
+    prefix: s_apb_
+    registers: sr_qspi_regs.rdl
+    base_address: 0x0
+
+io_timing:
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_SR_QSPI
+      elements: [.]
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+rtl:
+  top: sr_qspi
+  language: systemverilog
+  sources: [../../../rtl/sr_qspi.sv]
+
+features:
+  - id: F1
+    name: register access
+    desc: "APB read / write of CTRL, DIV, IE, MANUAL (tx, keep_cs; start reads 0); STATUS and MANUAL_RX read-only; IP write-1-to-clear; reset values CTRL 0x0000_0301, all others 0; unimplemented bits read 0; offsets 0x1C-0xFFF read 0, ignore writes, no pslverr; no wait states"
+    priority: P1
+    milestone: M2
+    tests: [sr_qspi_reg_reset_test, sr_qspi_reg_access_test, sr_qspi_unmapped_test]
+  - id: F2
+    name: SPI timing
+    desc: "SPI mode 0: sck idles low, SCK period = 2 x (DIV + 1) clk cycles with 50 % duty; csn falls together with the first output bit, DIV + 1 clk cycles before the first rising sck edge; outputs change only on falling sck edges; csn rises on the falling sck edge after the last bit. Inputs: io_i is sampled by the first synchroniser flop at the clk edge at which sck rises (works with DIV = 0 and a flash that changes its outputs on the falling sck edge with zero delay). While csn is high: io_oe = 4'b1101, io_o = 4'b1100 (io[0] low, io[1] input, io[3:2] = WP# / HOLD# held high)"
+    priority: P1
+    milestone: M2
+    tests: [sr_qspi_sck_div_test, sr_qspi_mode0_timing_test, sr_qspi_idle_pins_test]
+  - id: F3
+    name: XIP read, single line
+    desc: "CTRL.mode = 0: a miss sends cmd (8 bits) and the 24-bit line address {haddr[23:4], 4'b0} on io[0], MSB first, CTRL.dummy SCK cycles, then reads 16 bytes from io[1], MSB first; io[0] stays driven (low after the address), io[3:2] stay driven high; hrdata = {byte a+3, byte a+2, byte a+1, byte a} of the word-aligned address"
+    priority: P1
+    milestone: M2
+    tests: [sr_qspi_xip_single_test, sr_qspi_xip_single_div_test, sr_qspi_xip_fast_read_test]
+  - id: F4
+    name: XIP read, dual output
+    desc: "CTRL.mode = 1: command and address on io[0], CTRL.dummy cycles, 16 data bytes on io[1:0] (io[1] = the more significant bit of each pair, 4 SCK cycles per byte); io[1:0] are released (io_oe = 0) from the first dummy cycle to the end of the transfer, io[3:2] stay driven high"
+    priority: P1
+    milestone: M2
+    tests: [sr_qspi_xip_dual_test, sr_qspi_xip_dual_div_test]
+  - id: F5
+    name: XIP read, quad
+    desc: "CTRL.mode = 2 (3 behaves the same): command on io[0]; address on io[0] (CTRL.addr4 = 0, 24 cycles) or on io[3:0] (CTRL.addr4 = 1, 6 cycles, most significant nibble first, io[3] = MSB of each nibble); CTRL.dummy cycles; 16 data bytes on io[3:0] (2 SCK cycles per byte, high nibble first). With addr4 = 1 the first two dummy cycles drive io[3:0] = 4'hF (mode byte 0xFF); all four lines are released for the remaining dummy cycles and the data"
+    priority: P1
+    milestone: M2
+    tests: [sr_qspi_xip_quad_io_test, sr_qspi_xip_quad_out_test, sr_qspi_xip_quad_div_test]
+  - id: F6
+    name: prefetch buffer
+    desc: "4 lines x 16 bytes; a line is valid only after its 16 bytes are read; hit = valid and tag = haddr[23:4]: hreadyout high in the first data-phase cycle; miss: hreadyout low until the line is read, then one answering cycle; lines are replaced round-robin (pointer advances by one at every line read, reset 0); STATUS.hit = 1 after a hit, 0 after a miss (unchanged by an errored access)"
+    priority: P1
+    milestone: M2
+    tests: [sr_qspi_buffer_hit_test, sr_qspi_buffer_replace_test, sr_qspi_status_hit_test]
+  - id: F7
+    name: AHB protocol and error response
+    desc: "a transfer is accepted when hsel && hready && htrans[1]; hreadyout = 1 and hresp = 0 when idle; hrdata is valid in the cycle with hreadyout = 1; a write, or any access accepted with CTRL.xip_en = 0, answers hresp = 1 with hreadyout = 0 then hresp = 1 with hreadyout = 1, without a flash transfer and without changing the buffer; haddr[31:24], haddr[1:0] and hsize are ignored"
+    priority: P1
+    milestone: M2
+    tests: [sr_qspi_ahb_write_error_test, sr_qspi_xip_disabled_error_test, sr_qspi_ahb_back_to_back_test]
+  - id: F8
+    name: manual transfer
+    desc: "with CTRL.xip_en = 0 and STATUS.busy = 0 a MANUAL write with start = 1 drives csn low (if it is not already), shifts tx out on io[0] MSB first (8 SCK cycles at the DIV rate) and captures 8 bits from io[1] into MANUAL_RX; keep_cs = 1 leaves csn low after the byte, keep_cs = 0 raises it; STATUS.busy = 1 from the cycle after the write until the byte is done and MANUAL_RX is updated; a start with xip_en = 1 or busy = 1 is ignored"
+    priority: P1
+    milestone: M2
+    tests: [sr_qspi_manual_byte_test, sr_qspi_manual_keep_cs_test, sr_qspi_manual_ignored_test]
+  - id: F9
+    name: interrupt
+    desc: "IP[0] is set when a manual byte is done (together with busy falling), cleared by writing 1 to it (a new done event in the same cycle wins); irq = IE[0] & IP[0], level"
+    priority: P1
+    milestone: M2
+    tests: [sr_qspi_irq_test, sr_qspi_ip_w1c_test]
+  - id: F10
+    name: buffer invalidation
+    desc: "every accepted manual transfer and every CTRL write that writes at least one of its fields (pstrb[2:0] not 0) clears all four valid bits: the next XIP access to a previously buffered line is a miss and reads the flash again with the current CTRL settings. A DIV write does not invalidate. A CTRL write during a line read discards that line: the pending access reads it again. If csn was left low by a manual transfer with keep_cs = 1, a line read first raises csn for DIV + 1 clk cycles"
+    priority: P1
+    milestone: M2
+    tests: [sr_qspi_invalidate_manual_test, sr_qspi_invalidate_ctrl_test, sr_qspi_keep_cs_then_xip_test]

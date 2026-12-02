@@ -1,0 +1,61 @@
+// =============================================================================
+// sr_gpio_regs — register map of the SR-E1 GPIO block (uarch.md section 9)
+// APB4 slave, 32-bit registers, 16 pins, interrupts on pins 0-7.
+// =============================================================================
+addrmap sr_gpio_regs {
+    name = "SR-E1 GPIO registers";
+    desc = "APB register block of sr_gpio: 16 bidirectional pins, pull control, edge / level interrupts on pins 0-7, PWM pin mux on pins 14 / 15.";
+    littleendian = true;
+    default regwidth = 32;
+
+    reg {
+        name = "Pin input";
+        field { sw = r; hw = w; desc = "Synchronised pin values gpio_i (2-flop synchroniser), whatever the direction"; } pins[15:0];
+    } IN @ 0x00;
+
+    reg {
+        name = "Pin output";
+        field { sw = rw; hw = r; desc = "Output value per pin (gpio_o)"; } data[15:0] = 0;
+    } OUT @ 0x04;
+
+    reg {
+        name = "Output enable";
+        field { sw = rw; hw = r; desc = "1: the pin is driven (gpio_oe)"; } en[15:0] = 0;
+    } OE @ 0x08;
+
+    reg {
+        name = "Pull-up";
+        field { sw = rw; hw = r; desc = "1: pad pull-up on (gpio_pu)"; } en[15:0] = 0;
+    } PU @ 0x0C;
+
+    reg {
+        name = "Pull-down";
+        field { sw = rw; hw = r; desc = "1: pad pull-down on (gpio_pd)"; } en[15:0] = 0;
+    } PD @ 0x10;
+
+    reg {
+        name = "Interrupt enable";
+        field { sw = rw; hw = r; desc = "Per pin 0-7: irq[n] = IE[n] & IP[n]"; } en[7:0] = 0;
+    } IE @ 0x14;
+
+    reg {
+        name = "Interrupt type";
+        field { sw = rw; hw = r; desc = "Per pin 0-7: 0 level, 1 edge"; } edge_sel[7:0] = 0;
+    } ITYPE @ 0x18;
+
+    reg {
+        name = "Interrupt polarity";
+        field { sw = rw; hw = r; desc = "Per pin 0-7: 0 low level / falling edge, 1 high level / rising edge"; } pol[7:0] = 0;
+    } IPOL @ 0x1C;
+
+    external reg {
+        name = "Interrupt pending";
+        desc = "Raw pending state per pin 0-7 (not masked by IE). Level type: the synchronised pin is at the IPOL level (read-only, a write has no effect). Edge type: sticky, set by the IPOL edge on the synchronised pin, cleared by writing 1 (a new edge in the same cycle wins). No fixed reset value: after reset every pin is level type, active low, so IP[n] reads 1 while pin n is low (irq stays 0, IE = 0).";
+        field { sw = rw; hw = rw; woclr; desc = "Pending per pin (write 1 to clear an edge-type bit)"; } pend[7:0];
+    } IP @ 0x20;
+
+    reg {
+        name = "Pin mux";
+        field { sw = rw; hw = r; desc = "[0] gpio[14] driven by PWM0 (pwm_i[0]), [1] gpio[15] driven by PWM1 (pwm_i[1]); the output enable of a muxed pin is forced on"; } pwm[1:0] = 0;
+    } PINMUX @ 0x24;
+};

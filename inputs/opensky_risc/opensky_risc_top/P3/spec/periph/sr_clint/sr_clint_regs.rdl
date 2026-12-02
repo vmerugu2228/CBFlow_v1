@@ -1,0 +1,42 @@
+// =============================================================================
+// sr_clint_regs — SR-E1 core-local interruptor (SiFive CLINT layout, one hart)
+// APB4 slave, 32-bit registers at the standard CLINT offsets + tickdiv.
+// =============================================================================
+addrmap sr_clint_regs {
+    name = "SR-E1 CLINT registers";
+    desc = "msip, mtimecmp, mtime at the SiFive CLINT offsets; tickdiv prescaler.";
+    littleendian = true;
+    default regwidth = 32;
+
+    reg {
+        name = "Machine software interrupt pending (hart 0)";
+        field { sw = rw; hw = r; desc = "Drives irq_msi"; } msip[0:0] = 0;
+    } MSIP @ 0x0000;
+
+    reg {
+        name = "Timer compare, low word (hart 0)";
+        field { sw = rw; hw = r; desc = "mtimecmp[31:0]"; } value[31:0] = 0xFFFFFFFF;
+    } MTIMECMP @ 0x4000;
+
+    reg {
+        name = "Timer compare, high word (hart 0)";
+        field { sw = rw; hw = r; desc = "mtimecmp[63:32]"; } value[31:0] = 0xFFFFFFFF;
+    } MTIMECMPH @ 0x4004;
+
+    reg {
+        name = "Timer, low word";
+        desc = "Increments on each tick; a software write wins over the increment.";
+        field { sw = rw; hw = rw; we; swmod; precedence = hw; desc = "mtime[31:0] (hw update wins unless sr_clint drops we for a strobed sw write)"; } value[31:0] = 0;
+    } MTIME @ 0xBFF8;
+
+    reg {
+        name = "Timer, high word";
+        field { sw = rw; hw = rw; we; swmod; precedence = hw; desc = "mtime[63:32] (hw update wins unless sr_clint drops we for a strobed sw write)"; } value[31:0] = 0;
+    } MTIMEH @ 0xBFFC;
+
+    reg {
+        name = "Tick divider";
+        desc = "One mtime tick every div clk cycles (0 or 1: every cycle). Reset 50: 1 MHz from 50 MHz.";
+        field { sw = rw; hw = r; desc = "clk cycles per tick"; } div[15:0] = 50;
+    } TICKDIV @ 0xC000;
+};

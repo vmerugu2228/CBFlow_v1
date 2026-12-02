@@ -233,6 +233,7 @@ Note: workarea path enforced from `project(workarea_path)` in project_config
 ```bash
 cbflow run all                    # Execute complete flow
 cbflow run status --details       # Check progress
+cbflow run summary                # Detailed summary (stages, failures, QoR, checklist, releases) → <design>.summary
 cbflow run retrace --from cts1    # Re-run from stage
 cbflow run add-node --node place2 --type place --dep place1
 cbflow run create-branch --branch timing_fix --from cts1
@@ -405,6 +406,15 @@ cbflow run db-manage --check                                  # Session count vs
   (reads the LINT_SIGNOFF `rtl/<d>.f`). Pilot gcd P3 = GCD accelerator (stream + SRAM job queue, 9 APB regs, 2 SRAMs;
   `inputs/opensky/gcd/P3/`, smoke TB `tb/gcd_smoke_tb.sv`). SmartGrid `/dashboard/<DISC>` opens / starts each
   discipline's run dashboard; the project page has one card per discipline.
+- RFP to proposal: `.claude/skills/rfp2proposal/` — RFP + tech node → RFP analysis (verbatim-quoted requirements,
+  independent cross-check) the user approves or corrects → questions for everything the RFP does not state (no
+  assumptions) → deterministic estimates (effort / staffing / licences / compute / IP / price) from
+  `global/config/proposal/v1.0.0/` (rate_card, estimate_model, ip_catalog — owner-set, empty until filled) → web page,
+  SmartSoC deck (customer / internal), workbook, compliance CSV; `rfp.py verify` gates provenance of every value.
+- Reverse engineering (porting): `.claude/skills/reverse-engineering/scripts/rev.py intake|extract|index|skeleton|regtb|verify`
+  recovers the CBflow spec / RDL / uarch.md / features / questions of existing RTL (+ SDC / UPF / docs) into
+  `inputs/<p>/<b>/<phase>` and proves it on the original RTL (ports + memories, register read-back sim, clocks /
+  resets / SDC / UPF); spec schema adds `axi4|axi4_lite|ahb_lite|custom` protocols and `parameters:`.
 - Open-source DV (`DV/docs/opensource-dv-guide.md`): TB_SETUP / M1-M4_EXEC / DV_SIGNOFF `<arr>(tool,name) "verilator"`
   (`review` = generic gates). UVM 2020.3.1 on Verilator `--timing --coverage`, z3 (install_pytools) for randomize.
   `DV/utils/oss/uvmgen.py` builds the UVM env from spec + RAL (`ral/<d>_ral.sv` of SPEC_EXIT) + vPlan; user-owned

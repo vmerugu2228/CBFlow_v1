@@ -128,6 +128,20 @@ class StatusProvider:
         finally:
             conn.close()
 
+    def get_failed_subnodes(self, stage: str) -> list:
+        """Subnode jobs of <stage> whose latest attempt failed (the stage row
+        itself stays READY when its run job fails)."""
+        conn = self._connect()
+        if not conn:
+            return []
+        try:
+            cur = conn.execute(
+                "SELECT job_name FROM jobs WHERE stage = ? AND job_type = 'subnode' AND status = 'FAIL' "
+                "AND id IN (SELECT MAX(id) FROM jobs GROUP BY job_name) ORDER BY id", (stage,))
+            return [row[0] for row in cur]
+        finally:
+            conn.close()
+
     def get_completed_stages(self) -> list:
         conn = self._connect()
         if not conn:

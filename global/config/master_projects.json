@@ -416,6 +416,53 @@
         "GLS_SCAN_MBIST"
       ],
       "design_hierarchy": {}
+    },
+    "ippool": {
+      "name": "ippool",
+      "description": "CBflow IP-pool qualification project: one block per qualified pool IP configuration (RTL_SPEC -> RTL_LINT -> SYNTH on sky130)",
+      "chip_lead": "vmerugu",
+      "flow_owners": {
+        "frontend": "vmerugu",
+        "backend": "vmerugu",
+        "verification": "NA"
+      },
+      "technology": "skywater_130nm",
+      "status": "active",
+      "created": "2026-12-02T20:10:48",
+      "tags": [
+        "skywater_130nm"
+      ],
+      "phases": [
+        "P0"
+      ],
+      "project_start_date": "2026-12-02",
+      "tapeout_date": "2027-12-31",
+      "release_version": "v1.0.0",
+      "milestone_targets": {},
+      "enabled_flows_by_discipline": {
+        "PD": [
+          "SYNTH"
+        ],
+        "DFT": [],
+        "DV": [
+          "TB_SETUP"
+        ],
+        "RTL": [
+          "RTL_SPEC",
+          "RTL_LINT"
+        ]
+      },
+      "enabled_flows": [
+        "SYNTH",
+        "PNR",
+        "STA",
+        "PV",
+        "SCAN_INSERT",
+        "ATPG",
+        "GLS_FUNC",
+        "GLS_SCAN_MBIST"
+      ],
+      "design_hierarchy": {}
     }
   }
 }

@@ -11,7 +11,9 @@
     "family": {"type": "string", "pattern": "^[a-z0-9_]+$"},
     "version": {"type": "string", "minLength": 1},
     "category": {"enum": ["common", "bus", "peripheral", "processor", "debug", "interface", "dsp",
-                          "crypto", "memory"]},
+                          "crypto", "memory", "analog"]},
+    "kind": {"enum": ["soft", "hard"], "description": "soft = RTL (default); hard = layout macro (analog / mixed-signal)"},
+    "tech": {"type": "string", "description": "hard IP: the PDK it is drawn in (e.g. sky130A)"},
     "vendor": {"type": "string"},
     "upstream": {
       "type": "object", "required": ["url", "ref", "commit", "fetched"], "additionalProperties": false,
@@ -27,7 +29,12 @@
                      "note": {"type": "string"}}
     },
     "summary": {"type": "string"},
-    "language": {"enum": ["verilog", "systemverilog"]},
+    "language": {"enum": ["verilog", "systemverilog", "spice", "mixed"]},
+    "views": {"type": "object", "description": "hard IP: kind -> files (gds lef mag spice cdl verilog lib xschem doc)",
+              "propertyNames": {"enum": ["gds", "lef", "mag", "spice", "cdl", "verilog", "lib", "xschem", "doc"]},
+              "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+    "views_upstream": {"type": "object"},
+    "views_derived": {"type": "object", "description": "views CBflow generated at import (path -> how)"},
     "generated": {
       "type": "object", "required": ["tool", "version"],
       "properties": {"tool": {"type": "string"}, "version": {"type": "string"}, "config": {"type": "string"}}
@@ -36,7 +43,8 @@
       "type": "object", "required": ["files"], "additionalProperties": false,
       "properties": {"incdirs": {"type": "array", "items": {"type": "string"}},
                      "defines": {"type": "object"},
-                     "files": {"type": "array", "items": {"type": "string"}, "minItems": 1}}
+                     "files": {"type": "array", "items": {"type": "string"}},
+                     "single_unit": {"type": "boolean"}}
     },
     "depends": {
       "type": "array",
@@ -59,7 +67,11 @@
           "qual": {"type": "object", "properties": {
             "top": {"type": "string"}, "params": {"type": "object"},
             "clock": {"type": "string"}, "reset": {"type": "string"}, "io_delay_pct": {"type": "number"},
-            "wrapper": {"type": "string"}, "test": {"type": "object"}}},
+            "wrapper": {"type": "string"}, "test": {"type": "object"},
+            "skip_drc": {"type": "string"}, "skip_lvs": {"type": "string"},
+            "drc_waive": {"type": "array", "items": {"type": "string"}}}},
+          "supplies": {"type": "array", "description": "hard IP: supply pins / voltages"},
+          "specs": {"type": "object", "description": "hard IP: key specifications (free form)"},
           "ports": {"type": "array"},
           "parameters": {"type": "array"}
         }

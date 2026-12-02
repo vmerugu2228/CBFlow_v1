@@ -1,0 +1,451 @@
+# opensky_risc_top block diagrams (data only) — rendered by RTL_SPEC gen_collateral
+# (RTL/utils/oss/block_diagram.py) to SPEC_EXIT images/diagram_<name>.svg; shown in SmartGrid.
+# Items: box / bus (hollow double line) / sig (thin; bold = solid control) / ctl (bold dashed) /
+# label / line / reg / marker. Coordinates in SVG units.
+figures:
+- name: soc
+  title: Figure 1. SR-E1 SoC block diagram (opensky_risc_top)
+  size: [1010, 970]
+  items:
+  - line: [232.0, 5.0, 232.0, 965.0]
+    width: 3.0
+  - box: [10, 20, 190, 130]
+    title: Host
+    lines: [Caravel / Wishbone]
+    thick: true
+    size: 18
+  - box: [10, 190, 190, 110]
+    title: 'QSPI NOR
+
+      Flash'
+    thick: true
+    size: 17
+  - box: [10, 340, 190, 90]
+    title: JTAG Probe
+    thick: true
+    size: 17
+  - box: [10, 480, 190, 280]
+    title: 'Serial / GPIO
+
+      Pads'
+    lines: ["UART \xB7 SPI \xB7 I2C \xB7 GPIO"]
+    thick: true
+    size: 17
+  - box: [10, 820, 190, 80]
+    title: 'Clock / Reset
+
+      Pads'
+    thick: true
+  - label: [240, 958]
+    text: chip boundary
+    size: 10.5
+    bold: false
+  - box: [280, 35, 140, 100]
+    title: 'Wishbone
+
+      Slave'
+    lines: ["control \xB7 ITCM loader"]
+  - box: [280, 190, 140, 110]
+    title: 'QSPI
+
+      Controller'
+    lines: [XIP read port]
+  - box: [280, 340, 140, 90]
+    title: 'JTAG TAP
+
+      + DTM'
+    lines: [tck domain]
+  - box: [280, 480, 140, 280]
+    title: 'APB
+
+      Peripherals'
+    lines: [UART, SPI, I2C, GPIO, Timer, Watchdog]
+  - box: [280, 820, 140, 80]
+    title: 'Reset &
+
+      Clock Control'
+  - box: [480, 170, 120, 490]
+    title: 'AHB-Lite
+
+      System Bus'
+    lines: [sr_bus, data > debug > fetch]
+  - box: [480, 700, 120, 70]
+    title: "AHB \u2192 APB\nBridge"
+    size: 14
+  - box: [440, 830, 120, 60]
+    title: CLINT
+    lines: ["msip \xB7 mtime"]
+  - box: [580, 830, 120, 60]
+    title: PLIC
+    lines: [16 sources]
+  - box: [660, 20, 220, 90]
+    title: Debug Module
+    lines: [RISC-V debug 0.13.2]
+    dashed: true
+  - box: [660, 150, 220, 240]
+    title: SR-E1 Core
+    lines: ["RV32IMAC \xB7 M / U", 5-stage pipeline, "8-region PMP \xB7 CSRs", (Figure 2)]
+    size: 18
+  - box: [660, 430, 220, 60]
+    title: ITCM
+    lines: ["8 \xD7 1 KB SRAM"]
+  - box: [660, 520, 220, 60]
+    title: DTCM
+    lines: ["8 \xD7 1 KB SRAM"]
+  - box: [660, 610, 220, 50]
+    title: Boot ROM
+    lines: [4 KB]
+  - bus:
+    - [200, 62]
+    - [280, 62]
+    start: true
+  - label: [240, 55]
+    text: data bus
+  - sig:
+    - [200, 90]
+    - [280, 90]
+  - label: [240, 84]
+    text: address
+  - sig:
+    - [200, 118]
+    - [280, 118]
+    bold: true
+  - label: [240, 112]
+    text: control
+  - bus:
+    - [420, 55]
+    - [640, 55]
+    - [640, 475]
+    - [660, 475]
+  - label: [430, 49]
+    text: loader (core held in reset)
+  - ctl:
+    - [420, 122]
+    - [650, 122]
+    - [650, 175]
+    - [660, 175]
+  - label: [430, 116]
+    text: core reset / boot
+  - sig:
+    - [280, 212]
+    - [200, 212]
+  - label: [240, 206]
+    text: sck
+  - sig:
+    - [280, 238]
+    - [200, 238]
+  - label: [240, 232]
+    text: csn
+  - bus:
+    - [200, 274]
+    - [280, 274]
+    start: true
+  - label: [240, 267]
+    text: io[3:0]
+  - bus:
+    - [420, 246]
+    - [480, 246]
+    start: true
+  - label: [424, 240]
+    text: XIP
+    size: 10.5
+  - sig:
+    - [200, 368]
+    - [280, 368]
+  - label: [240, 362]
+    text: tck tms tdi
+  - sig:
+    - [280, 408]
+    - [200, 408]
+  - label: [240, 402]
+    text: tdo
+  - ctl:
+    - [420, 352]
+    - [455, 352]
+    - [455, 150]
+    - [618, 150]
+    - [618, 85]
+    - [660, 85]
+    start: true
+  - label: [464, 144]
+    text: "DMI (tck \u2192 clk)"
+  - ctl:
+    - [770, 110]
+    - [770, 150]
+    start: true
+  - label: [778, 135]
+    text: "halt \xB7 resume \xB7 regs"
+  - bus:
+    - [660, 36]
+    - [585, 36]
+    - [585, 170]
+    start: true
+  - label: [594, 30]
+    text: SBA
+  - bus:
+    - [600, 225]
+    - [660, 225]
+    start: true
+  - label: [604, 219]
+    text: fetch
+    size: 10.5
+  - bus:
+    - [600, 300]
+    - [660, 300]
+    start: true
+  - label: [604, 294]
+    text: data
+    size: 10.5
+  - bus:
+    - [600, 448]
+    - [660, 448]
+    start: true
+  - bus:
+    - [600, 550]
+    - [660, 550]
+    start: true
+  - bus:
+    - [600, 635]
+    - [660, 635]
+  - bus:
+    - [540, 660]
+    - [540, 700]
+    start: true
+  - bus:
+    - [420, 735]
+    - [480, 735]
+    start: true
+  - label: [426, 729]
+    text: APB
+    size: 10.5
+  - bus:
+    - [500, 770]
+    - [500, 830]
+    start: true
+  - bus:
+    - [590, 770]
+    - [590, 830]
+    start: true
+  - sig:
+    - [200, 510]
+    - [280, 510]
+    start: true
+  - label: [240, 504]
+    text: uart tx / rx
+  - sig:
+    - [200, 560]
+    - [280, 560]
+    start: true
+  - label: [240, 554]
+    text: spi
+  - sig:
+    - [200, 610]
+    - [280, 610]
+    start: true
+  - label: [240, 604]
+    text: i2c scl / sda
+  - bus:
+    - [200, 668]
+    - [280, 668]
+    start: true
+  - label: [240, 661]
+    text: gpio[15:0]
+  - sig:
+    - [200, 722]
+    - [280, 722]
+  - label: [240, 716]
+    text: ext_irq
+  - ctl:
+    - [350, 760]
+    - [350, 800]
+    - [640, 800]
+    - [640, 830]
+  - label: [360, 794]
+    text: irq[16:1]
+  - ctl:
+    - [700, 860]
+    - [925, 860]
+    - [925, 330]
+    - [880, 330]
+  - label: [932, 326]
+    text: meip
+    size: 10.5
+  - ctl:
+    - [500, 890]
+    - [500, 935]
+    - [905, 935]
+    - [905, 362]
+    - [880, 362]
+  - label: [932, 368]
+    text: "msip \xB7 mtip"
+    size: 10.5
+  - sig:
+    - [200, 845]
+    - [280, 845]
+  - label: [240, 839]
+    text: clk
+  - sig:
+    - [200, 870]
+    - [280, 870]
+  - label: [240, 864]
+    text: rst_n
+  - sig:
+    - [200, 893]
+    - [280, 893]
+  - label: [240, 887]
+    text: boot_sel
+  - label: [350, 916]
+    text: "clk \xB7 sys_rst to all blocks"
+    anchor: middle
+    size: 10.5
+    bold: false
+- name: pipeline
+  title: Figure 2. Core pipeline; numbered circles mark the P1 timing changes (uarch.md section 14)
+  size: [1080, 430]
+  items:
+  - reg: [173.0, 118.0, 10, 134]
+  - reg: [349.0, 118.0, 10, 134]
+  - reg: [525.0, 118.0, 10, 134]
+  - reg: [701.0, 118.0, 10, 134]
+  - reg: [877.0, 118.0, 10, 134]
+  - box: [20, 110, 140, 150]
+    title: IF
+    lines: [fetch address, ITCM / AHB request]
+    size: 16
+  - sig:
+    - [160, 185]
+    - [173.0, 185]
+    bold: true
+  - sig:
+    - [183.0, 185]
+    - [196, 185]
+    bold: true
+  - box: [196, 110, 140, 150]
+    title: 'Prefetch
+
+      Buffer'
+    lines: [3 entries]
+    size: 16
+  - sig:
+    - [336, 185]
+    - [349.0, 185]
+    bold: true
+  - sig:
+    - [359.0, 185]
+    - [372, 185]
+    bold: true
+  - box: [372, 110, 140, 150]
+    title: ID
+    lines: ["align \xB7 RVC \xB7 decode", regfile read, JAL / branch target]
+    size: 16
+  - sig:
+    - [512, 185]
+    - [525.0, 185]
+    bold: true
+  - sig:
+    - [535.0, 185]
+    - [548, 185]
+    bold: true
+  - box: [548, 110, 140, 150]
+    title: EX
+    lines: ["forward \xB7 ALU", branch compare, "data PMP \xB7 multiply"]
+    size: 16
+  - sig:
+    - [688, 185]
+    - [701.0, 185]
+    bold: true
+  - sig:
+    - [711.0, 185]
+    - [724, 185]
+    bold: true
+  - box: [724, 110, 140, 150]
+    title: MEM
+    lines: ["load align \xB7 store", "AHB \xB7 AMO", product sum]
+    size: 16
+  - sig:
+    - [864, 185]
+    - [877.0, 185]
+    bold: true
+  - sig:
+    - [887.0, 185]
+    - [900, 185]
+    bold: true
+  - box: [900, 110, 140, 150]
+    title: WB
+    lines: [regfile write, "CSR \xB7 trap"]
+    size: 16
+  - box: [412, 20, 150, 40]
+    title: redir_q
+    size: 13
+  - ctl:
+    - [970, 110]
+    - [970, 40]
+    - [562, 40]
+  - label: [578, 34]
+    text: WB / EX redirect
+  - ctl:
+    - [618, 110]
+    - [618, 70]
+    - [532, 70]
+    - [532, 60]
+  - ctl:
+    - [442, 110]
+    - [442, 82]
+    - [442, 82]
+    - [442, 60]
+  - ctl:
+    - [412, 40]
+    - [90, 40]
+    - [90, 110]
+  - label: [100, 34]
+    text: next cycle
+  - box: [20, 320, 316, 60]
+    title: ITCM
+    lines: [data after the falling clock edge]
+  - box: [372, 320, 316, 60]
+    title: System Bus
+    lines: ["fetch mux: ROM \xB7 XIP \xB7 debug"]
+  - box: [724, 320, 316, 60]
+    title: DTCM
+    lines: ["EX address \xB7 MEM data"]
+  - bus:
+    - [90, 260]
+    - [90, 320]
+  - bus:
+    - [270, 320]
+    - [270, 260]
+  - bus:
+    - [618, 260]
+    - [618, 320]
+  - bus:
+    - [794, 260]
+    - [794, 320]
+    start: true
+  - label: [100, 300]
+    text: address
+    size: 10.5
+  - label: [280, 300]
+    text: data
+    size: 10.5
+  - marker: [398, 40]
+    n: 3
+  - marker: [266, 236]
+    n: 4
+  - marker: [530, 98]
+    n: 5
+  - marker: [1018, 236]
+    n: 6
+  - marker: [842, 236]
+    n: 7
+  - marker: [666, 236]
+    n: 8
+  - marker: [648, 300]
+    n: 9
+  - marker: [570, 236]
+    n: 10
+  - marker: [598, 236]
+    n: 11
+  - marker: [628, 236]
+    n: 12
+  - marker: [812, 236]
+    n: 13

@@ -1,0 +1,272 @@
+# =============================================================================
+# opensky_risc_top — block specification (CBflow spec schema v1), opensky_risc phase P3
+# P3: timing changes A-E (uarch.md section 15); F8 / F9 updated (user, 2026-11-30)
+# Source document: "RV32IMAC Embedded Core — Internal Design Specification"
+# (2026-11-28). Decisions the document leaves open are recorded in
+# questions.md (A1-A4, B1-B18) and repeated here where they shape the block.
+# =============================================================================
+spec_version: 1
+block: opensky_risc_top
+version: "0.1"
+vendor: smartsocs.com
+library: opensky_risc
+description: >
+  SR-E1: RV32IMAC (+Zicsr, Zifencei, Zicntr, Zihpm; optional Zba / Zbb, Smepmp)
+  microcontroller subsystem. 5-stage in-order core with M / U modes and 8-region
+  PMP, 8 KB ITCM + 8 KB DTCM (sky130 1 KB SRAM macros of the opensky library),
+  4 KB boot ROM, AHB-Lite system bus, QSPI flash XIP, CLINT, 16-source PLIC,
+  RISC-V debug 0.13.2 with a JTAG DTM, APB peripherals (UART, SPI master, I2C
+  master, 16 GPIO, 2 timers with PWM, watchdog) and a Wishbone slave port for a
+  Caravel-style management SoC. Hardened flat as one macro.
+
+clocks:
+  - name: clk_core
+    port: clk
+    period_ns: 20.0            # 50 MHz signoff at the slow corner
+    uncertainty_ns: 0.25       # post-CTS (pre-CTS 0.5 ns in the PD constraints)
+  - name: clk_jtag
+    port: tck
+    period_ns: 100.0           # <= 10 MHz, asynchronous to clk_core
+
+resets:
+  - name: reset
+    port: reset
+    active: high
+    synchronous: true
+
+ports:
+  - {name: clk,          dir: in,  width: 1,  desc: "core clock (harness wb_clk_i / user_clock2)"}
+  - {name: reset,        dir: in,  width: 1,  desc: "synchronous active-high reset (harness wb_rst_i)"}
+  - {name: boot_sel,     dir: in,  width: 1,  desc: "strap: 0 = boot ROM jumps to QSPI XIP, 1 = to ITCM"}
+  - {name: dbg_disable,  dir: in,  width: 1,  desc: "strap / fuse: 1 disables the JTAG DTM"}
+  - {name: ext_irq,      dir: in,  width: 1,  desc: "spare external interrupt (PLIC source 16)"}
+  # JTAG (own clock domain)
+  - {name: tck,          dir: in,  width: 1,  desc: "JTAG clock"}
+  - {name: tms,          dir: in,  width: 1}
+  - {name: tdi,          dir: in,  width: 1}
+  - {name: tdo,          dir: out, width: 1}
+  - {name: tdo_oe,       dir: out, width: 1,  desc: "TDO driven (Shift-DR / Shift-IR)"}
+  # UART0
+  - {name: uart_tx,      dir: out, width: 1}
+  - {name: uart_rx,      dir: in,  width: 1}
+  # SPI0 master
+  - {name: spi_sck,      dir: out, width: 1}
+  - {name: spi_mosi,     dir: out, width: 1}
+  - {name: spi_miso,     dir: in,  width: 1}
+  - {name: spi_csn,      dir: out, width: 4,  desc: "chip selects, active low"}
+  # I2C0 master (open drain: pad driven low when *_oe = 1)
+  - {name: i2c_scl_i,    dir: in,  width: 1}
+  - {name: i2c_scl_oe,   dir: out, width: 1}
+  - {name: i2c_sda_i,    dir: in,  width: 1}
+  - {name: i2c_sda_oe,   dir: out, width: 1}
+  # GPIO (timer PWM 0 / 1 share gpio[14] / gpio[15] through the pin-mux register)
+  - {name: gpio_i,       dir: in,  width: 16}
+  - {name: gpio_o,       dir: out, width: 16}
+  - {name: gpio_oe,      dir: out, width: 16}
+  - {name: gpio_pu,      dir: out, width: 16, desc: "pull-up enable per pin"}
+  - {name: gpio_pd,      dir: out, width: 16, desc: "pull-down enable per pin"}
+  # QSPI flash
+  - {name: qspi_sck,     dir: out, width: 1}
+  - {name: qspi_csn,     dir: out, width: 1}
+  - {name: qspi_io_i,    dir: in,  width: 4}
+  - {name: qspi_io_o,    dir: out, width: 4}
+  - {name: qspi_io_oe,   dir: out, width: 4}
+  # Wishbone slave (classic, synchronous to clk) — management SoC access
+  - {name: wbs_cyc_i,    dir: in,  width: 1}
+  - {name: wbs_stb_i,    dir: in,  width: 1}
+  - {name: wbs_we_i,     dir: in,  width: 1}
+  - {name: wbs_sel_i,    dir: in,  width: 4}
+  - {name: wbs_adr_i,    dir: in,  width: 32}
+  - {name: wbs_dat_i,    dir: in,  width: 32}
+  - {name: wbs_ack_o,    dir: out, width: 1}
+  - {name: wbs_dat_o,    dir: out, width: 32}
+
+interfaces: []                 # no valid/ready or APB interface on the block boundary
+
+io_timing:                     # SDC: % of the clock period (spec: 40 % I/O budget)
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_SRE1
+      elements: [.]
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+memories:
+  # 8 KB per TCM = 8 x (256 x 32) macros, selected by address bits [12:10].
+  # Read data one cycle after the address. No MBIST in the source spec.
+  - inst: u_itcm_0
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "instruction TCM, words 0..255"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "data-side access: core load / store, Wishbone loader, debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "instruction fetch (IF)"}
+    mbist: {enable: false}
+  - inst: u_itcm_1
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "instruction TCM, words 256..511"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "data-side access: core load / store, Wishbone loader, debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "instruction fetch (IF)"}
+    mbist: {enable: false}
+  - inst: u_itcm_2
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "instruction TCM, words 512..767"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "data-side access: core load / store, Wishbone loader, debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "instruction fetch (IF)"}
+    mbist: {enable: false}
+  - inst: u_itcm_3
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "instruction TCM, words 768..1023"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "data-side access: core load / store, Wishbone loader, debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "instruction fetch (IF)"}
+    mbist: {enable: false}
+  - inst: u_itcm_4
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "instruction TCM, words 1024..1279"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "data-side access: core load / store, Wishbone loader, debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "instruction fetch (IF)"}
+    mbist: {enable: false}
+  - inst: u_itcm_5
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "instruction TCM, words 1280..1535"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "data-side access: core load / store, Wishbone loader, debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "instruction fetch (IF)"}
+    mbist: {enable: false}
+  - inst: u_itcm_6
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "instruction TCM, words 1536..1791"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "data-side access: core load / store, Wishbone loader, debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "instruction fetch (IF)"}
+    mbist: {enable: false}
+  - inst: u_itcm_7
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "instruction TCM, words 1792..2047"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "data-side access: core load / store, Wishbone loader, debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "instruction fetch (IF)"}
+    mbist: {enable: false}
+  - inst: u_dtcm_0
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "data TCM, words 0..255"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "core load / store (byte write mask), debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "unused (csb1 tied high)"}
+    mbist: {enable: false}
+  - inst: u_dtcm_1
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "data TCM, words 256..511"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "core load / store (byte write mask), debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "unused (csb1 tied high)"}
+    mbist: {enable: false}
+  - inst: u_dtcm_2
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "data TCM, words 512..767"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "core load / store (byte write mask), debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "unused (csb1 tied high)"}
+    mbist: {enable: false}
+  - inst: u_dtcm_3
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "data TCM, words 768..1023"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "core load / store (byte write mask), debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "unused (csb1 tied high)"}
+    mbist: {enable: false}
+  - inst: u_dtcm_4
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "data TCM, words 1024..1279"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "core load / store (byte write mask), debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "unused (csb1 tied high)"}
+    mbist: {enable: false}
+  - inst: u_dtcm_5
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "data TCM, words 1280..1535"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "core load / store (byte write mask), debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "unused (csb1 tied high)"}
+    mbist: {enable: false}
+  - inst: u_dtcm_6
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "data TCM, words 1536..1791"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "core load / store (byte write mask), debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "unused (csb1 tied high)"}
+    mbist: {enable: false}
+  - inst: u_dtcm_7
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    desc: "data TCM, words 1792..2047"
+    depth: 256
+    width: 32
+    ports:
+      - {name: p0, type: rw, clock: clk, use: "core load / store (byte write mask), debug system-bus access"}
+      - {name: p1, type: r,  clock: clk, use: "unused (csb1 tied high)"}
+    mbist: {enable: false}
+
+rtl:
+  top: opensky_risc_top
+  language: systemverilog
+  sources: [../rtl/gen/sr_clint_regs_pkg.sv, ../rtl/gen/sr_plic_regs_pkg.sv, ../rtl/gen/sr_uart_regs_pkg.sv, ../rtl/gen/sr_spi_regs_pkg.sv, ../rtl/gen/sr_i2c_regs_pkg.sv, ../rtl/gen/sr_gpio_regs_pkg.sv, ../rtl/gen/sr_timer_regs_pkg.sv, ../rtl/gen/sr_wdt_regs_pkg.sv, ../rtl/gen/sr_qspi_regs_pkg.sv, ../rtl/gen/sr_wbs_regs_pkg.sv, ../rtl/sr_pkg.sv, ../rtl/gen/sr_clint_regs.sv, ../rtl/gen/sr_plic_regs.sv, ../rtl/gen/sr_uart_regs.sv, ../rtl/gen/sr_spi_regs.sv, ../rtl/gen/sr_i2c_regs.sv, ../rtl/gen/sr_gpio_regs.sv, ../rtl/gen/sr_timer_regs.sv, ../rtl/gen/sr_wdt_regs.sv, ../rtl/gen/sr_qspi_regs.sv, ../rtl/gen/sr_wbs_regs.sv, ../rtl/sr_clint.sv, ../rtl/sr_plic.sv, ../rtl/sr_uart.sv, ../rtl/sr_uart_fifo.sv, ../rtl/sr_spi.sv, ../rtl/sr_spi_fifo.sv, ../rtl/sr_i2c.sv, ../rtl/sr_gpio.sv, ../rtl/sr_timer.sv, ../rtl/sr_wdt.sv, ../rtl/sr_qspi.sv, ../rtl/sr_wbs.sv, ../rtl/sr_rvc.sv, ../rtl/sr_decode.sv, ../rtl/sr_add.sv, ../rtl/sr_alu.sv, ../rtl/sr_mul.sv, ../rtl/sr_regfile.sv, ../rtl/sr_div.sv, ../rtl/sr_mulseq.sv, ../rtl/sr_pmp.sv, ../rtl/sr_fetch.sv, ../rtl/sr_csr.sv, ../rtl/sr_core.sv, ../rtl/sr_tcm_if.sv, ../rtl/sr_bus.sv, ../rtl/sr_ahb2apb.sv, ../rtl/sr_bootrom.sv, ../rtl/sr_dtm.sv, ../rtl/sr_dm.sv, ../rtl/sr_wb2apb.sv, ../rtl/opensky_risc_top.sv]
+
+features:
+  - {id: F1,  name: RV32I base,            milestone: M1, priority: P1, desc: "all RV32I instructions; x0 hardwired; forwarding; load-use stall", tests: [arch_rv32i, dir_hazards]}
+  - {id: F2,  name: M extension,           milestone: M1, priority: P1, desc: "MUL / MULH / MULHSU / MULHU (2-cycle), DIV / DIVU / REM / REMU (iterative, early-out, divide by zero, overflow)", tests: [arch_rv32m, dir_muldiv]}
+  - {id: F3,  name: A extension,           milestone: M1, priority: P1, desc: "LR.W / SC.W with one reservation (32-byte granule), AMO*.W; fault on peripheral space", tests: [arch_rv32a, dir_atomics]}
+  - {id: F4,  name: C extension,           milestone: M1, priority: P1, desc: "16-bit encodings, misaligned 32-bit fetch across the aligner", tests: [arch_rv32c, dir_rvc_align]}
+  - {id: F5,  name: CSRs and traps,        milestone: M1, priority: P1, desc: "Zicsr, Zifencei, M / U modes, exceptions with mcause / mepc / mtval, mtvec direct + vectored, mret, misaligned load / store traps", tests: [arch_zicsr, arch_privilege, dir_traps]}
+  - {id: F6,  name: PMP,                   milestone: M2, priority: P1, desc: "8 regions, TOR / NA4 / NAPOT, G = 0, lock, fetch + load / store checks, access faults with mtval", tests: [arch_pmp, dir_pmp]}
+  - {id: F7,  name: counters,              milestone: M2, priority: P2, desc: "mcycle / minstret 64-bit, 4 HPM counters with mhpmevent, mcountinhibit, user counters gated by mcounteren", tests: [dir_counters]}
+  - {id: F8,  name: memory map and bus,    milestone: M1, priority: P1, desc: "ITCM / DTCM native port (P3: read data registered next to the macros — a TCM load takes 2 cycles, load-use 2; fetch sustains one word per cycle), boot ROM, AHB-Lite peripherals (P3: + 1 wait state), AHB error on unmapped addresses -> access faults", tests: [dir_memmap, sys_boot]}
+  - {id: F9,  name: interrupts,            milestone: M2, priority: P1, desc: "CLINT msip / mtime / mtimecmp, PLIC 16 sources x 7 priorities, threshold, claim / complete, MEI; <= 8 cycles to the handler in vectored mode (P3: RR stage + registered ITCM read data; P1: 6)", tests: [dir_clint, dir_plic, dir_irq_latency]}
+  - {id: F10, name: debug,                 milestone: M3, priority: P1, desc: "JTAG DTM + DMI CDC, halt / resume / step / reset-halt, abstract GPR + CSR access, 2-word program buffer, system bus access, 2 mcontrol triggers, ndmreset, dbg_disable", tests: [dir_debug_halt, dir_debug_abstract, dir_debug_sba, dir_debug_trigger]}
+  - {id: F11, name: QSPI XIP,              milestone: M2, priority: P1, desc: "execute from flash at 0x8000_0000 (single / dual / quad read), 4 x 16-byte prefetch buffer, controller registers", tests: [dir_qspi_xip, sys_boot]}
+  - {id: F12, name: UART,                  milestone: M2, priority: P2, desc: "16550-style subset, 8-byte FIFOs, baud divisor, interrupts", tests: [per_uart]}
+  - {id: F13, name: SPI master,            milestone: M2, priority: P2, desc: "modes 0-3, 8 / 16 / 32-bit frames, 4 chip selects, 8-entry FIFOs", tests: [per_spi]}
+  - {id: F14, name: I2C master,            milestone: M2, priority: P2, desc: "100 / 400 kHz, start / stop / ack, clock stretching", tests: [per_i2c]}
+  - {id: F15, name: GPIO and pin-mux,      milestone: M2, priority: P2, desc: "16 pins, direction, pulls, edge / level interrupts on pins 0-7, PWM on pins 14 / 15", tests: [per_gpio]}
+  - {id: F16, name: timers and PWM,        milestone: M2, priority: P2, desc: "2 x 32-bit counter, prescaler, compare match interrupt, PWM output", tests: [per_timer]}
+  - {id: F17, name: watchdog,              milestone: M2, priority: P2, desc: "32-bit, window mode, subsystem reset on expiry, reset-cause bit", tests: [per_wdt]}
+  - {id: F18, name: Wishbone loader,       milestone: M2, priority: P2, desc: "management SoC holds the core in reset, loads / reads the ITCM, releases the core, reads status", tests: [dir_wb_loader]}
+  - {id: F19, name: optional extensions,   milestone: M3, priority: P3, desc: "Zba / Zbb and Smepmp build parameters (default off): tested in a separate build", tests: [arch_zba_zbb, dir_smepmp]}

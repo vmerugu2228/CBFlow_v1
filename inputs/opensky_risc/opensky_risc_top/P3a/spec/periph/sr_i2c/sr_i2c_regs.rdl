@@ -1,0 +1,52 @@
+// =============================================================================
+// sr_i2c_regs — SR-E1 I2C0 master, APB4 slave, 32-bit registers.
+// Byte-level command interface: one CMD write runs
+//   [START] -> [write TXDATA + sample ack | read a byte + drive ack / nack] -> [STOP]
+// and sets STATUS.done when it is over.
+// =============================================================================
+addrmap sr_i2c_regs {
+    name = "SR-E1 I2C0 master registers";
+    desc = "CTRL, DIV, CMD, TXDATA, RXDATA, STATUS.";
+    littleendian = true;
+    default regwidth = 32;
+
+    reg {
+        name = "Control";
+        field { sw = rw; hw = r; desc = "1 = master enabled; 0 = both lines released, command aborted"; } enable[0:0] = 0;
+        field { sw = rw; hw = r; desc = "Interrupt enable: irq = ien & STATUS.done"; } ien[1:1] = 0;
+    } CTRL @ 0x00;
+
+    reg {
+        name = "Clock divider";
+        field { sw = rw; hw = r; desc = "SCL = clk / (4 x (div + 1))"; } div[15:0] = 0;
+    } DIV @ 0x04;
+
+    reg {
+        name = "Command (write only, single pulse)";
+        desc = "Accepted only with CTRL.enable = 1 and no command in progress. Reads 0.";
+        field { sw = w; hw = r; singlepulse; desc = "Generate a START (or repeated START) first"; } start[0:0] = 0;
+        field { sw = w; hw = r; singlepulse; desc = "Generate a STOP last"; } stop[1:1] = 0;
+        field { sw = w; hw = r; singlepulse; desc = "Read one byte into RXDATA, then drive ack (or nack)"; } read[2:2] = 0;
+        field { sw = w; hw = r; singlepulse; desc = "Write the TXDATA byte, then sample the ack into STATUS.rx_ack"; } write[3:3] = 0;
+        field { sw = w; hw = r; singlepulse; desc = "With read: 1 = answer the byte with nack, 0 = ack"; } nack[4:4] = 0;
+    } CMD @ 0x08;
+
+    reg {
+        name = "Transmit data";
+        field { sw = rw; hw = r; desc = "Byte to send (address + R/W or data), MSB first"; } data[7:0] = 0;
+    } TXDATA @ 0x0C;
+
+    reg {
+        name = "Receive data";
+        field { sw = r; hw = w; desc = "Last byte read"; } data[7:0];
+    } RXDATA @ 0x10;
+
+    reg {
+        name = "Status";
+        field { sw = r; hw = w; desc = "Bus busy: a START was seen on the bus and no STOP yet"; } busy[0:0];
+        field { sw = r; hw = w; desc = "Transfer in progress: a command is running"; } tip[1:1];
+        field { sw = r; hw = w; desc = "Ack bit received for the last byte written: 0 = acked, 1 = not acked"; } rx_ack[2:2];
+        field { sw = rw; hw = r; woclr; hwset; desc = "Arbitration lost (write 1 to clear)"; } arb_lost[3:3] = 0;
+        field { sw = rw; hw = r; woclr; hwset; desc = "Command done or arbitration lost (write 1 to clear); drives irq"; } done[4:4] = 0;
+    } STATUS @ 0x14;
+};

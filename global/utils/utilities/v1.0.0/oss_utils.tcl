@@ -900,7 +900,12 @@ proc oss_source_node {types} { return [cbflow_source_node $types] }
 # <design>.<ext>.
 proc oss_node_output {node file} {
     set _f "$::DIRS(run)/work/$::FLOW_TYPE/$node/outputs/$file"
-    if {![file exists $_f]} { error "upstream artefact not found: $_f (did $node complete?)" }
+    if {![file exists $_f]} {
+        if {[cbflow_node_bypassed $node]} {
+            error "upstream artefact not found: $_f ($node was bypassed and writes no outputs)"
+        }
+        error "upstream artefact not found: $_f (did $node complete?)"
+    }
     return $_f
 }
 
@@ -1833,14 +1838,16 @@ source "$::env(FLOW_DIR)/global/utils/utilities/$::env(UTILITIES_VERSION)/oss_ch
 
 # ── RTL filelists with include directories / defines (CBflow IP pool) ──
 # One entry per line: a source path, +incdir+<d>[+<d>], +define+<K>[=<V>], -I<d>, -D<K>[=<V>],
-# comments # / //. A plain filelist (paths only) reads as before: no incdirs / defines.
+# comments # / //; the comment `// cbflow: single_unit` = one compilation unit (slang /
+# yosys-slang --single-unit; other tools ignore it). A plain filelist (paths only) reads as before.
 # oss_filelist_read <f> -> dict {files {...} incdirs {...} defines {K V ...}}
 proc oss_filelist_read {f} {
     set _fh [open $f]; set _t [read $_fh]; close $_fh
     set _base [file dirname [file normalize $f]]
-    set _files {}; set _inc {}; set _def [dict create]
+    set _files {}; set _inc {}; set _def [dict create]; set _su 0
     foreach _l [split $_t \n] {
         set _l [string trim $_l]
+        if {[regexp {^//\s*cbflow:\s*single_unit\s*$} $_l]} { set _su 1; continue }
         if {$_l eq "" || [string match "#*" $_l] || [string match "//*" $_l]} continue
         foreach _tok [regexp -all -inline {\S+} $_l] {
             if {[string match "+incdir+*" $_tok]} {
@@ -1867,11 +1874,12 @@ proc oss_filelist_read {f} {
             }
         }
     }
-    return [dict create files $_files incdirs $_inc defines $_def]
+    return [dict create files $_files incdirs $_inc defines $_def single_unit $_su]
 }
 
 proc oss_filelist_write {f fl} {
     set _lines {}
+    if {[dict exists $fl single_unit] && [dict get $fl single_unit]} { lappend _lines "// cbflow: single_unit" }
     if {[llength [dict get $fl incdirs]]} { lappend _lines "+incdir+[join [dict get $fl incdirs] +]" }
     dict for {_k _v} [dict get $fl defines] { lappend _lines [expr {$_v eq "" ? "+define+$_k" : "+define+$_k=$_v"}] }
     oss_write_file $f "[join [concat $_lines [dict get $fl files]] \n]\n"
@@ -1881,6 +1889,9 @@ proc oss_filelist_write {f fl} {
 # tool = slang | yosys_slang | yosys_verilog | verilator
 proc oss_fl_args {fl tool} {
     set _out {}
+    if {[dict exists $fl single_unit] && [dict get $fl single_unit] && $tool in {slang yosys_slang}} {
+        lappend _out --single-unit
+    }
     foreach _d [dict get $fl incdirs] {
         switch -- $tool {
             slang - yosys_slang { lappend _out -I $_d }
@@ -1938,5 +1949,6 @@ proc oss_release_rtl {fl rel_dir out_f} {
     set _rel_inc [lmap _d [dict get $fl incdirs] {
         expr {[regexp {/ip_pool/} $_d] || [regexp {/rtl/ip/} $_d] ? "$rel_dir/rtl/[oss_release_rtl_relpath $_d]" : $_d}
     }]
-    oss_filelist_write $out_f [dict create files $_rel_files incdirs $_rel_inc defines [dict get $fl defines]]
+    oss_filelist_write $out_f [dict create files $_rel_files incdirs $_rel_inc defines [dict get $fl defines] \
+        single_unit [expr {[dict exists $fl single_unit] && [dict get $fl single_unit]}]]
 }

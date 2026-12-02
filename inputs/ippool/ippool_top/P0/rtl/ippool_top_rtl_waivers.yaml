@@ -1,0 +1,3 @@
+# ippool_top (ippool P0) lint waivers — none; pool IP findings are third-party (not counted)
+# rule / file globs; reason, owner, expires (YYYY-MM-DD) mandatory.
+waivers: []

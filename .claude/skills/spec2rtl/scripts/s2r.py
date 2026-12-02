@@ -510,6 +510,9 @@ def cmd_gate(a):
     MOUNTS.update({os.path.dirname(f) for f in ipf[:1]})
     q = ' '.join(shlex.quote(f) for f in files)
     va, sa, xa = ip_args(ipinc, ipdef, 'verilator'), ip_args(ipinc, ipdef, 'slang'), ip_args(ipinc, ipdef, 'sv2v')
+    if (json.load(open(os.path.join(a.work, 'spec.json'))).get('ips_resolved') or {}).get('single_unit') \
+            if os.path.exists(os.path.join(a.work, 'spec.json')) else False:
+        sa += ' --single-unit'          # OpenTitan prim / Ibex: assert macros visible across files
     res = {}
 
     def stage(name, ok, detail, lines=()):

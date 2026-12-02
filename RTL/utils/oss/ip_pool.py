@@ -13,6 +13,10 @@
 #   ip_pool.py audit (--filelist F | --spec S | --pool) [--bom out.json] [--require-qualified]
 #   ip_pool.py lint-meta                              schema + licence files + size checks
 #
+# Hard IPs (recipe `kind: hard`, category analog: layout macros with GDS / LEF / SPICE /
+# Verilog model / Liberty views) are vendored as views/<kind>/ and qualified by DRC / LVS /
+# model compile instead of lint / synth — see ip_pool_hard.py.
+#
 # Layout: ip_pool/<category>/<family>/<version>/{ip.yaml, LICENSE*, rtl/, qual/, spec/},
 # recipes/<family>.yaml (how to import), policy.yaml (licences), schema/*.json.
 # A family is one vendored upstream tree; its `provides` list holds the instantiable
@@ -30,6 +34,7 @@ import argparse
 import datetime
 import fnmatch
 import glob
+import gzip
 import json
 import os
 import re
@@ -43,6 +48,7 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from filelist import Filelist, read_filelist, write_filelist   # noqa: E402
+import ip_pool_hard as hard                                    # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))   # CBFLOW_ROOT
 POOL = os.environ.get('CBFLOW_IP_POOL', os.path.join(ROOT, 'ip_pool'))
@@ -100,8 +106,11 @@ _SEMVER = re.compile(r'(?:^|[^A-Za-z0-9])v?(\d+)(?:\.(\d+))?(?:\.(\d+))?')
 
 
 def vkey(v):
+    """semver tuple + commit date (0.0.0-<yyyymmdd>-g<sha> versions order by date)"""
     m = _SEMVER.search(v or '')
-    return tuple(int(x or 0) for x in m.groups()) if m else (-1, -1, -1)
+    sem = tuple(int(x or 0) for x in m.groups()) if m else (-1, -1, -1)
+    d = re.search(r'-(\d{8})-g[0-9a-f]+', v or '')
+    return sem + (int(d.group(1)) if d else 0,)
 
 
 def vmatch(v, constraint):
@@ -156,8 +165,9 @@ def latest_tag(url, pattern):
     return max(tags, key=vkey)
 
 
-def fetch(url, ref, dest):
-    """shallow checkout of one ref (tag, branch or sha) -> commit sha"""
+def fetch(url, ref, dest, submodules=False):
+    """shallow checkout of one ref (tag, branch or sha) -> commit sha (submodules: pinned
+    by the superproject, checked out recursively)"""
     os.makedirs(dest, exist_ok=True)
     git('init', '-q', cwd=dest)
     git('remote', 'add', 'origin', url, cwd=dest, check=False)
@@ -168,6 +178,8 @@ def fetch(url, ref, dest):
         git('checkout', '-q', ref, cwd=dest)
     else:
         git('checkout', '-q', 'FETCH_HEAD', cwd=dest)
+    if submodules:
+        git('submodule', 'update', '-q', '--init', '--recursive', '--depth', '1', cwd=dest)
     return git('rev-parse', 'HEAD', cwd=dest).strip()
 
 
@@ -208,6 +220,8 @@ def licence_check(root, files, pol):
         by.append('license-text')
     per_file = {}
     for f in files:
+        if f.lower().endswith(hard.BINARY):          # layout / images: no headers to read
+            continue
         try:
             head = ''.join(open(os.path.join(root, f), errors='replace').readlines()[:80])
         except OSError:
@@ -321,13 +335,17 @@ _PKG = re.compile(r'^\s*package\s+(?:automatic\s+|static\s+)?(\w+)', re.M)
 _IFC = re.compile(r'^\s*interface\s+(?:automatic\s+|static\s+)?(\w+)', re.M)
 
 
+_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/', re.S)
+
+
 def defined_units(root, files):
     mods, pkgs = [], []
     for f in files:
         if not f.endswith(SV_EXT):
             continue
-        t = re.sub(r'/\*.*?\*/', '', open(os.path.join(root, f), errors='replace').read(), flags=re.S)
-        t = re.sub(r'//[^\n]*', '', t)
+        # one pass, so a `//****` banner never opens a block comment (and `/* // */` is fine)
+        t = _COMMENT.sub(lambda m: m.group(0) if m.group(0)[0] == '"' else ' ',
+                         open(os.path.join(root, f), errors='replace').read())
         mods += _MOD.findall(t) + _IFC.findall(t)
         pkgs += _PKG.findall(t)
     return sorted(set(mods)), sorted(set(pkgs))
@@ -372,7 +390,8 @@ def catalog_rows(ips):
                          'top': p['top'], 'summary': p['summary'],
                          'keywords': p.get('keywords', []),
                          'protocols': [f'{x["protocol"]}:{x["role"]}' for x in p.get('protocols', [])],
-                         'area_um2': (qs.get('synth') or {}).get('area_um2'),
+                         'kind': d.get('kind', 'soft'),
+                         'area_um2': (qs.get('synth') or qs.get('macro') or {}).get('area_um2'),
                          'fmax_mhz': (qs.get('synth') or {}).get('fmax_mhz'),
                          'path': os.path.relpath(d['_dir'], POOL)})
     return rows
@@ -452,6 +471,9 @@ def cmd_import(a):
         die('\n'.join(errs))
     pol = policy()
     ref = a.ref or r['ref']
+    local = r['upstream'].startswith('local:')       # CBflow-authored IP inside this repo
+    if local and ref in ('latest-tag', 'head'):
+        die(f'{r["family"]}: a local (CBflow-authored) recipe needs an explicit version in ref')
     if ref == 'latest-tag':
         ref = latest_tag(r['upstream'], r.get('tag_pattern'))
         if not ref:
@@ -459,10 +481,23 @@ def cmd_import(a):
     os.makedirs(WORK, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix=f'{r["family"]}-', dir=WORK)
     try:
-        sha = fetch(r['upstream'], 'HEAD' if ref == 'head' else ref, tmp)
+        if local:
+            lsrc = os.path.join(ROOT, r['upstream'][len('local:'):])
+            if not os.path.isdir(lsrc):
+                die(f'local source {lsrc} not found')
+            shutil.rmtree(tmp)
+            shutil.copytree(lsrc, tmp)
+            rel = os.path.relpath(lsrc, ROOT)
+            if git('status', '--porcelain', '--', rel, cwd=ROOT).strip():
+                die(f'{rel} has uncommitted changes — commit the CBflow-authored IP first (the pool pins a commit)')
+            sha = git('log', '-1', '--format=%H', '--', rel, cwd=ROOT).strip()
+            if not sha:
+                die(f'{rel} is not committed')
+        else:
+            sha = fetch(r['upstream'], 'HEAD' if ref == 'head' else ref, tmp, bool(r.get('submodules')))
         src = os.path.join(tmp, r.get('subdir', '')) if r.get('subdir') else tmp
         # a commit-pinned version is named by the commit's date (re-imports land in the same dir)
-        cdate = git('log', '-1', '--format=%cs', sha, cwd=tmp).strip() or now()
+        cdate = git('log', '-1', '--format=%cs', sha, cwd=ROOT if local else tmp).strip() or now()
         version = norm_version(ref if ref != 'head' else '', sha, cdate)
         dest = os.path.join(POOL, r['category'], r['family'], version)
         if os.path.exists(dest):
@@ -470,6 +505,10 @@ def cmd_import(a):
             if old.get('status') == 'qualified' and not a.force:
                 die(f'{r["family"]} {version} is qualified (immutable); re-import needs --force')
             shutil.rmtree(dest)
+        if r.get('kind') == 'hard':
+            return import_hard(r, src, dest, ref, sha, version, pol)
+        if 'vendor_files' not in r:
+            die(f'{r["family"]}: a soft IP recipe needs vendor_files')
         vf = r['vendor_files']
         files = select_files(src, vf['include'], vf.get('exclude'))
         if not files:
@@ -492,6 +531,7 @@ def cmd_import(a):
         ffiles = [f for f in ffiles if not any(fnmatch.fnmatch(f, g) for g in fl.get('exclude', []))]
         incdirs = incdirs + [d for d in fl.get('incdirs', []) if d not in incdirs]
         defines = {**defines, **(fl.get('defines') or {})}
+        single_unit = bool(fl.get('single_unit'))
         missing = [f for f in ffiles if f not in files]
         if missing:
             die(f'filelist names files that are not vendored (add them to vendor_files): {missing[:6]}')
@@ -518,13 +558,15 @@ def cmd_import(a):
               'summary': r['summary'], 'language': r['language'],
               **({'generated': r['generated']} if r.get('generated') else {}),
               'filelist': {'incdirs': [f'rtl/{d}' for d in incdirs], 'defines': defines,
-                           'files': [f'rtl/{f}' for f in ffiles]},
+                           'files': [f'rtl/{f}' for f in ffiles],
+                           **({'single_unit': True} if single_unit else {})},
               'depends': r.get('depends', []),
               'provides': r['provides'], 'modules': mods, 'packages': pkgs,
               'silicon': r['silicon'], 'maturity': r.get('maturity', ''),
               'status': status, 'qualification': {}}
-        if problems:
-            ip['notes'] = 'import: ' + '; '.join(problems)
+        notes = [x for x in (r.get('notes'), 'import: ' + '; '.join(problems) if problems else None) if x]
+        if notes:
+            ip['notes'] = ' | '.join(notes)
         errs = validate(ip, 'ip.schema.json', 'ip.yaml')
         if errs:
             die('\n'.join(errs))
@@ -546,6 +588,94 @@ def cmd_import(a):
         print(f'  -> {os.path.relpath(dest, ROOT)}')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def import_hard(r, src, dest, ref, sha, version, pol):
+    """hard IP: vendor the views (views/<kind>/), licence check, cell presence per view"""
+    if not r.get('tech') or not r.get('views'):
+        die(f'{r["family"]}: a hard IP recipe needs tech and views')
+    try:
+        views = hard.collect_views(src, r, select_files)
+    except ValueError as e:
+        die(str(e))
+    files = sorted({f for v in views.values() for f in v})
+    if not files:
+        die('views matched nothing')
+    limit = pol.get('max_file_bytes_hard', pol['max_file_bytes'])
+
+    def landed(f):                                  # the size in the pool: .gds.gz is unpacked
+        p = os.path.join(src, f)
+        if f.endswith('.gds.gz'):
+            with gzip.open(p, 'rb') as fh:
+                return sum(len(c) for c in iter(lambda: fh.read(1 << 20), b''))
+        return os.path.getsize(p)
+    big = [f for f in files if landed(f) > limit]
+    if big:
+        die(f'view files larger than {limit} bytes: {big[:5]}')
+    spdx, lic_files, by, per_file, problems = licence_check(src, files, pol)
+    os.makedirs(dest)
+    try:
+        vviews = hard.vendor_views(src, dest, views)
+    except ValueError as e:
+        shutil.rmtree(dest)
+        die(str(e))
+    for f in lic_files:
+        shutil.copy2(os.path.join(src, f), os.path.join(dest, os.path.basename(f)))
+    # CBflow-authored views (e.g. a behavioural Verilog model upstream does not ship):
+    # files next to the recipe, copied with provenance `cbflow:`
+    for kind, fs in (r.get('cbflow_views') or {}).items():
+        d = os.path.join(dest, 'views', kind)
+        os.makedirs(d, exist_ok=True)
+        for f in fs:
+            sp = os.path.join(RECIPES, r['family'], f)
+            if not os.path.isfile(sp):
+                shutil.rmtree(dest)
+                die(f'cbflow_views: {sp} not found')
+            shutil.copy2(sp, os.path.join(d, os.path.basename(f)))
+            vviews.setdefault(kind, []).append(f'views/{kind}/{os.path.basename(f)}')
+            views.setdefault(kind, []).append(f'cbflow:recipes/{r["family"]}/{f}')
+    # GDS streamed from the Magic layout when upstream checks in only .mag (derived view)
+    derived = {}
+    if r.get('gds_from_mag'):
+        for p in r['provides']:
+            g = hard.gds_from_mag(dest, vviews, p['top'], oss_run, _q)
+            if g:
+                vviews.setdefault('gds', []).append(g)
+                derived[g] = 'magic gds write (from views/mag)'
+            else:
+                problems.append(f'gds_from_mag: Magic wrote no GDS for {p["top"]}')
+    vprob, mods = hard.check_views(dest, vviews, r['provides'])
+    problems += vprob
+    status = 'rejected' if any('denied' in p or 'not in the allow' in p or 'banner' in p or
+                               'no licence' in p for p in problems) else 'candidate'
+    ip = {'schema': 1, 'kind': 'hard', 'family': r['family'], 'version': version, 'category': r['category'],
+          'vendor': r['vendor'], 'tech': r['tech'],
+          'upstream': {'url': r['upstream'], 'ref': ref, 'commit': sha, 'fetched': now(),
+                       **({'subdir': r['subdir']} if r.get('subdir') else {})},
+          'license': {'spdx': spdx or 'UNKNOWN', 'files': [os.path.basename(f) for f in lic_files],
+                      'detected_by': by, **({'per_file': per_file} if per_file else {}),
+                      **({'note': r['license_note']} if r.get('license_note') else {})},
+          'summary': r['summary'], 'language': r['language'],
+          'views': vviews, 'views_upstream': views,
+          **({'views_derived': derived} if derived else {}),
+          # the behavioural model: what an RTL design simulates / black-boxes
+          'filelist': {'incdirs': [], 'defines': {}, 'files': vviews.get('verilog', [])},
+          'depends': r.get('depends', []),
+          'provides': r['provides'], 'modules': mods, 'packages': [],
+          'silicon': r['silicon'], 'maturity': r.get('maturity', ''),
+          'status': status, 'qualification': {}}
+    notes = [x for x in (r.get('notes'), 'import: ' + '; '.join(problems) if problems else None) if x]
+    if notes:
+        ip['notes'] = ' | '.join(notes)
+    errs = validate(ip, 'ip.schema.json', 'ip.yaml')
+    if errs:
+        die('\n'.join(errs))
+    dump_yaml(os.path.join(dest, 'ip.yaml'), ip)
+    print(f'import {r["family"]} {version} ({sha[:12]}): hard IP, views '
+          + ', '.join(f'{k} {len(v)}' for k, v in vviews.items()) + f', licence {spdx or "?"} -> status {status}')
+    for p in problems:
+        print(f'  PROBLEM: {p}')
+    print(f'  -> {os.path.relpath(dest, ROOT)}')
 
 
 def closure(names, ips=None):
@@ -588,7 +718,8 @@ def filelist_of(order):
         base = d['_dir']
         part = Filelist(files=[os.path.join(base, f) for f in d['filelist']['files']],
                         incdirs=[os.path.join(base, x) for x in d['filelist'].get('incdirs', [])],
-                        defines=dict(d['filelist'].get('defines') or {}))
+                        defines=dict(d['filelist'].get('defines') or {}),
+                        single_unit=bool(d['filelist'].get('single_unit')))
         fl.extend(part)
     return fl
 
@@ -731,6 +862,8 @@ def cmd_qualify(a):
     d = find_family(n, v, ips)
     if d['status'] == 'rejected':
         die(f'{d["family"]} {d["version"]} is rejected ({d.get("notes", "")})')
+    if d.get('kind') == 'hard':
+        return qualify_hard(d, a)
     order = closure([f'{d["family"]}@{d["version"]}'], ips)
     work = os.path.join(WORK, 'qual', d['family'], d['version'])
     os.makedirs(work, exist_ok=True)
@@ -767,6 +900,35 @@ def cmd_qualify(a):
     dump_yaml(path, ip)
     print(f'{d["family"]} {d["version"]}: status {ip["status"]}'
           + ('' if ok else '  (every function needs lint, synth and test pass)'))
+
+
+def qualify_hard(d, a):
+    work = os.path.join(WORK, 'qual', d['family'], d['version'])
+    qd = os.path.join(d['_dir'], 'qual')
+    os.makedirs(qd, exist_ok=True)
+    funcs = (d.get('qualification') or {}).get('functions', {})
+    for p in d['provides']:
+        if a.function and p['name'] != a.function:
+            continue
+        print(f'qualify {d["family"]} {d["version"]} :: {p["name"]} (hard cell {p["top"]})')
+        r = hard.qualify_cell(d, p, work, oss_run, _q, os.path.join(RECIPES, d['family']))
+        funcs[p['name']] = r
+        print(hard.summary_line(r))
+        for f in glob.glob(os.path.join(work, f'{p["name"]}_*')):
+            if f.endswith(('.log', '.rpt')):
+                txt = open(f, errors='replace').read().splitlines()
+                with open(os.path.join(qd, os.path.basename(f)), 'w') as fh:
+                    fh.write('\n'.join(txt[-60:]) + '\n')
+    ok = all(hard.cell_ok(funcs.get(p['name'], {}), bool(((p.get('qual') or {}).get('test') or {}).get('cmd')))
+             for p in d['provides'])
+    path = os.path.join(d['_dir'], 'ip.yaml')
+    ip = load_yaml(path)
+    ip['qualification'] = {'date': now(), 'functions': funcs}
+    if ip['status'] in ('candidate', 'qualified'):
+        ip['status'] = 'qualified' if ok else 'candidate'
+    dump_yaml(path, ip)
+    print(f'{d["family"]} {d["version"]}: status {ip["status"]}'
+          + ('' if ok else '  (every cell needs views, DRC, LVS and model pass)'))
 
 
 # ── maintenance ──────────────────────────────────────────────────────────────
@@ -848,8 +1010,14 @@ def cmd_lint_meta(a):
             if not os.path.exists(os.path.join(d['_dir'], f)):
                 errs.append(f'{rel}: filelist entry {f} missing')
         for p in glob.glob(os.path.join(d['_dir'], '**', '*'), recursive=True):
-            if os.path.isfile(p) and os.path.getsize(p) > pol['max_file_bytes']:
-                errs.append(f'{rel}: {os.path.relpath(p, d["_dir"])} larger than {pol["max_file_bytes"]} bytes')
+            lim = pol.get('max_file_bytes_hard', pol['max_file_bytes']) if d.get('kind') == 'hard' else pol['max_file_bytes']
+            if os.path.isfile(p) and os.path.getsize(p) > lim:
+                errs.append(f'{rel}: {os.path.relpath(p, d["_dir"])} larger than {lim} bytes')
+        if d.get('kind') == 'hard':
+            for k, fs in (d.get('views') or {}).items():
+                errs += [f'{rel}: view {f} missing' for f in fs if not os.path.exists(os.path.join(d['_dir'], f))]
+        elif not d['filelist']['files']:
+            errs.append(f'{rel}: empty filelist')
         if d['status'] != 'rejected':
             for i in spdx_ids(d['license']['spdx']):
                 if i not in pol['allow']:

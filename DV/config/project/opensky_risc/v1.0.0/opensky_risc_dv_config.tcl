@@ -12,5 +12,6 @@
 # every seed + coverage items 100 %) or waived. A key left out has no target.
 set project(dv,targets,M1) {pass_rate 100}
 set project(dv,targets,M2) {pass_rate 80 code_coverage 70 plan_coverage 60}
-set project(dv,targets,M3) {pass_rate 95 code_coverage 90 plan_coverage 90}
-set project(dv,targets,M4) {pass_rate 100 code_coverage 95 plan_coverage 100}
+# 2026-11-30 (user): the P3 goal is 80 % coverage at M4 / DV sign-off (was code 95 / plan 100)
+set project(dv,targets,M3) {pass_rate 95 code_coverage 70 plan_coverage 70}
+set project(dv,targets,M4) {pass_rate 100 code_coverage 80 plan_coverage 80}

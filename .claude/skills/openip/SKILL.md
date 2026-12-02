@@ -56,6 +56,11 @@ permissive 16550 UART beyond PULP apb_uart v0.2.3, no permissive CAN-FD / SD hos
   version (a new directory — qualified versions are immutable), re-qualify, compare ports /
   parameters / licence with the old version and report; move designs only on request.
 - **Audit**: `python3 $P audit --pool` (whole pool) or `--filelist` / `--spec` (one design).
+- **Hard (analog) IP**: recipe `kind: hard` with `tech` + `views` (reference.md "Hard IP");
+  write a behavioural Verilog model in `recipes/<family>/` (`cbflow_views`) when upstream has
+  none — from the datasheet / pinout, functional only, say so in `notes`. `qualify` runs views /
+  KLayout + Magic DRC / Netgen LVS / model compile. A DRC finding is never waived without the
+  user (rule + reason in `qual.drc_waive` and `notes`).
 
 ## Rules
 - Only permissive licences (policy.yaml); denied / unknown / ambiguous -> rejected, never

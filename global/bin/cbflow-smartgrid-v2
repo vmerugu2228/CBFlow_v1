@@ -1,0 +1,12 @@
+#!/bin/bash
+# SmartGrid v2 (preview) — separate server next to the classic SmartGrid.
+#   cbflow-smartgrid-v2 start|stop|restart|status --project <p>
+# The classic SmartGrid (cbflow smartgrid …) is not touched.
+_real="${BASH_SOURCE[0]}"
+while [ -L "$_real" ]; do
+    _dir="$(cd "$(dirname "$_real")" && pwd)"
+    _real="$(readlink "$_real")"
+    [[ "$_real" != /* ]] && _real="$_dir/$_real"
+done
+source "$(dirname "$_real")/_cbflow_paths.sh" "${BASH_SOURCE[0]}"
+exec python3 "$CBFLOW_GLOBAL_DIR/utils/project_dashboard/v2/server.py" "$@"

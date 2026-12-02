@@ -42,8 +42,17 @@ if os.environ.get('CBFLOW_OSS_PYTHON'):
 
 SCHEMA_VERSION = 1
 MBIST_ALGORITHMS = {'march_c_minus', 'march_c', 'march_b', 'mats_plus'}
-PROTOCOLS = {'valid_ready', 'apb4'}
+PROTOCOLS = {'valid_ready', 'apb4', 'axi4', 'axi4_lite', 'ahb_lite', 'custom'}
 APB4_SIGNALS = ['psel', 'penable', 'pwrite', 'pprot', 'paddr', 'pwdata', 'pstrb', 'pready', 'prdata', 'pslverr']
+# Bus signal sets checked by prefix like APB4 (the required core of each bus;
+# optional signals — ids, user, qos, region, lock, cache — may also exist)
+AXI4_LITE_SIGNALS = ['awvalid', 'awready', 'awaddr', 'awprot', 'wvalid', 'wready', 'wdata', 'wstrb',
+                     'bvalid', 'bready', 'bresp', 'arvalid', 'arready', 'araddr', 'arprot',
+                     'rvalid', 'rready', 'rdata', 'rresp']
+AXI4_SIGNALS = AXI4_LITE_SIGNALS + ['awlen', 'awsize', 'awburst', 'wlast', 'arlen', 'arsize', 'arburst', 'rlast']
+AHB_LITE_SIGNALS = ['haddr', 'htrans', 'hwrite', 'hsize', 'hburst', 'hprot', 'hwdata', 'hrdata', 'hready',
+                    'hresp']
+BUS_SIGNALS = {'axi4': AXI4_SIGNALS, 'axi4_lite': AXI4_LITE_SIGNALS, 'ahb_lite': AHB_LITE_SIGNALS}
 # IP-XACT logical names of the AMBA APB4 abstraction (ARM AMBA 4 APB4 rtl)
 APB4_LOGICAL = {'psel': 'PSELx', 'penable': 'PENABLE', 'pwrite': 'PWRITE', 'pprot': 'PPROT', 'paddr': 'PADDR',
                 'pwdata': 'PWDATA', 'pstrb': 'PSTRB', 'pready': 'PREADY', 'prdata': 'PRDATA', 'pslverr': 'PSLVERR'}
@@ -150,6 +159,20 @@ def cmd_check(a):
                 vin = ports[sig['valid']]['dir'] == 'in'
                 if (mode == 'slave') != vin:
                     errs.append(f'{ctx}: {mode} valid/ready — valid must be an {"input" if mode == "slave" else "output"}')
+        if proto in BUS_SIGNALS:
+            pre = need(itf, 'prefix', ctx, str) or ''
+            for sname in BUS_SIGNALS[proto]:
+                if f'{pre}{sname}' not in ports:
+                    errs.append(f'{ctx}: {proto} signal {pre}{sname} not a declared port')
+        if proto == 'custom':
+            # a protocol the schema does not model: its signals are listed and
+            # its cycle contract is described in uarch.md
+            sig = need(itf, 'signals', ctx, list) or []
+            for sname in sig:
+                if sname not in ports:
+                    errs.append(f'{ctx}.signals: port {sname} not declared')
+            if not itf.get('desc'):
+                warns.append(f'{ctx}: custom protocol without desc (describe its cycle contract in uarch.md)')
         if proto == 'apb4':
             pre = need(itf, 'prefix', ctx, str) or ''
             for sname in APB4_SIGNALS:
@@ -167,6 +190,20 @@ def cmd_check(a):
                     if regs_file:
                         errs.append('more than one register interface (one register block per spec)')
                     regs_file = rp
+    # parameters (optional): the elaborated parameter values of the block
+    # (reverse-engineered designs, ported IP); documented in uarch.md
+    _pn = set()
+    for i, prm in enumerate(s.get('parameters', []) or []):
+        ctx = f'parameters[{i}]'
+        if not isinstance(prm, dict):
+            errs.append(f'{ctx}: {{name, value, desc?}}')
+            continue
+        nm = need(prm, 'name', ctx, str)
+        if 'value' not in prm:
+            errs.append(f'{ctx}: missing value')
+        if nm in _pn:
+            errs.append(f'{ctx}: duplicate parameter {nm}')
+        _pn.add(nm)
     for p in ports.values():
         if p.get('interface') and p['interface'] not in {i.get('name') for i in s.get('interfaces', []) or []}:
             errs.append(f'port {p["name"]}: interface {p["interface"]} not declared')
@@ -652,7 +689,8 @@ def cmd_filelist(a):
         # pool IPs first (dependencies before users), with their include dirs / defines
         from filelist import Filelist, write_filelist
         write_filelist(a.output, Filelist(files=ipr['files'] + files + s['rtl']['sources'],
-                                          incdirs=ipr['incdirs'], defines=ipr['defines']))
+                                          incdirs=ipr['incdirs'], defines=ipr['defines'],
+                                          single_unit=bool(ipr.get('single_unit'))))
         print(f'filelist: {len(ipr["files"])} pool IP + {len(files) + len(s["rtl"]["sources"])} files '
               f'-> {a.output}', file=sys.stderr)
         return
@@ -713,7 +751,7 @@ def _check_ips(s, errs, warns):
             warns.append(f'ips: {d["family"]} {d["version"]} is a {d["status"]} (approved by allow_candidate)')
     fl = ip_pool.filelist_of(order)
     s['ips_resolved'] = {'files': fl.files, 'incdirs': fl.incdirs, 'defines': fl.defines,
-                         'bom': ip_pool.bom_of(order)}
+                         'single_unit': fl.single_unit, 'bom': ip_pool.bom_of(order)}
 
 
 def cmd_ports(a):

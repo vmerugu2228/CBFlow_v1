@@ -1,0 +1,112 @@
+# sr_spi — block specification (CBflow spec schema v1), SR-E1 peripheral SPI0 master
+spec_version: 1
+block: sr_spi
+version: "1.0"
+vendor: smartsocs.com
+library: opensky_risc
+description: >
+  SPI0 master behind an APB4 slave. Modes 0-3 (CTRL.cpol / cpha), 8 / 16 / 32-bit
+  frames, MSB or LSB first, 4 active-low chip selects, 8-entry TX and RX FIFOs,
+  SCK = clk / (2 x (DIV + 1)). With CTRL.enable = 1 each TX FIFO entry is sent as
+  one frame: csn[CTRL.cs] low, half an SCK period later the first SCK edge, 2 x
+  bits edges half a period apart, half a period after the last edge the chip
+  select is released (or kept low with CTRL.cs_hold) and stays high for at least
+  half a period before the next frame. The word captured on miso (2-flop
+  synchroniser) is pushed into the RX FIFO for every frame. irq = OR of
+  (IP & IE). Unmapped offsets read 0, ignore writes, never raise pslverr.
+
+clocks:
+  - name: clk_core
+    port: clk
+    period_ns: 20.0
+    uncertainty_ns: 0.25
+
+resets:
+  - name: rst
+    port: rst
+    active: high
+    synchronous: true
+
+ports:
+  - {name: clk,           dir: in,  width: 1,  desc: "50 MHz system clock"}
+  - {name: rst,           dir: in,  width: 1,  desc: "synchronous active-high reset"}
+  - {name: s_apb_psel,    dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_penable, dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pwrite,  dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pprot,   dir: in,  width: 3,  interface: csr}
+  - {name: s_apb_paddr,   dir: in,  width: 12, interface: csr, desc: "byte address inside the block"}
+  - {name: s_apb_pwdata,  dir: in,  width: 32, interface: csr}
+  - {name: s_apb_pstrb,   dir: in,  width: 4,  interface: csr}
+  - {name: s_apb_pready,  dir: out, width: 1,  interface: csr}
+  - {name: s_apb_prdata,  dir: out, width: 32, interface: csr}
+  - {name: s_apb_pslverr, dir: out, width: 1,  interface: csr}
+  - {name: irq,           dir: out, width: 1,  desc: "level interrupt = |(IP & IE)"}
+  - {name: sck,           dir: out, width: 1,  desc: "serial clock (idle = CTRL.cpol)"}
+  - {name: mosi,          dir: out, width: 1,  desc: "master out"}
+  - {name: miso,          dir: in,  width: 1,  desc: "master in (asynchronous pad input)"}
+  - {name: csn,           dir: out, width: 4,  desc: "chip selects, active low"}
+
+interfaces:
+  - name: csr
+    protocol: apb4
+    mode: slave
+    prefix: s_apb_
+    registers: sr_spi_regs.rdl
+    base_address: 0x0
+
+io_timing:
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_SR_SPI
+      elements: [.]
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+rtl:
+  top: sr_spi
+  language: systemverilog
+  sources: [../../../rtl/sr_spi_fifo.sv, ../../../rtl/sr_spi.sv]
+
+features:
+  - id: F1
+    name: register access
+    desc: "APB read / write of CTRL, DIV, IE; TXDATA write-only (reads 0); RXDATA / STATUS read-only; IP write-1-to-clear; reset values (STATUS 0x14 = both FIFOs empty, others 0); reserved bits read 0; unmapped offsets (0x1C and above) read 0, ignore writes, no pslverr"
+    priority: P1
+    milestone: M2
+    tests: [sr_spi_reg_reset_test, sr_spi_reg_access_test, sr_spi_unmapped_test]
+  - id: F2
+    name: frame transfer
+    desc: "one frame per TX FIFO entry: the low 8 / 16 / 32 bits of the word go out on mosi, MSB first (LSB first with CTRL.lsb_first); the bits sampled on miso are pushed into the RX FIFO right aligned with upper bits 0, first bit received = MSB (LSB with lsb_first). CTRL.frame 3 = 32 bits. CTRL.cpha / lsb_first / frame are latched at the start of each frame"
+    priority: P1
+    milestone: M2
+    tests: [sr_spi_frame8_test, sr_spi_frame16_test, sr_spi_frame32_test, sr_spi_lsb_first_test]
+  - id: F3
+    name: clock modes and rate
+    desc: "sck idles at CTRL.cpol while no chip select is asserted. cpha = 0: mosi valid from chip-select assertion, miso sampled on the leading (odd) edges, mosi changes on the trailing edges and holds the last bit after the last edge. cpha = 1: mosi changes on the leading edges, miso sampled on the trailing edges. SCK half period = DIV + 1 clk cycles (DIV 0 = 25 MHz). The miso value used for a sampling edge is the pin value one clk cycle after that edge leaves the block (before the next sck edge for every DIV)"
+    priority: P1
+    milestone: M2
+    tests: [sr_spi_mode0_test, sr_spi_mode1_test, sr_spi_mode2_test, sr_spi_mode3_test, sr_spi_div_test]
+  - id: F4
+    name: chip selects
+    desc: "csn idles 4'b1111; during a frame only csn[CTRL.cs] (latched when the chip select is asserted) is low. Chip select low to first sck edge and last sck edge to chip select high: at least half an SCK period. cs_hold = 0: csn returns high after every frame for at least half an SCK period. cs_hold = 1: csn stays low after the frame until the next frame (same chip select), or until cs_hold or enable is cleared"
+    priority: P1
+    milestone: M2
+    tests: [sr_spi_cs_select_test, sr_spi_cs_hold_test]
+  - id: F5
+    name: FIFOs and status
+    desc: "8-entry TX and RX FIFOs; a TXDATA write when full is dropped; an RXDATA read when empty returns 0 and pops nothing; STATUS.tx_full / tx_empty / rx_full / rx_empty; STATUS.busy = a frame is in progress (chip-select assertion to the end of the chip-select-high gap; not while a chip select is merely held between frames), or enable = 1 with a non-empty TX FIFO. enable = 0: frames stay queued, a frame in progress completes and the chip select is released"
+    priority: P1
+    milestone: M2
+    tests: [sr_spi_fifo_test, sr_spi_busy_test, sr_spi_disable_test]
+  - id: F6
+    name: interrupts
+    desc: "IP.tx_empty is set while enable = 1 and the TX FIFO is empty; IP.rx_avail while enable = 1 and the RX FIFO is not empty; IP.rx_ovf when a frame completes with the RX FIFO full (the new word is dropped). Bits are sticky; writing 1 clears a bit, and it is set again in the next cycle while its condition holds. irq = |(IP & IE)"
+    priority: P1
+    milestone: M2
+    tests: [sr_spi_irq_tx_empty_test, sr_spi_irq_rx_test, sr_spi_rx_overflow_test]

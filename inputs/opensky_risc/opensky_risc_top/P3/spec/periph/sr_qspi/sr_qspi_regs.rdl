@@ -1,0 +1,53 @@
+// =============================================================================
+// sr_qspi_regs — SR-E1 QSPI flash controller (XIP + manual mode), APB4 slave,
+// 32-bit registers.
+// =============================================================================
+addrmap sr_qspi_regs {
+    name = "SR-E1 QSPI flash controller registers";
+    desc = "XIP read configuration, SCK divider, status, interrupt and manual byte transfers.";
+    littleendian = true;
+    default regwidth = 32;
+
+    reg {
+        name = "Control";
+        desc = "Any write to this register invalidates the XIP prefetch buffer.";
+        field { sw = rw; hw = r; swmod; desc = "XIP enable: 1 = the AHB XIP port reads the flash, manual transfers are off; 0 = XIP accesses get an AHB error, manual transfers are possible (reset 1)"; } xip_en[0:0] = 1;
+        field { sw = rw; hw = r; swmod; desc = "XIP line mode: 0 = single (command, address, data on one line), 1 = dual output (command, address single; data on io[1:0]), 2 = quad (command single; data on io[3:0]; address per addr4); 3 = as 2"; } mode[2:1] = 0;
+        field { sw = rw; hw = r; swmod; desc = "Dummy SCK cycles between address and data (0-15). With a 4-line address the first two are driven as mode bits 0xFF"; } dummy[7:4] = 0;
+        field { sw = rw; hw = r; swmod; desc = "XIP read command byte (reset 0x03)"; } cmd[15:8] = 0x03;
+        field { sw = rw; hw = r; swmod; desc = "1 = send the address on 4 lines (quad I/O read; only with mode = 2), 0 = on one line"; } addr4[16:16] = 0;
+    } CTRL @ 0x00;
+
+    reg {
+        name = "SCK divider";
+        field { sw = rw; hw = r; desc = "SCK = clk / (2 x (div + 1)); reset 0 = 25 MHz"; } div[7:0] = 0;
+    } DIV @ 0x04;
+
+    reg {
+        name = "Status";
+        field { sw = r; hw = w; desc = "A flash transfer is in progress (manual byte being shifted, or an XIP line being read)"; } busy[0:0];
+        field { sw = r; hw = w; desc = "The last XIP read access was answered from the prefetch buffer (hit); 0 after a miss (reset 0)"; } hit[1:1];
+    } STATUS @ 0x08;
+
+    reg {
+        name = "Interrupt enable";
+        field { sw = rw; hw = r; desc = "Enable the manual-transfer-done interrupt"; } done[0:0] = 0;
+    } IE @ 0x0C;
+
+    reg {
+        name = "Interrupt pending";
+        field { sw = rw; hw = r; woclr; hwset; precedence = hw; desc = "Manual transfer done: set when a manual byte has been shifted; write 1 to clear"; } done[0:0] = 0;
+    } IP @ 0x10;
+
+    reg {
+        name = "Manual transfer";
+        field { sw = rw; hw = r; desc = "Byte to shift out on io[0], MSB first"; } tx[7:0] = 0;
+        field { sw = rw; hw = r; singlepulse; desc = "Write 1: shift one byte (only with CTRL.xip_en = 0 and STATUS.busy = 0; ignored otherwise). Reads 0"; } start[8:8] = 0;
+        field { sw = rw; hw = r; desc = "Keep CS: 1 = csn stays low after the byte, 0 = csn goes high after the byte"; } keep_cs[9:9] = 0;
+    } MANUAL @ 0x14;
+
+    reg {
+        name = "Manual receive data";
+        field { sw = r; hw = w; we; desc = "Byte captured from io[1] during the last manual transfer"; } rx[7:0] = 0;
+    } MANUAL_RX @ 0x18;
+};

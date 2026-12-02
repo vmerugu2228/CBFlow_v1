@@ -1,0 +1,13 @@
+# sr_timer — implementation decisions (where uarch.md section 9 was not precise)
+- The two timers are a 2-element register-file array T[0] @ 0x00, T[1] @ 0x20 (same offsets as the uarch table); hwif paths `T[n].<REG>.<field>`.
+- Prescaler: a 16-bit counter per timer, held at 0 while CTRL.enable = 0; a count tick when it equals PRESCALE, so the first tick comes PRESCALE + 1 clock cycles after the enable takes effect and then every PRESCALE + 1 cycles. A PRESCALE change takes effect at once (lowering it below the running prescale count makes that count run to 0xFFFF and wrap first).
+- Wrap: on the tick where COUNT == RELOAD, COUNT goes to 0 and IP.wrap is set (period RELOAD + 1 ticks). Equality only: a COUNT written above RELOAD counts on and overflows at 2^32 without IP.wrap.
+- One-shot: the wrap tick also clears CTRL.enable (hwclr); COUNT stays 0, the other CTRL bits keep their values. A software CTRL write in that same cycle wins over the hardware clear.
+- Compare: IP.cmp is set on a tick where COUNT (the value before that tick's update) == CMP; so with CMP == RELOAD both bits set on the same tick, and CMP > RELOAD never matches.
+- IP bits are sticky W1C; a hardware set in the same cycle as the clearing write wins (the event is not lost). Writing 1 does not set a bit.
+- COUNT is writable at any time, also while running; a software write wins over a tick in the same cycle (the cmp / wrap flags of that tick are still evaluated on the old COUNT). The prescale counter is not affected by a COUNT write.
+- COUNT holds its value while disabled; enabling does not clear it.
+- pwm_o[n] = CTRL.pwm_en & (COUNT < CMP), combinational from the register flops, independent of CTRL.enable (a stopped timer keeps its PWM level). CMP = 0 gives 0 %, CMP > RELOAD gives 100 %.
+- irq[n] = CTRL.irq_en & (IP.cmp | IP.wrap); IP is set whatever irq_en says.
+- Reset values are all 0, so an enabled timer with RELOAD = 0 wraps on every tick (COUNT stays 0, IP.wrap sets; with CMP = 0 IP.cmp too).
+- Offsets 0x18, 0x1C, 0x38-0xFFC have no register: read 0, writes ignored, pslverr 0 (address bits [11:6] decoded in sr_timer.sv; the generated block sees paddr[5:0]).

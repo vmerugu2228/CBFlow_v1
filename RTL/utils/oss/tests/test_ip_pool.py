@@ -108,6 +108,15 @@ class Filelists(unittest.TestCase):
         self.assertEqual((p.files, p.incdirs, p.defines), ([f'{d}/a.sv', f'{d}/b.sv'], [], {}))
         self.assertEqual(fl.args('verilator')[:1], [f'-I{d}/inc'])
 
+    def test_single_unit(self):
+        d = tempfile.mkdtemp()
+        write_filelist(os.path.join(d, 's.f'), Filelist(files=[f'{d}/a.sv'], single_unit=True))
+        back = read_filelist(os.path.join(d, 's.f'))
+        self.assertTrue(back.single_unit)
+        self.assertIn('--single-unit', back.args('slang'))
+        self.assertNotIn('--single-unit', back.args('verilator'))
+        self.assertTrue(Filelist().extend(back).single_unit)
+
 
 class Resolve(unittest.TestCase):
     def ip(self, fam, ver, deps=(), mods=()):

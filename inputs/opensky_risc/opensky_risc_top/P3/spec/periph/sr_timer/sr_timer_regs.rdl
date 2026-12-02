@@ -1,0 +1,51 @@
+// =============================================================================
+// sr_timer_regs — register map of the SR-E1 timer / PWM block (uarch.md
+// section 9). APB4 slave, 32-bit registers. Two identical timers:
+// T[0] at 0x00, T[1] at 0x20.
+// =============================================================================
+addrmap sr_timer_regs {
+    name = "SR-E1 timer / PWM registers";
+    desc = "APB register block of sr_timer: two identical 32-bit timers with prescaler, compare match and PWM output.";
+    littleendian = true;
+    default regwidth = 32;
+
+    regfile timer_t {
+        name = "Timer";
+        reg {
+            name = "Control";
+            field { sw = rw; hw = r; hwclr; desc = "Counter enable. Cleared by hardware at the wrap of a one-shot run"; } enable[0:0] = 0;
+            field { sw = rw; hw = r; desc = "One-shot: at the wrap the counter stops (enable is cleared) instead of continuing"; } oneshot[1:1] = 0;
+            field { sw = rw; hw = r; desc = "PWM enable: pwm_o = pwm_en & (COUNT < CMP)"; } pwm_en[2:2] = 0;
+            field { sw = rw; hw = r; desc = "Interrupt enable: irq = irq_en & (IP != 0)"; } irq_en[3:3] = 0;
+        } CTRL @ 0x00;
+
+        reg {
+            name = "Prescaler";
+            field { sw = rw; hw = r; desc = "Count rate = clk / (PRESCALE + 1)"; } div[15:0] = 0;
+        } PRESCALE @ 0x04;
+
+        reg {
+            name = "Counter";
+            field { sw = rw; hw = rw; we; desc = "Up counter. Software writes take effect at once and win over a count tick in the same cycle"; } value[31:0] = 0;
+        } COUNT @ 0x08;
+
+        reg {
+            name = "Reload (period)";
+            field { sw = rw; hw = r; desc = "The counter goes back to 0 at the count tick on which COUNT == RELOAD (period RELOAD + 1 ticks)"; } value[31:0] = 0;
+        } RELOAD @ 0x0C;
+
+        reg {
+            name = "Compare";
+            field { sw = rw; hw = r; desc = "PWM high while COUNT < CMP; a count tick with COUNT == CMP sets IP.cmp"; } value[31:0] = 0;
+        } CMP @ 0x10;
+
+        reg {
+            name = "Interrupt pending";
+            default precedence = hw;
+            field { sw = rw; hw = r; woclr; hwset; desc = "Compare match (write 1 to clear; a new event in the same cycle wins)"; } cmp[0:0] = 0;
+            field { sw = rw; hw = r; woclr; hwset; desc = "Wrap (write 1 to clear; a new event in the same cycle wins)"; } wrap[1:1] = 0;
+        } IP @ 0x14;
+    };
+
+    timer_t T[2] @ 0x00 += 0x20;
+};

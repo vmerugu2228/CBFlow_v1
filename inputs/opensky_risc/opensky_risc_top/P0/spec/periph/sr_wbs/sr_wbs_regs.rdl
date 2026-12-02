@@ -1,0 +1,37 @@
+// =============================================================================
+// sr_wbs_regs — SR-E1 management slave (control / status + ITCM loader),
+// APB4 slave, 32-bit registers.
+// ITCM_DATA is an external register: an access has a side effect (a loader
+// request on the ld_* port and an address increment) and a read needs one wait
+// state; sr_wbs answers the request, the register block only decodes it.
+// =============================================================================
+addrmap sr_wbs_regs {
+    name = "SR-E1 management slave registers";
+    desc = "Core reset hold, core status and the ITCM loader window.";
+    littleendian = true;
+    default regwidth = 32;
+
+    reg {
+        name = "Control";
+        field { sw = rw; hw = r; desc = "Core reset hold: 1 = the core is held in reset and the ITCM loader is enabled (reset 0: the core boots by itself)"; } hold[0:0] = 0;
+    } CTRL @ 0x00;
+
+    reg {
+        name = "Status";
+        field { sw = r; hw = w; desc = "Core is in reset (live)"; } core_reset[0:0];
+        field { sw = r; hw = w; desc = "Core halted in debug mode (live)"; } halted[1:1];
+        field { sw = r; hw = w; desc = "Watchdog reset seen (live value of the watchdog reset-cause flag)"; } wdt[2:2];
+        field { sw = r; hw = w; desc = "Core waiting in WFI (live)"; } wfi[3:3];
+    } STATUS @ 0x04;
+
+    reg {
+        name = "ITCM loader address";
+        field { sw = rw; hw = rw; we; desc = "ITCM word address (byte address bits [12:2]) of the next ITCM_DATA access; increments by one word after each ITCM_DATA access with CTRL.hold = 1, wraps after word 2047"; } addr[12:2] = 0;
+    } ITCM_ADDR @ 0x08;
+
+    external reg {
+        name = "ITCM loader data";
+        desc = "With CTRL.hold = 1: a write stores the word at ITCM_ADDR, a read returns the word at ITCM_ADDR (one wait state); both then increment ITCM_ADDR. With CTRL.hold = 0: writes are ignored, reads return 0.";
+        field { sw = rw; hw = rw; desc = "ITCM word"; } data[31:0];
+    } ITCM_DATA @ 0x0C;
+};

@@ -1,0 +1,67 @@
+# =============================================================================
+# ipq_common_cells_fifo_v3 — block specification (CBflow spec schema v1), ippool P0
+# IP-pool qualification block: common_cells fifo_v3, 32 entries x 8 bit.
+# =============================================================================
+spec_version: 1
+block: ipq_common_cells_fifo_v3
+version: "1.0"
+vendor: smartsocs.com
+library: ippool
+description: >
+  Qualification block of the CBflow IP pool: pool IP common_cells fifo_v3
+  (synchronous FIFO, 32 x 8 bit, no fall-through) behind flat ports.
+
+clocks:
+  - name: core_clock
+    port: clk_i
+    period_ns: 10.0
+    uncertainty_ns: 0.25
+
+resets:
+  - name: reset
+    port: rst_ni
+    active: low
+    synchronous: false
+
+ports:
+  - {name: clk_i,      dir: in,  width: 1, desc: "clock"}
+  - {name: rst_ni,     dir: in,  width: 1, desc: "asynchronous active-low reset"}
+  - {name: flush_i,    dir: in,  width: 1, desc: "empty the FIFO"}
+  - {name: testmode_i, dir: in,  width: 1, desc: "test mode (bypasses clock gating)"}
+  - {name: full_o,     dir: out, width: 1}
+  - {name: empty_o,    dir: out, width: 1}
+  - {name: usage_o,    dir: out, width: 5, desc: "fill level"}
+  - {name: data_i,     dir: in,  width: 8}
+  - {name: push_i,     dir: in,  width: 1}
+  - {name: data_o,     dir: out, width: 8}
+  - {name: pop_i,      dir: in,  width: 1}
+
+io_timing:                         # SDC: % of the clock period
+  input_delay_pct: 10
+  output_delay_pct: 10
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_IPQ
+      elements: [.]                # the whole block
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+rtl:
+  top: ipq_common_cells_fifo_v3
+  language: systemverilog
+  sources: [../rtl/ipq_common_cells_fifo_v3.sv]
+
+ips:
+  - {inst: u_fifo, ip: fifo_v3, version: ">=1.40", params: {DATA_WIDTH: 8, DEPTH: 32, FALL_THROUGH: 0}}
+
+features:
+  - id: F1
+    name: fifo order
+    desc: "data pops in push order; full / empty / usage track the fill level; flush empties"
+    priority: P1
+    milestone: M1
+    tests: [fifo_order_test]

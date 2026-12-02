@@ -1,0 +1,20 @@
+# sr_plic — implementation decisions (where uarch.md section 7 / the brief was not precise)
+- Register names: PRIORITY[0..15] at 0x000004 + 4*i = priority of source i+1 (offset = 4 * source id), PENDING 0x001000, ENABLE 0x002000, THRESHOLD 0x200000, CLAIM 0x200004 (claim on read, complete on write); one context (hart 0 M-mode), other contexts unmapped.
+- Port `src` is declared `[16:1]` in the RTL (index = source id); the block spec schema has no lsb, so the spec / generated SVA / formal harness list it as 16 bits wide (`[15:0]`, bit i = source i+1).
+- Pending is sticky (RISC-V PLIC gateway): it sets on a clock edge where src[n] = 1 and source n is not in service, and stays set after src[n] falls until it is claimed; there is no other way to clear it (writes to PENDING are ignored, read-only).
+- The gateway and pending bit do not depend on enable, priority or threshold: a disabled or priority-0 source still shows in PENDING, it just never raises irq_mei and cannot be claimed.
+- Claim ignores the threshold (RISC-V PLIC: the claim returns the highest-priority pending enabled interrupt even if it is not above the threshold); only irq_mei uses it, with a strict compare (priority > threshold), so threshold 7 masks everything and threshold 0 passes every non-zero priority.
+- Tie between equal priorities: lowest source id wins; priority 0 = never interrupts, never claimed.
+- A claim that returns 0 has no side effect. Claims may nest: a claim is not blocked by other sources being in service and no priority stack is kept (software uses the threshold for preemption control).
+- Claim with a source whose input has already dropped still returns it (the pending bit is latched).
+- In the claim cycle the pending clear wins over the gateway set, and in-service is set on the same edge, so a still-high input cannot re-pend before completion.
+- Complete: id = written data with non-strobed bytes taken as 0; accepted only if 1 <= id <= 16, the source is in service and its enable bit is set at the time of the write; otherwise silently ignored (no error). The written value is not stored; the register always reads as a claim.
+- A source disabled while in service stays in service (masked) until it is re-enabled and completed: this is the brief's "ignored if not enabled" rule, taken literally from the PLIC spec.
+- After a complete, in-service clears on the edge ending the write, the pending bit sets on the next edge if the input is high, irq_mei one edge after that (two-flop path from complete to pending, three to irq_mei).
+- irq_mei is one flop after the pending / enable / priority / threshold state; reset value 0; it drops one cycle after the last qualifying pending bit is claimed (it does not wait for the complete).
+- A source asserted for a single clk cycle is captured (the gateway samples every cycle; inputs are assumed synchronous, no synchroniser inside the block).
+- Claim / complete is a PeakRDL `external` register: one request pulse per APB access acknowledged in the same cycle, so the side effect happens exactly once however long psel / penable are held; observed zero wait states for every access.
+- A read with any pprot / pstrb value claims (pprot ignored; no privilege check).
+- PRIORITY bits 31:3, THRESHOLD bits 31:3, ENABLE / PENDING bits 31:17 and bit 0 read 0 and ignore writes; unmapped offsets (source 0 priority at 0x000000, priorities above source 16, other contexts) read 0, ignore writes, never raise pslverr.
+- paddr[1:0] are ignored: the system's AHB-to-APB bridge always presents a word-aligned paddr, with the byte lanes on pstrb (periph_conv.md).
+- The uarch 11 assertion "a claimed source stays masked until completed" is in the RTL under `ifdef FORMAL` as the invariant (pending & in-service) == 0, because the generated SVA module only sees the ports.

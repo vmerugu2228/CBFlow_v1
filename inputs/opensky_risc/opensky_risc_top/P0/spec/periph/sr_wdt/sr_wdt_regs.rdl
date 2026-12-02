@@ -1,0 +1,47 @@
+// =============================================================================
+// sr_wdt_regs — register map of the SR-E1 watchdog (uarch.md section 9)
+// APB4 slave, 32-bit registers.
+// =============================================================================
+addrmap sr_wdt_regs {
+    name = "SR-E1 watchdog registers";
+    desc = "APB register block of sr_wdt: 32-bit down counter, key-protected configuration, window mode, early interrupt, sticky reset cause.";
+    littleendian = true;
+    default regwidth = 32;
+
+    reg {
+        name = "Control";
+        desc = "Writable only by the first write after KEY = 0x5AFE_C0DE (the write is ignored otherwise).";
+        field { sw = rw; hw = r; swwe; swmod; desc = "Watchdog enable: COUNT counts down, expiry at COUNT == 0"; } enable[0:0] = 0;
+        field { sw = rw; hw = r; swwe; desc = "Window mode: a kick while COUNT > WINDOW is a violation (reset at once)"; } window_en[1:1] = 0;
+        field { sw = rw; hw = r; swwe; desc = "Interrupt before reset: irq while COUNT < LOAD / 2"; } irq_en[2:2] = 0;
+    } CTRL @ 0x00;
+
+    reg {
+        name = "Load (timeout)";
+        desc = "Writable only by the first write after KEY = 0x5AFE_C0DE.";
+        field { sw = rw; hw = r; swwe; swmod; desc = "Timeout in clk cycles: COUNT is loaded from it while disabled and on a kick"; } value[31:0] = 0;
+    } LOAD @ 0x04;
+
+    reg {
+        name = "Window";
+        desc = "Writable only by the first write after KEY = 0x5AFE_C0DE.";
+        field { sw = rw; hw = r; swwe; swmod; desc = "Window mode: kicks are legal only while COUNT <= WINDOW"; } value[31:0] = 0;
+    } WINDOW @ 0x08;
+
+    reg {
+        name = "Counter";
+        field { sw = r; hw = w; desc = "Down counter"; } value[31:0];
+    } COUNT @ 0x0C;
+
+    external reg {
+        name = "Key";
+        desc = "Write-only command register, no storage (reads 0). A full 32-bit write of 0x5AFE_C0DE unlocks CTRL / LOAD / WINDOW for one write; a full 32-bit write of 0xFEED_D060 kicks the watchdog (COUNT reloads from LOAD). Other values and partial (byte-strobed) writes have no effect.";
+        field { sw = w; hw = r; desc = "Key value"; } key[31:0];
+    } KEY @ 0x10;
+
+    external reg {
+        name = "Status";
+        desc = "Reset cause. Kept through rst (which includes the watchdog's own reset); cleared only by por or by writing 1.";
+        field { sw = rw; hw = rw; woclr; desc = "The watchdog expired (or a window violation happened) since por / the last clear; write 1 to clear"; } wdt_reset[0:0] = 0;
+    } STATUS @ 0x14;
+};

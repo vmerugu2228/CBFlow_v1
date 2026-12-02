@@ -1,0 +1,62 @@
+// =============================================================================
+// sr_spi_regs — SR-E1 SPI0 master, APB4 slave, 32-bit registers.
+// A TXDATA write pushes one frame into the 8-entry TX FIFO; every frame sent
+// pushes the word captured on miso into the 8-entry RX FIFO; an RXDATA read pops.
+// =============================================================================
+addrmap sr_spi_regs {
+    name = "SR-E1 SPI0 master registers";
+    desc = "CTRL, DIV, TXDATA, RXDATA, STATUS, IE, IP.";
+    littleendian = true;
+    default regwidth = 32;
+
+    reg {
+        name = "Control";
+        field { sw = rw; hw = r; desc = "1 = frames in the TX FIFO are sent; 0 = no new frame starts"; } enable[0:0] = 0;
+        field { sw = rw; hw = r; desc = "Clock polarity: idle level of sck"; } cpol[1:1] = 0;
+        field { sw = rw; hw = r; desc = "Clock phase: 0 = sample on the leading edge, 1 = on the trailing edge"; } cpha[2:2] = 0;
+        field { sw = rw; hw = r; desc = "1 = LSB first, 0 = MSB first"; } lsb_first[3:3] = 0;
+        field { sw = rw; hw = r; desc = "Frame length: 0 = 8, 1 = 16, 2 = 32 bits (3 = 32)"; } frame[5:4] = 0;
+        field { sw = rw; hw = r; desc = "Chip select used: csn[cs]"; } cs[9:8] = 0;
+        field { sw = rw; hw = r; desc = "1 = keep the chip select asserted between frames"; } cs_hold[10:10] = 0;
+    } CTRL @ 0x00;
+
+    reg {
+        name = "Clock divider";
+        field { sw = rw; hw = r; desc = "SCK = clk / (2 x (div + 1))"; } div[15:0] = 0;
+    } DIV @ 0x04;
+
+    reg {
+        name = "Transmit data";
+        desc = "Each write pushes one frame (low 8 / 16 / 32 bits) into the TX FIFO; dropped when full. Reads 0.";
+        field { sw = w; hw = r; swmod; desc = "Frame to send"; } data[31:0] = 0;
+    } TXDATA @ 0x08;
+
+    reg {
+        name = "Receive data";
+        desc = "Oldest received frame, right aligned, upper bits 0; a read pops the RX FIFO. 0 when empty.";
+        field { sw = r; hw = w; swacc; desc = "Received frame"; } data[31:0];
+    } RXDATA @ 0x0C;
+
+    reg {
+        name = "Status";
+        field { sw = r; hw = w; desc = "A frame is on the wire, or enabled with frames waiting in the TX FIFO"; } busy[0:0];
+        field { sw = r; hw = w; desc = "TX FIFO full (8)"; } tx_full[1:1];
+        field { sw = r; hw = w; desc = "TX FIFO empty (reset 1)"; } tx_empty[2:2];
+        field { sw = r; hw = w; desc = "RX FIFO full (8)"; } rx_full[3:3];
+        field { sw = r; hw = w; desc = "RX FIFO empty (reset 1)"; } rx_empty[4:4];
+    } STATUS @ 0x10;
+
+    reg {
+        name = "Interrupt enable";
+        field { sw = rw; hw = r; desc = "Enable IP.tx_empty"; } tx_empty[0:0] = 0;
+        field { sw = rw; hw = r; desc = "Enable IP.rx_avail"; } rx_avail[1:1] = 0;
+        field { sw = rw; hw = r; desc = "Enable IP.rx_ovf"; } rx_ovf[2:2] = 0;
+    } IE @ 0x14;
+
+    reg {
+        name = "Interrupt pending (write 1 to clear)";
+        field { sw = rw; hw = r; woclr; hwset; desc = "Set while CTRL.enable = 1 and the TX FIFO is empty"; } tx_empty[0:0] = 0;
+        field { sw = rw; hw = r; woclr; hwset; desc = "Set while CTRL.enable = 1 and the RX FIFO is not empty"; } rx_avail[1:1] = 0;
+        field { sw = rw; hw = r; woclr; hwset; desc = "Set when a frame completes with the RX FIFO full (the received word is lost)"; } rx_ovf[2:2] = 0;
+    } IP @ 0x18;
+};

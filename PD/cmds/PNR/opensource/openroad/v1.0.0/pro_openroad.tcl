@@ -161,6 +161,13 @@ flow_proc repair_timing {
         -congestion_iterations [dict get $_r congestion_iterations] \
         -critical_nets_percentage [dict get $_r critical_nets_percentage] \
         -congestion_report_file "$::REPORTS_DIR/pro_congestion.rpt"
+    # antennas: the block is re-routed from scratch, so diodes / jumpers again (as route)
+    if {[is_true [oss_get pnr oss,antenna,repair]]} {
+        oss_report "$::REPORTS_DIR/pro_repair_antennas.rpt" repair_antennas [oss_trk diode_cell] \
+            -iterations [oss_get pnr oss,antenna,iterations] -ratio_margin [oss_get pnr oss,antenna,ratio_margin]
+        detailed_placement -max_displacement [oss_get pnr oss,place,max_displacement]
+    }
+    estimate_parasitics -global_routing
     detailed_route -output_drc "$::REPORTS_DIR/pro_route_drc.rpt" -verbose 1 \
         -droute_end_iter [dict get $_r droute_end_iter]
     oss_report "$::REPORTS_DIR/pro_antennas.rpt" check_antennas -report_violating_nets

@@ -1,0 +1,62 @@
+// =============================================================================
+// sr_uart_regs — SR-E1 UART0 (16550-style subset), APB4 slave, 32-bit registers.
+// Offsets 0x00 / 0x04 are banked by LCR.dlab (16550):
+//   0x00  dlab = 0: read RBR (pops the RX FIFO), write THR (pushes the TX FIFO)
+//         dlab = 1: DLL (divisor low byte,  read / write, reset 0x01)
+//   0x04  dlab = 0: IER ([0] erbfi, [1] etbei, [2] elsi; [7:3] read 0)
+//         dlab = 1: DLM (divisor high byte, read / write, reset 0x00)
+// 0x08 reads IIR and writes FCR (two registers at one offset).
+// The banked offsets and FCR are external registers: their storage (IER, DLL,
+// DLM, FCR, FIFOs) is in sr_uart, the register block only decodes the access.
+// =============================================================================
+addrmap sr_uart_regs {
+    name = "SR-E1 UART0 registers";
+    desc = "16550-style subset: RBR / THR / DLL, IER / DLM, IIR / FCR, LCR, LSR.";
+    littleendian = true;
+    default regwidth = 32;
+
+    external reg {
+        name = "RBR / THR (DLL when LCR.dlab = 1)";
+        desc = "dlab = 0: read = receive buffer (pops the RX FIFO; 0 when empty), write = transmit holding (pushes the TX FIFO; dropped when full). dlab = 1: divisor latch low byte, reset 0x01.";
+        field { sw = rw; hw = rw; desc = "RBR (read) / THR (write) / DLL (dlab = 1)"; } data[7:0];
+    } DATA @ 0x00;
+
+    external reg {
+        name = "IER (DLM when LCR.dlab = 1)";
+        desc = "dlab = 0: interrupt enables, [0] erbfi received data available (+ character timeout), [1] etbei THR empty, [2] elsi receiver line status, [7:3] read 0. dlab = 1: divisor latch high byte, reset 0x00.";
+        field { sw = rw; hw = rw; desc = "IER[2:0] / DLM[7:0] (dlab = 1)"; } data[7:0];
+    } IER @ 0x04;
+
+    reg {
+        name = "Interrupt identification (read of 0x08)";
+        field { sw = r; hw = w; desc = "1 = no interrupt pending (reset 1)"; } nint[0:0];
+        field { sw = r; hw = w; desc = "Highest-priority pending source: 3 line status, 2 received data available, 6 character timeout, 1 THR empty, 0 none"; } id[3:1];
+    } IIR @ 0x08;
+
+    reg {
+        name = "FIFO control (write of 0x08)";
+        field { sw = w; hw = r; desc = "1 = 8-byte FIFOs enabled; 0 = one-byte holding registers. A change clears both FIFOs"; } fifo_en[0:0] = 0;
+        field { sw = w; hw = r; singlepulse; desc = "Write 1: clear the RX FIFO (self-clearing)"; } rx_clr[1:1] = 0;
+        field { sw = w; hw = r; singlepulse; desc = "Write 1: clear the TX FIFO (self-clearing)"; } tx_clr[2:2] = 0;
+        field { sw = w; hw = r; desc = "RX trigger level: 0 = 1, 1 = 2, 2 = 4, 3 = 6 bytes"; } rx_trig[7:6] = 0;
+    } FCR @ 0x08;
+
+    reg {
+        name = "Line control";
+        field { sw = rw; hw = r; desc = "Word length: 0 = 5, 1 = 6, 2 = 7, 3 = 8 bits"; } wls[1:0] = 0;
+        field { sw = rw; hw = r; desc = "Stop bits: 0 = 1, 1 = 2"; } stb[2:2] = 0;
+        field { sw = rw; hw = r; desc = "Parity enable"; } pen[3:3] = 0;
+        field { sw = rw; hw = r; desc = "Parity: 1 = even, 0 = odd"; } eps[4:4] = 0;
+        field { sw = rw; hw = r; desc = "Divisor latch access: banks 0x00 / 0x04 to DLL / DLM"; } dlab[7:7] = 0;
+    } LCR @ 0x0C;
+
+    reg {
+        name = "Line status";
+        field { sw = r; hw = w; desc = "Data ready: RX FIFO not empty"; } dr[0:0];
+        field { sw = r; hw = r; rclr; hwset; desc = "Overrun: a character was received with the RX FIFO full (the character is lost). Cleared by reading LSR"; } oe[1:1] = 0;
+        field { sw = r; hw = r; rclr; hwset; desc = "Parity error in a received character. Cleared by reading LSR"; } pe[2:2] = 0;
+        field { sw = r; hw = r; rclr; hwset; desc = "Framing error (stop bit sampled 0) in a received character. Cleared by reading LSR"; } fe[3:3] = 0;
+        field { sw = r; hw = w; desc = "THR empty: TX FIFO empty (reset 1)"; } thre[5:5];
+        field { sw = r; hw = w; desc = "Transmitter idle: TX FIFO empty and shift register idle (reset 1)"; } temt[6:6];
+    } LSR @ 0x14;
+};

@@ -1,0 +1,117 @@
+# sr_uart — block specification (CBflow spec schema v1), SR-E1 peripheral UART0
+spec_version: 1
+block: sr_uart
+version: "1.0"
+vendor: smartsocs.com
+library: opensky_risc
+description: >
+  UART0: 16550-style subset behind an APB4 slave. 5-8 data bits, optional odd /
+  even parity, 1 or 2 stop bits, LSB first. 8-byte TX and RX FIFOs (FCR.fifo_en;
+  one-byte holding registers when 0). 16x oversampling: baud = clk / (16 x
+  divisor), divisor = {DLM, DLL} (reset 1, 3.125 Mbaud at 50 MHz; divisor 0 stops
+  the baud generator). The receiver synchronises rx with two flops, detects the
+  start bit on a falling edge, confirms it at mid-bit and samples every bit at
+  the middle of its 16 ticks. irq (level) = OR of the enabled sources: received
+  data available (RX level >= trigger) or character timeout (IER[0]), THR empty
+  (IER[1]), line status overrun / parity / framing (IER[2]). Unmapped offsets
+  read 0, ignore writes, never raise pslverr.
+
+clocks:
+  - name: clk_core
+    port: clk
+    period_ns: 20.0
+    uncertainty_ns: 0.25
+
+resets:
+  - name: rst
+    port: rst
+    active: high
+    synchronous: true
+
+ports:
+  - {name: clk,           dir: in,  width: 1,  desc: "50 MHz system clock"}
+  - {name: rst,           dir: in,  width: 1,  desc: "synchronous active-high reset"}
+  - {name: s_apb_psel,    dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_penable, dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pwrite,  dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pprot,   dir: in,  width: 3,  interface: csr}
+  - {name: s_apb_paddr,   dir: in,  width: 12, interface: csr, desc: "byte address inside the block"}
+  - {name: s_apb_pwdata,  dir: in,  width: 32, interface: csr}
+  - {name: s_apb_pstrb,   dir: in,  width: 4,  interface: csr}
+  - {name: s_apb_pready,  dir: out, width: 1,  interface: csr}
+  - {name: s_apb_prdata,  dir: out, width: 32, interface: csr}
+  - {name: s_apb_pslverr, dir: out, width: 1,  interface: csr}
+  - {name: irq,           dir: out, width: 1,  desc: "level interrupt: OR of the enabled pending sources"}
+  - {name: tx,            dir: out, width: 1,  desc: "serial transmit data (idle high)"}
+  - {name: rx,            dir: in,  width: 1,  desc: "serial receive data (asynchronous pad input, idle high)"}
+
+interfaces:
+  - name: csr
+    protocol: apb4
+    mode: slave
+    prefix: s_apb_
+    registers: sr_uart_regs.rdl
+    base_address: 0x0
+
+io_timing:
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_SR_UART
+      elements: [.]
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+rtl:
+  top: sr_uart
+  language: systemverilog
+  sources: [../../../rtl/sr_uart_fifo.sv, ../../../rtl/sr_uart.sv]
+
+features:
+  - id: F1
+    name: register access
+    desc: "APB read / write of IER, LCR, DLL / DLM (LCR.dlab banking of 0x00 / 0x04), FCR write-only, IIR / LSR read-only; reset values (divisor 1, IIR 0x01, LSR 0x60, others 0); IER[7:3] read 0; unmapped offsets (0x10, 0x18 and above) read 0, ignore writes, no pslverr"
+    priority: P1
+    milestone: M2
+    tests: [sr_uart_reg_reset_test, sr_uart_reg_access_test, sr_uart_dlab_test, sr_uart_unmapped_test]
+  - id: F2
+    name: transmit
+    desc: "a THR write pushes the TX FIFO; frames go out LSB first as start (0), 5-8 data bits, optional parity, 1 or 2 stop bits (1), each bit 16 x divisor clk cycles; LCR is sampled live (change it only while idle); tx idles high; LSR.thre = TX FIFO empty, LSR.temt = FIFO empty and shifter idle; a write to a full FIFO is dropped"
+    priority: P1
+    milestone: M2
+    tests: [sr_uart_tx_test, sr_uart_tx_format_test, sr_uart_tx_fifo_test]
+  - id: F3
+    name: receive
+    desc: "rx through a 2-flop synchroniser; start bit confirmed at mid-bit (a low shorter than half a bit is ignored); bits sampled at tick 8 of 16; the character (right aligned, upper bits 0) is pushed into the RX FIFO at the middle of the first stop bit; an RBR read pops (0 when empty); LSR.dr = FIFO not empty"
+    priority: P1
+    milestone: M2
+    tests: [sr_uart_rx_test, sr_uart_rx_format_test, sr_uart_loopback_test, sr_uart_rx_glitch_test]
+  - id: F4
+    name: baud generator
+    desc: "baud = clk / (16 x {DLM, DLL}); divisor 1 = 3.125 Mbaud at 50 MHz; divisor 0 stops transmit and receive; the 16x tick prescaler restarts when DLL or DLM is written"
+    priority: P1
+    milestone: M2
+    tests: [sr_uart_baud_test, sr_uart_max_baud_test]
+  - id: F5
+    name: FIFOs
+    desc: "FCR.fifo_en = 1: 8-byte TX and RX FIFOs; 0: depth 1. A change of fifo_en, FCR.rx_clr and FCR.tx_clr clear the FIFO(s) (not the shift registers). RX trigger level 1 / 2 / 4 / 6 (FCR.rx_trig); with fifo_en = 0 the trigger is 1"
+    priority: P1
+    milestone: M2
+    tests: [sr_uart_fifo_test, sr_uart_fifo_clear_test]
+  - id: F6
+    name: line status errors
+    desc: "LSR.oe set when a character completes with the RX FIFO full (character dropped, FIFO unchanged); LSR.pe on a parity mismatch and LSR.fe on a 0 stop bit, set when the character is pushed (the character is still pushed); all three are sticky and cleared by an LSR read (a new error in the same cycle wins)"
+    priority: P1
+    milestone: M2
+    tests: [sr_uart_overrun_test, sr_uart_parity_error_test, sr_uart_framing_error_test]
+  - id: F7
+    name: interrupts
+    desc: "irq = (IER[2] & (oe | pe | fe)) | (IER[0] & (RX level >= trigger | character timeout)) | (IER[1] & LSR.thre), level, combinational from the pending flags. IIR.nint = !irq; IIR.id = highest pending enabled source: 3 line status > 2 received data > 6 character timeout > 1 THR empty. Character timeout: FIFOs enabled, RX FIFO not empty, and no character received and no RBR read for 4 character times (a character time = 16 x (1 + data bits + parity + stop bits) baud ticks); cleared by an RBR read or a new character. Reading IIR has no side effect"
+    priority: P1
+    milestone: M2
+    tests: [sr_uart_irq_rx_test, sr_uart_irq_thre_test, sr_uart_irq_ls_test, sr_uart_irq_timeout_test, sr_uart_iir_priority_test]

@@ -1,0 +1,16 @@
+# sr_wdt — implementation decisions (where uarch.md section 9 was not precise)
+- Kick key: the table's "0xFEED_D06" is not a 32-bit value; 0xFEED_D060 is used. Unlock key 0x5AFE_C0DE.
+- KEY is an external write-only register without storage (reads 0); only a full 32-bit write (pstrb = 1111) of a key value acts, any other value / partial write does nothing (and does not relock).
+- Unlock: after the unlock key the next write to CTRL, LOAD or WINDOW (one write to one of them) is accepted and relocks; writes while locked are ignored without error. The unlock stays pending across reads, kicks, and writes to KEY / STATUS / unmapped offsets; rst relocks. A write with no byte strobe on the register's implemented bits does not use up the unlock.
+- por is a second synchronous active-high reset input; it resets only STATUS[0] and the wdt_rst pulse generator. rst resets everything else (CTRL, LOAD, WINDOW, COUNT, lock) and neither STATUS[0] nor the pulse generator, so the 16-cycle pulse completes while the reset it causes is active. The top level must assert rst together with por.
+- STATUS is an external register (its flop is in sr_wdt.sv on por, the generated block only has rst). STATUS[0]: set by expiry / window violation, write 1 clears, set wins over a clear in the same cycle, por wins over both.
+- COUNT follows LOAD (one cycle later) while CTRL.enable = 0, so counting starts from LOAD when the watchdog is enabled; while enabled it decrements every clk cycle.
+- Expiry = a cycle with enable = 1, rst = 0, COUNT == 0 (LOAD = N gives N counting cycles, then the expiry cycle). With the reset value LOAD = 0, enabling expires at once.
+- On expiry / violation COUNT reloads from LOAD and the watchdog stays enabled as far as this block is concerned (in the system the rst it causes clears CTRL); if rst is not applied it expires again every LOAD + 1 cycles. A new expiry during the pulse restarts the 16 cycles.
+- wdt_rst is a registered output, high for exactly 16 cycles starting the cycle after the expiry / violation.
+- Kick: reloads COUNT from LOAD; only while enabled (ignored when disabled). Expiry wins over a kick in the same cycle.
+- Window mode: a kick while COUNT > WINDOW is a violation and is handled exactly as an expiry in that cycle; a kick while COUNT <= WINDOW is legal. WINDOW >= LOAD makes every kick legal.
+- irq = enable & CTRL[2] & (COUNT < LOAD / 2), LOAD / 2 rounded down, combinational from the flops, not sticky: it falls at the next kick, at the expiry reload or on disable. LOAD < 2 never interrupts.
+- A LOAD or WINDOW written (unlocked) while enabled is used at once for the irq / window compare; the new LOAD reaches COUNT at the next kick / expiry.
+- Once enabled, CTRL.enable can only be cleared by an unlocked CTRL write or by rst.
+- Offsets 0x18-0xFFC have no register: read 0, writes ignored, pslverr 0 (address bits [11:5] decoded in sr_wdt.sv; the generated block sees paddr[4:0]).
