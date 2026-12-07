@@ -33,6 +33,9 @@ flow_proc publish {
     ::CBFlow::Release::copy_glob "[cbflow_node_dir [oss_chain_node signoff]]/reports/*.rpt" reports
     ::CBFlow::Release::copy_file "[cbflow_node_dir [oss_chain_node waiver_apply]]/outputs/violations_final.csv" reports violations_final.csv
     ::CBFlow::Release::copy_file "[cbflow_node_dir [oss_chain_node cdc_report]]/reports/cdc_findings.json" reports cdc_findings.json
+    if {![catch {oss_chain_node cdc_complete} _cc] && ![cbflow_node_bypassed $_cc]} {
+        ::CBFlow::Release::copy_file "[cbflow_node_dir $_cc]/reports/completeness.rpt" reports completeness.rpt
+    }
     rtl_release_reports
     ::CBFlow::Release::generate_manifest
     ::CBFlow::Release::stamp_complete

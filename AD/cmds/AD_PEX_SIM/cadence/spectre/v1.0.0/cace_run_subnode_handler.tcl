@@ -1,0 +1,22 @@
+#!/usr/bin/env tclsh
+# ═══════════════════════════════════════════════════════════════════════════════
+# CBflow AD_PEX_SIM (cadence spectre) — cace_run Subnode Handler — SCAFFOLD
+# Subnodes: setup, run, validate, finish (delegated to handler_dispatch)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+source "$::env(SCRIPTS_ROOT)/utilities/$::env(UTILITIES_VERSION)/handler_common.tcl"
+source "$::env(SCRIPTS_ROOT)/utilities/$::env(UTILITIES_VERSION)/launch_utils.tcl"
+
+lassign [handler_parse_args $argv $argc] subnode_name run_dir node_name
+handler_load_configs $run_dir "AD_PEX_SIM"
+
+set ::flow_type "AD_PEX_SIM"
+set stage_name "cace_run"
+if {$node_name eq ""} { set node_name [cbflow_node_name] }
+
+set _tool_ver [handler_tool_version]
+set cmd_file "$::env(CBFLOW_AD_DIR)/cmds/AD_PEX_SIM/cadence/spectre/$_tool_ver/cace_run_spectre.tcl"
+
+set test_mode [handler_is_test_mode]
+handler_dispatch $subnode_name $run_dir $::flow_type $node_name $stage_name \
+                 $cmd_file $test_mode spectre

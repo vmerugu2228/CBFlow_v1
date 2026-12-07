@@ -201,6 +201,12 @@ def stage_tables():
     return [(items[i], registry.tcl_list(items[i + 1])) for i in range(0, len(items) - 1, 2)]
 
 
+def analog_tables():
+    """[(title, [categories])] from flow(dashboard,analog_tables) — the published-run Analog tab."""
+    items = registry.tcl_list(registry.require_flow_value('dashboard,analog_tables'))
+    return [(items[i], registry.tcl_list(items[i + 1])) for i in range(0, len(items) - 1, 2)]
+
+
 def category_tabs():
     """{metric category: tab} from flow(dashboard,category_tab,*)."""
     return registry.flow_values('dashboard,category_tab,')

@@ -182,6 +182,21 @@ set tech(memory,lib_set_map) {
     tt_1p80v_100c  tt_1p8v_25c
     tt_1p80v_25c   tt_1p8v_25c
 }
+# ── Analog / IP / IO hard macros (library tag categories analog / ip / io) ──
+# Supply pins per cell: tech(<cat>,pin_map,<cell>) {<pin> <class> ...}.
+# class power / ground = the design's primary supplies (UPF scope domain,
+# the core grid VPWR / VGND); power_<tag> / ground_<tag> = a net of the
+# project's project(pdn,extra_supplies) {<net> <class> ...}. Every LEF
+# POWER / GROUND pin must be mapped; pins without a LEF USE are mapped from
+# the IP datasheet. No liberty in the tag (no tech(<cat>,lib_set_map)):
+# the macros are timing black boxes.
+# digital_pll (caravel DLL): VPWR / VGND 1.8 V
+set tech(analog,pin_map,digital_pll) {VPWR power VGND ground}
+# rc_osc_16M (ip_pool ef_rc_osc_16m README): avdd 3.3 V analog supply, avss
+# its ground; dvdd 1.8 V digital supply, dvss its ground (LEF pins carry no USE)
+set tech(analog,pin_map,sky130_ef_ip__rc_osc_16M) {dvdd power dvss ground avdd power_3v3 avss ground_3v3}
+# simple_por (caravel POR): vdd1v8 / vss1v8 1.8 V, vdd3v3 / vss3v3 3.3 V
+set tech(analog,pin_map,sky130_ef_ip__simple_por) {vdd1v8 power vss1v8 ground vdd3v3 power_3v3 vss3v3 ground_3v3}
 
 set tech(hd,icg_cells)       "sky130_fd_sc_hd__dlclkp_1 sky130_fd_sc_hd__dlclkp_2 sky130_fd_sc_hd__dlclkp_4"
 # Clock-gating cell synthesis inserts: <cell>/<enable>/<clock>/<gated clock>

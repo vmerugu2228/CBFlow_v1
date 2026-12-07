@@ -613,11 +613,13 @@ class ProjectManager:
         frontend_owner = self.get_input("    Frontend Owner", required=True)
         backend_owner = self.get_input("    Backend Owner", required=True)
         verification_owner = self.get_input("    Verification Owner", required=True)
+        analog_owner = self.get_input("    Analog Owner (AD / AL)", default="NA", required=False)
 
         flow_owners = {
             "frontend": frontend_owner,
             "backend": backend_owner,
-            "verification": verification_owner
+            "verification": verification_owner,
+            "analog": analog_owner
         }
 
         # Technology Selection (must be from existing technologies)
@@ -724,6 +726,7 @@ class ProjectManager:
         print(f"    Frontend:     {flow_owners['frontend']}")
         print(f"    Backend:      {flow_owners['backend']}")
         print(f"    Verification: {flow_owners['verification']}")
+        print(f"    Analog:       {flow_owners['analog']}")
         print(f"  Technology:  {technology}")
         print(f"  Status:      {status}")
         print(f"  Phases:      {', '.join(phases)}")

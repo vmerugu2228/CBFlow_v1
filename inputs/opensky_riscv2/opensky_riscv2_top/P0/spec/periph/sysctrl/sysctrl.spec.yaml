@@ -1,0 +1,71 @@
+# =============================================================================
+# sysctrl — block specification (CBflow spec schema v1), opensky_riscv2 system control
+# Glue block of opensky_riscv2_top (P0): GPIO pulls + PWM pin-mux, core clock source /
+# DLL control, RC oscillator enable, reset cause. APB4 slave at 0x4000_7000.
+# =============================================================================
+spec_version: 1
+block: sysctrl
+version: "1.0"
+vendor: smartsocs.com
+library: opensky_riscv2
+description: >
+  System control registers of the opensky_riscv2 subsystem. Holds the GPIO pull
+  enables and the PWM-to-GPIO pin mux (the pool GPIO has neither), the core clock
+  source select with its DLL controls (caravel digital_pll, glitch-free switch),
+  the RC oscillator enable and the sticky reset-cause bits (por / ext / wdt / ndm).
+
+clocks:
+  - {name: clk_core, port: clk, period_ns: 25.0, uncertainty_ns: 0.25}
+
+resets:
+  - {name: rst, port: rst, active: high, synchronous: true}
+
+ports:
+  - {name: clk,           dir: in,  width: 1,  desc: "core clock"}
+  - {name: rst,           dir: in,  width: 1,  desc: "system reset, synchronous active high"}
+  - {name: s_apb_psel,    dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_penable, dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pwrite,  dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pprot,   dir: in,  width: 3,  interface: csr}
+  - {name: s_apb_paddr,   dir: in,  width: 12, interface: csr}
+  - {name: s_apb_pwdata,  dir: in,  width: 32, interface: csr}
+  - {name: s_apb_pstrb,   dir: in,  width: 4,  interface: csr}
+  - {name: s_apb_pready,  dir: out, width: 1,  interface: csr}
+  - {name: s_apb_prdata,  dir: out, width: 32, interface: csr}
+  - {name: s_apb_pslverr, dir: out, width: 1,  interface: csr}
+  - {name: pwm0_gpio14,   dir: out, width: 1,  desc: "PINMUX.pwm0_gpio14"}
+  - {name: pwm1_gpio15,   dir: out, width: 1,  desc: "PINMUX.pwm1_gpio15"}
+  - {name: gpio_pu,       dir: out, width: 16}
+  - {name: gpio_pd,       dir: out, width: 16}
+  - {name: clk_sel,       dir: out, width: 1,  desc: "core clock source request"}
+  - {name: clk_ok,        dir: in,  width: 1,  desc: "clock switch done (synchronised)"}
+  - {name: dll_en,        dir: out, width: 1}
+  - {name: dll_dco,       dir: out, width: 1}
+  - {name: dll_div,       dir: out, width: 5}
+  - {name: dll_trim,      dir: out, width: 26}
+  - {name: core_div,      dir: out, width: 4}
+  - {name: rcosc_en,      dir: out, width: 1}
+  - {name: spi_cs,        dir: out, width: 3,  desc: "SPI_CS.cs -> spi_csn[3:1] (active low)"}
+  - {name: rc_por,        dir: in,  width: 1,  desc: "reset-cause set pulses (one clk each, from the reset controller)"}
+  - {name: rc_ext,        dir: in,  width: 1}
+  - {name: rc_wdt,        dir: in,  width: 1}
+  - {name: rc_ndm,        dir: in,  width: 1}
+
+interfaces:
+  - name: csr
+    protocol: apb4
+    mode: slave
+    prefix: s_apb_
+    registers: sysctrl_regs.rdl
+    base_address: 0x40007000
+
+rtl:
+  top: sysctrl
+  language: systemverilog
+  sources: [../../../rtl/sysctrl.sv]
+
+features:
+  - {id: S1, name: pin mux and pulls, milestone: M2, priority: P2, desc: "PINMUX / GPIO_PU / GPIO_PD drive the pins", tests: [per_gpio]}
+  - {id: S2, name: clock control, milestone: M2, priority: P2, desc: "CLKCTRL / DLL_DIV / DLL_TRIM drive the clock glue; clk_ok readable", tests: [dir_clk_switch]}
+  - {id: S4, name: spi chip selects, milestone: M2, priority: P2, desc: "SPI_CS.cs drives spi_csn[3:1]", tests: [per_spi]}
+  - {id: S3, name: reset cause, milestone: M2, priority: P1, desc: "sticky W1C bits set by the reset controller pulses", tests: [dir_por]}

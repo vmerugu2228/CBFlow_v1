@@ -5,11 +5,25 @@ description: Maintain CBflow framework (flow) releases — see which flow releas
 
 # Flow releases (CBflow framework)
 
+> **Run rule (highest priority, user 2026-12-06).** Every tool run — timing, synthesis, lint,
+> CDC, simulation, floorplan, signoff, including temporary / scratch / exploratory / "quick
+> result" runs — is a CBflow run in the project workarea (`<project(workarea_path)>/<block>`):
+> its own `uc_<FLOW>_*.tcl` + `bin/cbflow workspace create --config …` + `bin/cbflow run all|stage`
+> (`run retrace` to rerun), xterms on. Skill scripts only plan, write user configs, read reports
+> and decide; they never launch a tool themselves (no `cbflow-oss exec`, no direct yosys /
+> OpenROAD / OpenSTA / verilator / magic / opencdc calls). If a needed analysis has no flow or
+> node yet, stop and propose adding it to the flow (cmd-manager / flow-manager, user approval).
+
 `F=.claude/skills/flow-manager/scripts/flowm.py` (executable; call it from the
 repo root). Read [reference.md](reference.md) for the release model, how a run
 picks its versions, and the patch / retag recipe.
 
 ## Versioning policy (always)
+- **Freeze switch:** `flow(release,freeze)` in `global/config/flow/v1.0.0/flow_registry.tcl`.
+  **Currently `false`** (owner's decision 2026-12-03, development phase): every version stays
+  editable in place, `$F edit` says "edit in place" for released versions (they show as drift
+  until the next release), and `$F cut` copies versions without locking them. The rules below
+  apply again when the owner sets it back to `true`.
 - **Released = frozen.** The component versions a release freezes are read-only
   (`.locked`, files 444 / dirs 555). Nobody edits them, owners included.
 - **To change frozen code:** first `$F edit --file <path>` or

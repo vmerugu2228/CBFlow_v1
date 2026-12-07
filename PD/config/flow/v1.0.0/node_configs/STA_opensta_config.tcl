@@ -60,6 +60,23 @@ array set sta {
 # descendant's gate netlist (tech(block,<b>,netlist)) with its SPEF for the
 # scenario's RC corner (tech(block,<b>,spef,<rc>)) stitched onto each of its
 # instances; hier = children as their timing models (tech(block,<b>,lib,*)).
+# oss,sta,ideal_buffering: true = time an unplaced (synthesis) netlist the way
+# the rtl-timing skill does — OpenROAD repair_design buffers high fanout with no
+# placement (no wire length), clocks stay ideal, and each scenario also writes
+# summary.rpt / worst.rpt (fanout field) / buffered.v to its reports dir. Needs
+# oss,allow_no_spef true and oss,tool,timing "openroad" (repair_design is an
+# OpenROAD command); set per run in the uc, never on a placed design.
+# oss,ideal_buffering,max_fanout: fanout limit repair_design buffers to.
+# oss,ideal_buffering,dont_use_keys: tech(<track>,<key>) lists whose union the
+# buffering may not use. oss,ideal_buffering,summary_paths / worst_paths: path
+# limits of summary.rpt (every violating endpoint) and worst.rpt.
+array set sta {
+    oss,sta,ideal_buffering                false
+    oss,ideal_buffering,max_fanout         16
+    oss,ideal_buffering,dont_use_keys      {dont_use dont_use_pnr}
+    oss,ideal_buffering,summary_paths      100000
+    oss,ideal_buffering,worst_paths        1000
+}
 array set sta {
     oss,sta,mode                flat
     oss,extraction,spef         {results/${design_name}_${rc_corner}.spef}

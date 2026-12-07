@@ -260,7 +260,9 @@ def cmd_check(a):
     rtl['sources'] = srcs
     if top and top != s.get('block'):
         warns.append(f'rtl.top {top} differs from block {s.get("block")}')
+    s['_spec_dir'] = base
     _check_ips(s, errs, warns)
+    s.pop('_spec_dir', None)
     fids = set()
     for i, f in enumerate(s.get('features', []) or []):
         ctx = f'features[{i}]'
@@ -300,7 +302,7 @@ def cmd_check(a):
         else:
             open(a.rdl_out, 'w').write(open(regs_file).read())
         s['_registers_rdl'] = os.path.abspath(a.rdl_out)
-    json.dump(s, open(a.output, 'w'), indent=1)
+    json.dump(s, open(a.output, 'w'), indent=1, default=str)   # YAML dates (approved_on) as text
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -689,8 +691,10 @@ def cmd_filelist(a):
         # pool IPs first (dependencies before users), with their include dirs / defines
         from filelist import Filelist, write_filelist
         write_filelist(a.output, Filelist(files=ipr['files'] + files + s['rtl']['sources'],
-                                          incdirs=ipr['incdirs'], defines=ipr['defines'],
-                                          single_unit=bool(ipr.get('single_unit'))))
+                                          incdirs=ipr['incdirs'],
+                                          defines={**ipr['defines'], **(s['rtl'].get('defines') or {})},
+                                          single_unit=bool(ipr.get('single_unit')),
+                                          blackbox=list(ipr.get('blackbox') or [])))
         print(f'filelist: {len(ipr["files"])} pool IP + {len(files) + len(s["rtl"]["sources"])} files '
               f'-> {a.output}', file=sys.stderr)
         return
@@ -749,9 +753,47 @@ def _check_ips(s, errs, warns):
             errs.append(f'ips: {d["family"]} {d["version"]} is {d["status"]} (allow_candidate to accept)')
         elif d['status'] != 'qualified':
             warns.append(f'ips: {d["family"]} {d["version"]} is a {d["status"]} (approved by allow_candidate)')
+    # IPs (soft RTL and hard macros) are instantiated and reused, never edited: the pool
+    # files must match their SHA256SUMS. A change the user approved is a design-local copy
+    # listed in ips[].overrides (one entry per file, each with its approval), never a pool edit.
+    # An override's optional `family` names a dependency of the entry (a family of the closure,
+    # e.g. tech_cells_generic under common_cells); default the entry's own family.
+    for d in fams.values():
+        changed = ip_pool.verify(d['_dir'])
+        if changed:
+            errs.append(f'ips: {d["family"]} {d["version"]} internals changed ({"; ".join(changed[:3])}) — '
+                        'IPs are not edited; restore the pool files, or (user-approved, one file at a '
+                        'time) put the change in a design-local copy listed under ips[].overrides')
     fl = ip_pool.filelist_of(order)
+    subst = {}
+    for i, e in enumerate(ents):
+        fam = e.get('_resolved', {}).get('family')
+        for j, o in enumerate(e.get('overrides') or []):
+            ctx = f'ips[{i}].overrides[{j}]'
+            miss = [k for k in ('file', 'with', 'reason', 'approved_by', 'approved_on') if not o.get(k)]
+            if miss:
+                errs.append(f'{ctx}: {", ".join(miss)} missing (every IP edit needs the user\'s approval: '
+                            'who, when, why)')
+                continue
+            ofam = o.get('family') or fam
+            if ofam not in fams:
+                errs.append(f'{ctx}: family {ofam} is not in the IP closure of this spec')
+                continue
+            src = os.path.join(fams[ofam]['_dir'], o['file'])
+            if src not in fl.files:
+                errs.append(f'{ctx}: {o["file"]} is not a filelist file of {ofam}')
+                continue
+            dst = os.path.normpath(os.path.join(s.get('_spec_dir', '.'), o['with']))
+            if not os.path.exists(dst):
+                errs.append(f'{ctx}: override copy {o["with"]} not found')
+                continue
+            subst[src] = dst
+            warns.append(f'ips: {ofam} {o["file"]} overridden by {o["with"]} (approved by {o["approved_by"]} '
+                         f'on {o["approved_on"]}: {o["reason"]})')
+    fl.files = [subst.get(f, f) for f in fl.files]
     s['ips_resolved'] = {'files': fl.files, 'incdirs': fl.incdirs, 'defines': fl.defines,
-                         'single_unit': fl.single_unit, 'bom': ip_pool.bom_of(order)}
+                         'single_unit': fl.single_unit, 'blackbox': fl.blackbox, 'bom': ip_pool.bom_of(order),
+                         'overrides': [{'pool': k, 'design': v} for k, v in subst.items()]}
 
 
 def cmd_ports(a):

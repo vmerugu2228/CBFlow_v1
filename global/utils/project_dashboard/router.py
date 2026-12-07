@@ -4389,6 +4389,48 @@ def _rel_overview(stats):
             '<th>Releases</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div>')
 
 
+def _rel_discipline_plans(project):
+    """Per phase, per discipline exit plan (project(phase_exits,<DISC>): RTL, DV, AD, AL, ...):
+    block x exit — released (verdict, flow, date) or not. PD exits are the tables above."""
+    try:
+        dstats = releases.discipline_exit_stats(project)
+    except Exception as e:                                   # a bad plan must not hide the page
+        return f'<div class="sched-note">Discipline exit plans: {html.escape(str(e))}</div>'
+    if not dstats:
+        return ''
+    colors = dash_config.discipline_colors()
+    out = ['<div class="sec-h" style="margin-top:18px">Discipline exit plans '
+           '<span class="hint">project(phase_exits,&lt;DISC&gt;) — each discipline\'s exits per block</span></div>']
+    for ph, ds in dstats.items():
+        for d in ds:
+            acc = colors.get(d['disc'], '#475569')
+            pct = round(100.0 * d['released'] / d['total']) if d['total'] else 0
+            hdr = ''.join(f'<th>{html.escape(e)}</th>' for e in d['exits'])
+            rows = []
+            for b in (d['active_blocks'] or list(d['blocks'])):
+                cells = []
+                for e in d['exits']:
+                    r = d['blocks'][b][e]
+                    if not r:
+                        cells.append('<td class="chain-cell chain-no">—</td>')
+                        continue
+                    v = r['verdict'] or ('complete' if r['complete'] else 'incomplete')
+                    cls = 'chain-ok' if v in ('PASS', 'complete') else 'chain-stale'
+                    tip = html.escape(f'{r["flow"]}/{r["tag"]} · {r["path"]}', quote=True)
+                    cells.append(f'<td class="chain-cell {cls}" title="{tip}">{"✓" if cls == "chain-ok" else "⚠"} '
+                                 f'{html.escape(v)}<br><span class="muted">{html.escape(r["flow"])} · '
+                                 f'{html.escape((r["timestamp"] or "")[:10])}</span></td>')
+                rows.append(f'<tr><th class="chain-blk">{html.escape(b)}</th>{"".join(cells)}</tr>')
+            out.append(
+                f'<div class="ph-card" style="--ph:{acc};--ph-bg:transparent">'
+                f'<div class="ph-head"><span class="ph-chip" style="background:{acc}">{html.escape(d["disc"])}</span>'
+                f'<span class="ph-dates">{html.escape(ph)} · exits {html.escape(" → ".join(d["exits"]))} · '
+                f'{d["released"]}/{d["total"]} released ({pct}%) · {len(d["active_blocks"])} block(s)</span></div>'
+                f'<div class="ph-body"><div class="chain-wrap"><table class="chain-tbl">'
+                f'<tr><th class="chain-blk">block</th>{hdr}</tr>{"".join(rows)}</table></div></div></div>')
+    return ''.join(out)
+
+
 def _render_releases_detail(project, stats):
     """Exit-centric release status: phase overview, then per phase the
     by-exit and by-level rollups and the block × exit matrix."""
@@ -4419,6 +4461,7 @@ def _render_releases_detail(project, stats):
                 f'<div class="ph-card{" ph-cur" if is_cur else ""}" '
                 f'style="--ph:{color};--ph-bg:{tint}">{head}'
                 f'<div class="ph-body">{rollup}{_rel_matrix(ph, stats)}</div></div>')
+    body.append(_rel_discipline_plans(project))
     rel_path = (stats or {}).get('release_path') or ''
     sign = ', '.join((stats or {}).get('signoff_flows') or []) or '—'
     return ''.join([
@@ -4832,6 +4875,7 @@ def _render_team_detail(project, info):
         'frontend': 'Frontend',
         'backend':  'Backend',
         'verification': 'Verification',
+        'analog': 'Analog',
     }
     for role_key, name in flow_owners.items():
         label = role_label_map.get(role_key, role_key.title())
@@ -5594,7 +5638,13 @@ def _render_tier3(project, info, discipline, filtered_pubs, v_filter=None,
     except Exception:
         db_path = None
     if db_path and curated:
-        for r in sorted_blocks[:60]:
+        # every publish of the shown blocks (not only each block's latest): a
+        # discipline's metrics come from different flows / exits (e.g. AL: DRC
+        # from LAYOUT_EXIT, area from ABSTRACT_EXIT); newest first, capped
+        _shown = {b.get('block') for b in sorted_blocks}
+        _pubs = sorted([p for p in (all_pubs_for_disc or sorted_blocks) if p.get('block') in _shown],
+                       key=lambda p: p.get('published_at') or '', reverse=True)[:200]
+        for r in _pubs:
             # If id is missing (shouldn't happen — SELECT * returns id,
             # but be defensive) skip rather than call get_published(None).
             pub_id = r.get('id')
@@ -6073,6 +6123,9 @@ def _render_detail(project, info, d):
     timing_cats = [c for c, t in cat_tab.items() if t == 'timing']
     timing_names = dash_config.timing_name_tokens()
     timing_metrics, signoff_metrics, other_metrics, routing_metrics = [], [], [], []
+    analog_groups = dash_config.analog_tables()
+    analog_cats = {c for _, cs in analog_groups for c in cs}
+    analog_metrics = []
     # Metrics tagged with a scenario ('# scenario:' sections of metrics.rpt)
     # form the per-scenario table on the Timing tab.
     scenario_metrics = [m for m in all_metrics if m.get('scenario') and not m.get('stage')]
@@ -6084,7 +6137,9 @@ def _render_detail(project, info, d):
         cat = (m.get('category') or '').lower()
         nm  = (m.get('name') or '').upper()
         tab = cat_tab.get(cat)
-        if tab == 'routing':
+        if cat in analog_cats:
+            analog_metrics.append(m)
+        elif tab == 'routing':
             routing_metrics.append(m)
         elif (tab == 'timing' or any(t in cat for t in timing_cats)
               or any(t in nm for t in timing_names)):
@@ -6118,6 +6173,7 @@ def _render_detail(project, info, d):
         'routing':   len(route_idx) + len(routing_metrics),
         'diagrams':  len(diagram_idx),
         'files':     len(data_files),
+        'analog':    len(analog_metrics),
     }
 
     parts = [
@@ -6153,6 +6209,8 @@ def _render_detail(project, info, d):
         '  <a data-tab="overview"  href="#overview">Overview</a>',
         f'  <a data-tab="timing"    href="#timing">Timing<span class="badge">{counts["timing"]}</span></a>',
         f'  <a data-tab="floorplan" href="#floorplan">Floorplan &amp; placement<span class="badge">{counts["floorplan"]}</span></a>',
+        (f'  <a data-tab="analog"    href="#analog">Analog<span class="badge">{counts["analog"]}</span></a>'
+         if analog_metrics else ''),
         f'  <a data-tab="checklist" href="#checklist">Checklist<span class="badge">{counts["checklist"]}</span></a>',
         f'  <a data-tab="diagrams"  href="#diagrams">Diagrams<span class="badge">{counts["diagrams"]}</span></a>',
         f'  <a data-tab="routing"   href="#routing">Routing / Congestion<span class="badge">{counts["routing"]}</span></a>',
@@ -6222,6 +6280,17 @@ def _render_detail(project, info, d):
                      f'<span class="hint">{len(other_metrics)} rows</span></div>')
         parts.append(_metrics_table(other_metrics))
     parts.append('</div>')
+
+    # ── Analog tab (AD / AL releases: flow(dashboard,analog_tables)) ──
+    if analog_metrics:
+        parts.append('<div class="tab-body" data-tab="analog">')
+        for _title, _cats in analog_groups:
+            rows = [m for m in analog_metrics if (m.get('category') or '').lower() in _cats]
+            if rows:
+                parts.append(f'<div class="sec-h">{html.escape(_title)} '
+                             f'<span class="hint">{len(rows)} metrics</span></div>')
+                parts.append(_metrics_table(rows))
+        parts.append('</div>')
 
     # ── Floorplan tab ────────────────────────────────────────────────
     parts.append('<div class="tab-body" data-tab="floorplan">')

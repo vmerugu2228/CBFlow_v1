@@ -37,11 +37,14 @@ flow_proc extract {
     global design_name
     set _script "$::WORK_DIR/lvs_extract.tcl"
     set _fh [open $_script w]
-    # Memory macros extract as abstract cells (pins only, from their LEF;
-    # noduplicates keeps the GDS from replacing them) — black boxes in Netgen
-    foreach _l [oss_memory_files lef] { puts $_fh "lef read $_l" }
+    # Hard macros (memory / analog / ip / io) extract as abstract cells (pins
+    # only, from their LEF; noduplicates keeps the GDS from replacing them) —
+    # black boxes in Netgen, matched by pin name against the netlist's
+    # instances (supply pins included: final.lvs.v is power-aware)
+    set _hm [oss_hard_macro_files lef]
+    foreach _l $_hm { puts $_fh "lef read $_l" }
     # pv(oss,pv,mode) hier: child blocks extract as abstract cells too
-    set _abs [oss_has_memories]
+    set _abs [expr {[llength $_hm] > 0}]
     if {[pv_mode] eq "hier"} {
         foreach _b [hier_children $design_name] { puts $_fh "lef read [oss_get tech block,$_b,lef]"; set _abs 1 }
     }

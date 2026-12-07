@@ -1,0 +1,61 @@
+// =============================================================================
+// sysctrl_regs — system control block of opensky_riscv2_top (P0), APB4 at 0x4000_7000
+// Glue around the pool IPs: GPIO pulls and PWM pin-mux (the OpenTitan gpio has
+// neither), SPI chip selects 3..1 (the pool spi_host has NumCS = 1), core clock source / DLL control (caravel digital_pll + common_cells
+// clk_int_div / clk_mux_glitch_free), RC oscillator enable and the reset cause.
+// =============================================================================
+addrmap sysctrl_regs {
+    name = "opensky_riscv2 system control";
+    desc = "Pin-mux, pulls, clock sources and reset cause of the opensky_riscv2 subsystem.";
+    littleendian = true;
+    default regwidth = 32;
+
+    reg {
+        name = "Pin mux";
+        field { sw = rw; hw = r; desc = "1: gpio[14] driven by timer 0 PWM channel 0 (output enable forced)"; } pwm0_gpio14[0:0] = 0;
+        field { sw = rw; hw = r; desc = "1: gpio[15] driven by timer 1 PWM channel 0 (output enable forced)"; } pwm1_gpio15[1:1] = 0;
+    } PINMUX @ 0x00;
+
+    reg {
+        name = "GPIO pull-ups";
+        field { sw = rw; hw = r; desc = "Pull-up enable per pin (gpio_pu)"; } pu[15:0] = 0;
+    } GPIO_PU @ 0x04;
+
+    reg {
+        name = "GPIO pull-downs";
+        field { sw = rw; hw = r; desc = "Pull-down enable per pin (gpio_pd)"; } pd[15:0] = 0;
+    } GPIO_PD @ 0x08;
+
+    reg {
+        name = "Clock control";
+        field { sw = rw; hw = r; desc = "Core clock source: 0 = external clk, 1 = DLL output / CORE_DIV (glitch-free switch)"; } clk_sel[0:0] = 0;
+        field { sw = rw; hw = r; desc = "DLL enable"; } dll_en[1:1] = 0;
+        field { sw = rw; hw = r; desc = "DLL free-running DCO mode (trim from DLL_TRIM)"; } dll_dco[2:2] = 0;
+        field { sw = rw; hw = r; desc = "RC oscillator enable (watchdog clock; keep 1)"; } rcosc_en[3:3] = 1;
+        field { sw = rw; hw = r; desc = "Divider of the DLL output to the core clock (1..15)"; } core_div[7:4] = 4;
+        field { sw = r;  hw = w; desc = "Clock switch done (the mux runs on the selected source)"; } clk_ok[8:8];
+    } CLKCTRL @ 0x0C;
+
+    reg {
+        name = "DLL feedback divider";
+        field { sw = rw; hw = r; desc = "DLL multiplication: f_dll = DIV x f_clk (reference = external clk)"; } div[4:0] = 16;
+    } DLL_DIV @ 0x10;
+
+    reg {
+        name = "DLL DCO trim";
+        field { sw = rw; hw = r; desc = "DCO trim in free-running mode (more ones = slower)"; } trim[25:0] = 0;
+    } DLL_TRIM @ 0x14;
+
+    reg {
+        name = "Reset cause";
+        field { sw = rw; hw = r; woclr; hwset; desc = "Power-on reset (simple_por) seen (write 1 to clear)"; } por[0:0] = 0;
+        field { sw = rw; hw = r; woclr; hwset; desc = "External reset port seen"; } ext[1:1] = 0;
+        field { sw = rw; hw = r; woclr; hwset; desc = "Watchdog reset"; } wdt[2:2] = 0;
+        field { sw = rw; hw = r; woclr; hwset; desc = "Debug ndmreset"; } ndm[3:3] = 0;
+    } RESET_CAUSE @ 0x18;
+
+    reg {
+        name = "SPI chip selects 3..1";
+        field { sw = rw; hw = r; desc = "Drive of spi_csn[3:1] (active low; reset 3'b111 = deasserted). spi_csn[0] comes from the OpenTitan spi_host (NumCS = 1)"; } cs[2:0] = 3'b111;
+    } SPI_CS @ 0x1C;
+};

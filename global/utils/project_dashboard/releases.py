@@ -245,3 +245,51 @@ def release_stats(project, expected_flows):
     return {'release_path': rel_path, 'current_phase': current,
             'signoff_flows': signoff_flows, 'enabled_flows': enabled,
             'hierarchy': hier, 'tree_order': order, 'phases': out_phases}
+
+
+# ── Per-discipline exit plans (project(phase_exits,<DISC>): RTL, DV, AD, AL, ...) ──
+
+def discipline_exit_stats(project):
+    """{phase: [{disc, exits, blocks: {block: {exit: rec|None}}, released, total}]} for every
+    discipline (other than PD, which the exit-centric tables above cover) with an exit plan in
+    the phase. rec = the block's release of that exit (any flow of the discipline):
+    {flow, tag, complete, timestamp, verdict}."""
+    rel_path = dash_config.project_value(project, 'release,path') or ''
+    hier = dash_config.hierarchy(project)
+    if not rel_path or not hier:
+        return {}
+    from core import registry as _reg
+    out = {}
+    for disc in _reg.flow_disciplines():
+        if disc == 'PD':
+            continue
+        try:
+            plan = release_exits.discipline_phase_exits(project, disc)
+        except release_exits.PhaseExitsError:
+            continue
+        for ph, exits in plan.items():
+            if not exits:
+                continue
+            phase_dir = os.path.join(rel_path, ph)
+            blocks = {}
+            for b in hier:
+                recs = [r for r in scan_block(phase_dir, b, exits)
+                        if r['exit'] and not r['variant'] and _flow_discipline(r['flow']) == disc]
+                cell = {}
+                for e in exits:
+                    rs = sorted((r for r in recs if r['exit'] == e), key=lambda r: r['timestamp'] or '')
+                    cell[e] = rs[-1] if rs else None
+                blocks[b] = cell
+            released = sum(1 for b in blocks for e in exits if blocks[b][e])
+            active = [b for b in blocks if any(blocks[b].values())]
+            out.setdefault(ph, []).append({'disc': disc, 'exits': exits, 'blocks': blocks,
+                                           'active_blocks': active, 'released': released,
+                                           'total': len(active) * len(exits)})
+    return out
+
+
+def _flow_discipline(flow):
+    try:
+        return dash_config.registry.require_flow_value(f'discipline,{flow}')
+    except Exception:
+        return ''

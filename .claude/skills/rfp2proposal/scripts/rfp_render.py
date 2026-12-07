@@ -34,7 +34,8 @@ def bundle(w):
     if est.get('approval', {}).get('fingerprint') != rec['fingerprint']:
         rfp.die('estimates.json predates the current approval — rfp.py estimate', 2)
     comp = rfp.jload(os.path.join(w, 'compliance.json'), default={'items': []})
-    return {'ctx': rfp.jload(os.path.join(w, 'ctx.json')), 'p': rfp.proposal(w), 'est': est,
+    return {'defaults': rfp.assumed_defaults(w),
+            'ctx': rfp.jload(os.path.join(w, 'ctx.json')), 'p': rfp.proposal(w), 'est': est,
             'req': rfp.jload(os.path.join(w, 'requirements.json')).get('requirements', []),
             'comp': {c['req']: c for c in comp.get('items', [])}, 'approval': rec}
 
@@ -45,7 +46,7 @@ def money(b, v):
 
 def headline(b):
     e = b['est']
-    return {'price': money(b, e['finance']['price']), 'effort_pm': f'{sum(e["effort_pm"].values()):.1f}',
+    return {'price': money(b, e['finance']['price']), 'effort_pm': f'{sum(e["staffed_pm"].values()):.1f}',
             'months': str(e['months']), 'peak': f'{e["peak_headcount"]:.1f}'}
 
 
@@ -127,8 +128,9 @@ def html_page(b, audience):
         s = sc.get(d) or {}
         if rfp._val(s.get('in_scope')) is True:
             rows.append([d, _e(', '.join(rfp._val(s.get('flows')) or [])), _e(rfp._val(s.get('deliverables')) or ''),
-                         f'{e["effort_pm"].get(d, 0):.1f}'])
-    add('scope', 'Scope', 'Scope per discipline', _t(['discipline', 'flows', 'deliverables', 'person-months'], rows, (3,)))
+                         f'{e["staffed_pm"].get(d, 0):.1f}'])
+    add('scope', 'Scope', 'Scope per discipline', _t(['discipline', 'flows', 'deliverables', 'person-months (staffed)'], rows, (3,))
+        + f'<p class="note">Staffing in multiples of {e["fte_step"]:g} FTE per role per month.</p>')
     rows = [[d, f'<span class="{c["level"]}">{c["level"]}</span>', f'{c["score"]}',
              _e(', '.join(f'{x["name"]} {x["value"]:g}' for x in c['drivers']))] for d, c in e['complexity'].items()]
     add('complexity', 'Complexity', 'Design complexity', _t(['discipline', 'level', 'score', 'drivers'], rows, (2,)))
@@ -198,6 +200,9 @@ def html_page(b, audience):
             f'content="width=device-width,initial-scale=1"><title>{_e(title)} — proposal</title><style>{CSS}</style></head>'
             f'<body><header><div class="k">SmartSoC · {_e(aud)}</div><h1>{_e(title)}</h1><p>RFP {_e(ctx["rfp_id"])} · '
             f'{_e(ctx["node"])} · analysis approved by {_e(b["approval"]["by"])} on {_e(b["approval"]["at"][:10])}</p></header>'
+            + (f'<div style="background:#fef3c7;border-bottom:2px solid #C88A04;padding:10px max(3vw,16px);font-weight:700;'
+               f'color:#7c4a03">DRAFT — {len(b["defaults"])} value(s) are assumed defaults authorised by '
+               f'{_e(b["defaults"][0]["by"])}; confirm each before this proposal is shared.</div>' if b['defaults'] else '') +
             f'<div class="wrap"><nav>{"".join(nav)}</nav>{"".join(sec)}'
             f'<p class="note">Every figure is computed from the RFP, recorded answers, the SmartSoC rate card / estimate '
             f'model or measured run history — nothing is assumed.</p></div></body></html>')
@@ -207,7 +212,7 @@ def _srctxt(s):
     if not isinstance(s, dict):
         return 'computed'
     t = s.get('type')
-    return {'rfp': f'RFP {s.get("req")}', 'user': f'answer {s.get("answer")}', 'config': f'config {s.get("key")}',
+    return {'rfp': f'RFP {s.get("req")}', 'user': f'answer {s.get("answer")}' + (' (assumed default)' if s.get('default') else ''), 'config': f'config {s.get("key")}',
             'history': f'history {s.get("samples")} runs', 'computed': 'computed'}.get(t, t or 'computed')
 
 
@@ -221,7 +226,7 @@ def deck(b, audience, path):
     internal = audience == 'internal'
     prs = S.open_template()
     proj = rfp._val(p.get('project_name')) or ctx['rfp_id']
-    S.cover(prs, f'{ctx["customer"]} · {proj}', 'Proposal' + (' — internal' if internal else ''),
+    S.cover(prs, f'{ctx["customer"]} · {proj}', ('DRAFT — ' if b['defaults'] else '') + 'Proposal' + (' — internal' if internal else ''),
             f'RFP {ctx["rfp_id"]} · {ctx["node"]} · {hd["months"]} months · {hd["effort_pm"]} person-months', '')
     s = S.content_slide(prs, 'Overview', 'Executive summary')
     S.tb(s, Inches(0.7), Inches(2.9), Inches(18.6), Inches(2.4), rfp._val(p.get('summary')) or '', size=16, color=S.BODY)
@@ -236,7 +241,7 @@ def deck(b, audience, path):
         sd = (p.get('scope') or {}).get(d) or {}
         if rfp._val(sd.get('in_scope')) is True:
             cx = e['complexity'].get(d, {})
-            rows.append([d, ', '.join(rfp._val(sd.get('flows')) or []), cx.get('level', ''), f'{e["effort_pm"].get(d, 0):.1f}'])
+            rows.append([d, ', '.join(rfp._val(sd.get('flows')) or []), cx.get('level', ''), f'{e["staffed_pm"].get(d, 0):.1f}'])
     s = S.content_slide(prs, 'Scope', 'Scope per discipline and complexity')
     S.table(s, Inches(0.7), Inches(3.0), Inches(18.6), ['discipline', 'flows', 'complexity', 'person-months'], rows,
             [2.4, 11.2, 2.5, 2.5], size=13, row_h=0.55)
@@ -372,9 +377,9 @@ def workbook(b, path):
     sm.append(['price', f'=B7*(1+{refs["margin_pct"]}/100)' if f['price_mode'] == 'markup'
                else f'=B7/(1-{refs["margin_pct"]}/100)'])
     sm.append(['currency', f['currency']])
-    ef = sheet('Effort', ['discipline', 'person-months'])
+    ef = sheet('Effort', ['discipline', 'model effort (person-months)', f'staffed (multiples of {e["fte_step"]:g} FTE)'])
     for d, v in e['effort_pm'].items():
-        ef.append([d, v])
+        ef.append([d, v, e['staffed_pm'].get(d, 0)])
     stf = sheet('Staffing', ['role'] + [f'M{m}' for m in range(1, e['months'] + 1)])
     for r, per in e['staffing'].items():
         stf.append([r] + [per.get(str(m), 0) for m in range(1, e['months'] + 1)])
@@ -475,7 +480,7 @@ def reconcile(w):
             ph = PLACEHOLDER_RE.findall(txt)
             if ph:
                 probs.append(f'html customer: placeholder text {sorted(set(ph))}')
-            if 'data-k="cost"' in t or 'Basis of estimate' in t:
+            if 'data-k="cost"' in t or 'Basis of estimate' in t or '(assumed default)' in t:
                 probs.append('html customer: contains internal cost build-up / sources')
         prs = Presentation(m['files'][f'pptx_{aud}'])
         names = {sh.name: sh for sl in prs.slides for sh in sl.shapes}

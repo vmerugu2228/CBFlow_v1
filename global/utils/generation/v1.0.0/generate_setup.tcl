@@ -473,6 +473,8 @@ namespace eval ::CBFlow::Generation::SetupGenerator {
                     CBFLOW_DFT_DIR  dft
                     CBFLOW_DV_DIR   dv
                     CBFLOW_RTL_DIR  rtl
+                    CBFLOW_AD_DIR   ad
+                    CBFLOW_AL_DIR   al
                     CBFLOW_CORE_DIR pd
             } {
                 if {![info exists ::env($_disc_env)]} { continue }
@@ -526,6 +528,8 @@ namespace eval ::CBFlow::Generation::SetupGenerator {
                     CBFLOW_DFT_DIR  dft
                     CBFLOW_DV_DIR   dv
                     CBFLOW_RTL_DIR  rtl
+                    CBFLOW_AD_DIR   ad
+                    CBFLOW_AL_DIR   al
             } {
                 if {![info exists ::env($_disc_env)]} { continue }
                 set _root $::env($_disc_env)
@@ -566,7 +570,8 @@ namespace eval ::CBFlow::Generation::SetupGenerator {
             set _lib_tag_root ""
             set _fw_roots [list]
             foreach _env_var {CBFLOW_ROOT CBFLOW_CORE_DIR CBFLOW_GLOBAL_DIR \
-                              CBFLOW_DFT_DIR CBFLOW_DV_DIR CBFLOW_RTL_DIR} {
+                              CBFLOW_DFT_DIR CBFLOW_DV_DIR CBFLOW_RTL_DIR \
+                              CBFLOW_AD_DIR CBFLOW_AL_DIR} {
                 if {[info exists ::env($_env_var)] && $::env($_env_var) ne ""} {
                     lappend _fw_roots [file normalize $::env($_env_var)]
                 }
@@ -1488,6 +1493,11 @@ namespace eval ::CBFlow::Generation::SetupGenerator {
         # a node the flow defines (node_types,<node>) but leaves out of the default
         # stage list: opt-in, added per run in user_config (e.g. FP probe1)
         if {!$node_valid && [flow_defines_node $flow_type $node_type]} {
+            set node_valid true
+        }
+        # a branch / add-node clone of such an opt-in node (probe2, probe3 of FP
+        # floorplan candidates branched from floorplan1): its base node is defined
+        if {!$node_valid && $node_type_base ne $node_type && [flow_defines_node $flow_type ${node_type_base}1]} {
             set node_valid true
         }
         if {!$node_valid} {

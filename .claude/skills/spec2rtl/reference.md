@@ -38,7 +38,12 @@
 - **Ports:** the port list is exactly the spec's (names, directions, widths). The
   scaffold writes it; don't edit it.
 
-## Gates (`s2r.py gate`)
+- **Never edit an IP** (soft RTL or a hard macro's model / views): instantiate, parameterise, wrap. A change inside an IP is user-approved, one file per approval, as a design-local override (`ips[].overrides`) — SKILL.md "IP — soft and hard". `spec_tool check` fails on changed pool files.
+
+## Gates (what each check fails on)
+`s2r.py gate` is disabled (run rule); the checks run as CBflow runs: lint = RTL_LINT, synth = SYNTH,
+ports = RTL_SPEC, sim / formal = the RTL_LINT optional nodes `tbsim1` / `formal1`
+(`rtl_lint(oss,tbsim,*)` / `rtl_lint(oss,formal,*)`, SKILL.md S4 step 2) with the criteria below.
 | Stage | Tool | Fails on |
 |---|---|---|
 | lint | `verilator --lint-only -Wall` + `slang` | errors, and warning classes LATCH, WIDTH*, BLKSEQ, COMBDLY, MULTIDRIVEN, UNDRIVEN, IMPLICIT, SELRANGE, CASEINCOMPLETE, ALWCOMBORDER, MULTITOP, UNOPTFLAT in **your** files (generated register block / PDK models counted apart) |
@@ -77,14 +82,14 @@ end
 assume what it receives.
 
 ## Debug method (research §1: first mismatch + local context)
-1. Take the **first** failing check (sim log / gate.json), not the last.
+1. Take the **first** failing check (`tbsim.rpt` / `formal.rpt`, their logs), not the last.
 2. Name the failing output and its expected / actual value at that cycle.
 3. Trace back through the code that drives it: registers, FSM state, control
    conditions. For formal, open the counterexample `trace.vcd`.
 4. Find the earliest wrong signal. Compare it with `uarch.md`, then with the
    spec.
-5. Fix that cause. Re-run only the failing stage (`--only sim`), then the full
-   gate.
+5. Fix that cause. Re-run only the failing node (`cbflow run retrace --from tbsim1` +
+   `run stage --name tbsim1`), then the whole run (`retrace --from rtl1` + `run all`).
 
 ## Limits and escalation
 - Per module: 5 lint / synth rounds and 10 functional rounds. Then retry once
@@ -111,8 +116,8 @@ assume what it receives.
 | `<I>/tb/` | independent testbenches, test software |
 | `<WA>/uc_<FLOW>_<phase>.tcl`, `<WA>/<phase>_run_<FLOW>_<block>_<run>/` | CBflow user configs and runs |
 | `<work>/ctx.md`, `spec.json`, `regs/` | design brief, normalized spec, PeakRDL output |
-| `<work>/<top>_ftop.sv`, `<top>.sby`, `<top>_run/` | formal harness, sby config, run |
-| `<work>/gate_<stages>.json`, `*.log` | sim / formal gate results and logs |
+| `<work>/<top>_ftop.sv`, `<top>.sby` | formal harness, sby config (read by RTL_LINT `formal1`) |
+| `<run>/work/RTL_LINT/tbsim1/reports/tbsim.rpt`, `formal1/reports/formal.rpt` (+ `formal1/formal/<top>_run/`) | sim / formal verdicts, logs, sby work dir |
 
 ## CBflow runs (the signoff — and every check that has a flow)
 - Spec, register block, RAL, IP-XACT, SDC, UPF, filelist, vPlan, RTL ports vs spec:

@@ -1,0 +1,34 @@
+# Equivalence of the approved Ibex design-local overrides vs the pool originals (uarch 13 E / F).
+# Run by the RTL_LINT formal1 node (CBflow run P1_run_RTL_LINT_opensky_riscv2_top_p1_eqv).
+# Gold = ip_pool files (read-only, copied into the sby work dir under gold_* names and renamed
+# *_gold after elaboration); revised = inputs/.../P1/rtl/ip_overrides/ibex/.
+[options]
+mode prove
+
+[engines]
+abc pdr
+
+[script]
+read_slang -D SYNTHESIS -I . ibex_pkg.sv ibex_fetch_fifo.sv gold_ibex_prefetch_buffer.sv -G ResetAll=1 --top ibex_prefetch_buffer
+hierarchy -top ibex_prefetch_buffer
+flatten
+hierarchy -top ibex_prefetch_buffer
+rename ibex_prefetch_buffer ibex_prefetch_buffer_gold
+read_slang -D SYNTHESIS -I . ibex_pkg.sv gold_ibex_alu.sv --top ibex_alu
+rename ibex_alu ibex_alu_gold
+read_slang --extern-modules -D SYNTHESIS -I . ibex_pkg.sv ibex_fetch_fifo.sv ibex_alu.sv ibex_prefetch_buffer.sv ibex_override_eqv.sv --top ibex_override_eqv
+prep -top ibex_override_eqv
+
+[files]
+gold_ibex_alu.sv /Users/vmerugu/projects/CBflow_clone/ip_pool/processor/ibex/v2.1.0/rtl/rtl/ibex_alu.sv
+gold_ibex_prefetch_buffer.sv /Users/vmerugu/projects/CBflow_clone/ip_pool/processor/ibex/v2.1.0/rtl/rtl/ibex_prefetch_buffer.sv
+ibex_pkg.sv /Users/vmerugu/projects/CBflow_clone/ip_pool/processor/ibex/v2.1.0/rtl/rtl/ibex_pkg.sv
+ibex_fetch_fifo.sv /Users/vmerugu/projects/CBflow_clone/ip_pool/processor/ibex/v2.1.0/rtl/rtl/ibex_fetch_fifo.sv
+ibex_alu.sv /Users/vmerugu/projects/CBflow_clone/inputs/opensky_riscv2/opensky_riscv2_top/P1/rtl/ip_overrides/ibex/ibex_alu.sv
+ibex_prefetch_buffer.sv /Users/vmerugu/projects/CBflow_clone/inputs/opensky_riscv2/opensky_riscv2_top/P1/rtl/ip_overrides/ibex/ibex_prefetch_buffer.sv
+ibex_override_eqv.sv /Users/vmerugu/projects/CBflow_clone/inputs/opensky_riscv2/opensky_riscv2_top/P1/tb/formal/ibex_override_eqv.sv
+prim_assert.sv /Users/vmerugu/projects/CBflow_clone/ip_pool/common/ot_prim/1.0.0/rtl/hw/ip/prim/rtl/prim_assert.sv
+prim_assert_dummy_macros.svh /Users/vmerugu/projects/CBflow_clone/ip_pool/common/ot_prim/1.0.0/rtl/hw/ip/prim/rtl/prim_assert_dummy_macros.svh
+prim_assert_sec_cm.svh /Users/vmerugu/projects/CBflow_clone/ip_pool/common/ot_prim/1.0.0/rtl/hw/ip/prim/rtl/prim_assert_sec_cm.svh
+prim_flop_macros.sv /Users/vmerugu/projects/CBflow_clone/ip_pool/common/ot_prim/1.0.0/rtl/hw/ip/prim/rtl/prim_flop_macros.sv
+stubs.v /Users/vmerugu/projects/opensky_riscv2/workarea/opensky_riscv2_top/P1_run_RTL_LINT_opensky_riscv2_top_p1_eqv/work/RTL_LINT/init1/outputs/stubs.v

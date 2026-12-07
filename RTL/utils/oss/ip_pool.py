@@ -7,11 +7,21 @@
 #                     [--tier proven|gray|fpga|none] [--status S]
 #   ip_pool.py show <family|function>[@version]
 #   ip_pool.py import <recipe> [--ref <tag|sha>] [--force]
-#   ip_pool.py qualify <family>[@version] [--only lint|synth|test] [--period-ns N]
+#   ip_pool.py qualify <family>[@version] [--function F] [--only spec,lint,synth,sta,pv]
+#                     [--period-ns N] [--dry-run [--show]] [--no-run]   CBflow runs (ippool project)
+#   ip_pool.py record <family>[@version] [--function F] [--dry-run] [--force]  run reports -> ip.yaml
 #   ip_pool.py resolve <function|family>[@ver] ... [-o out.f] [--json]
 #   ip_pool.py update [<family>|--all] --check-only    newer upstream tags than the pool's
 #   ip_pool.py audit (--filelist F | --spec S | --pool) [--bom out.json] [--require-qualified]
 #   ip_pool.py lint-meta                              schema + licence files + size checks
+#   ip_pool.py seal [<family>[@ver] ...|--all]         write <ver>/SHA256SUMS (the vendored IP as imported)
+#   ip_pool.py verify [<family>[@ver] ...|--all]       vendored files vs SHA256SUMS (IP internals untouched)
+#
+# IP integrity: designs instantiate and reuse pool IPs (soft RTL and hard macros) but never edit
+# them. Every version carries SHA256SUMS of its vendored files (rtl/, views/, licences); verify
+# (and spec_tool check for every block using the IP) fails on any change. A change the user
+# approved is a design-local override copy listed in the block spec (ips[].overrides), never an
+# edit of the pool.
 #
 # Hard IPs (recipe `kind: hard`, category analog: layout macros with GDS / LEF / SPICE /
 # Verilog model / Liberty views) are vendored as views/<kind>/ and qualified by DRC / LVS /
@@ -25,9 +35,10 @@
 # Licences: only policy.yaml `allow` (permissive) is admitted. Detection reads every
 # LICENSE / COPYING file (text fingerprints) and the SPDX header / banner of every
 # vendored file; denied, unknown or ambiguous -> refused, never assumed from the recipe.
-# Qualification (in the CBflow open-source tool container): slang + verilator lint,
-# yosys (read_slang) synthesis on the sky130 slow-corner library + OpenSTA area / Fmax,
-# and the recipe's test; `qualified` only when every gate of every function passes.
+# Qualification = CBflow runs in the ippool project (ip_pool_qual.py; run rule: no tool is
+# launched by this script): RTL_SPEC -> RTL_LINT (lint), SYNTH -> STA (sky130 area / Fmax),
+# the smoke test on a CBflow sim node (pending until the flow has one); hard IP: AL_PV (DRC /
+# LVS). `record` writes the run results to ip.yaml; `qualified` only when every gate passes.
 # =============================================================================
 
 import argparse
@@ -58,13 +69,9 @@ OSS = os.path.join(ROOT, 'global', 'bin', 'cbflow-oss')
 TIERS = ['proven', 'gray', 'fpga', 'none']
 LICENSE_GLOBS = ['LICENSE*', 'LICENCE*', 'COPYING*', 'NOTICE*', 'COPYRIGHT*']
 SV_EXT = ('.sv', '.svh', '.v', '.vh')
-# qualification library (sky130 hd, the project slow signoff corner)
+# tool-container mount for import_hard (qualification libraries come from the ippool library tag)
 QUAL_LIB_TAG = os.environ.get('CBFLOW_IP_QUAL_LIBTAG',
                               '/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS5')
-QUAL_LIB = 'stdcell/lib/hd/svt_ss_1p60v_100c_sky130_fd_sc_hd__ss_100C_1v60.lib'
-QUAL_DONT_USE = ('sky130_fd_sc_hd__clkbuf* sky130_fd_sc_hd__clkinv* sky130_fd_sc_hd__clkdlybuf* '
-                 'sky130_fd_sc_hd__dlygate* sky130_fd_sc_hd__dlymetal* sky130_fd_sc_hd__lpflow_* '
-                 'sky130_fd_sc_hd__probe* sky130_fd_sc_hd__macro_sparecell')
 
 
 class PoolError(Exception):
@@ -571,6 +578,7 @@ def cmd_import(a):
         if errs:
             die('\n'.join(errs))
         dump_yaml(os.path.join(dest, 'ip.yaml'), ip)
+        seal(dest)
         # module-name collisions with other families
         clash = []
         for d in all_ips():
@@ -638,7 +646,13 @@ def import_hard(r, src, dest, ref, sha, version, pol):
     derived = {}
     if r.get('gds_from_mag'):
         for p in r['provides']:
-            g = hard.gds_from_mag(dest, vviews, p['top'], oss_run, _q)
+            if any(p['top'] in hard.gds_cells(os.path.join(dest, f)) for f in vviews.get('gds', [])):
+                continue                                   # upstream GDS holds the cell: keep it
+            try:
+                g = hard.gds_from_mag(dest, vviews, p['top'], oss_run, _q, limit)
+            except ValueError as e:
+                problems.append(f'gds_from_mag: {e}')
+                continue
             if g:
                 vviews.setdefault('gds', []).append(g)
                 derived[g] = 'magic gds write (from views/mag)'
@@ -671,6 +685,7 @@ def import_hard(r, src, dest, ref, sha, version, pol):
     if errs:
         die('\n'.join(errs))
     dump_yaml(os.path.join(dest, 'ip.yaml'), ip)
+    seal(dest)
     print(f'import {r["family"]} {version} ({sha[:12]}): hard IP, views '
           + ', '.join(f'{k} {len(v)}' for k, v in vviews.items()) + f', licence {spdx or "?"} -> status {status}')
     for p in problems:
@@ -720,6 +735,8 @@ def filelist_of(order):
                         incdirs=[os.path.join(base, x) for x in d['filelist'].get('incdirs', [])],
                         defines=dict(d['filelist'].get('defines') or {}),
                         single_unit=bool(d['filelist'].get('single_unit')))
+        if d.get('kind') == 'hard':             # behavioural model of a layout macro
+            part.blackbox = list(part.files)
         fl.extend(part)
     return fl
 
@@ -750,9 +767,10 @@ def cmd_resolve(a):
         print(f'{len(fl.files)} files, incdirs {len(fl.incdirs)}, defines {fl.defines}')
 
 
-# ── qualification ────────────────────────────────────────────────────────────
+# ── qualification (CBflow runs: ip_pool_qual.py) ─────────────────────────────
 def oss_run(script, log, cwd):
-    """run a bash script inside the CBflow open-source tool container"""
+    """run a bash script inside the CBflow open-source tool container — used only by
+    import_hard (GDS from Magic views); qualification never launches tools (ip_pool_qual.py)"""
     env = dict(os.environ, CBFLOW_OSS_MOUNTS=':'.join(sorted({POOL, cwd, QUAL_LIB_TAG})))
     with open(log, 'w') as fh:
         r = subprocess.run([OSS, 'exec', '--', 'bash', '-c', f'cd {cwd} && {script}'], cwd=ROOT,
@@ -764,171 +782,94 @@ def _q(s):
     return "'" + str(s).replace("'", "'\\''") + "'"
 
 
-def qualify_function(d, p, order, work, period_ns, only):
-    q = p.get('qual') or {}
-    top = q.get('top', p['top'])
-    params = q.get('params') or {}
-    fl = filelist_of(order)
-    wrap = q.get('wrapper')                     # CBflow qual wrapper: ip_pool/recipes/<family>/<file>
-    files = fl.files + ([os.path.join(RECIPES, d['family'], wrap)] if wrap else [])
-    res = {'top': top, 'params': params}
-    gparams = ' '.join(f'-G {k}={_q(v)}' for k, v in params.items())
-    vparams = ' '.join(f'-G{k}={_q(v)}' for k, v in params.items())
-    flist = ' '.join(_q(f) for f in files)
-    os.makedirs(work, exist_ok=True)
-    # lint: slang (errors fail), verilator (errors fail, warnings counted)
-    if only in (None, 'lint'):
-        rc, out = oss_run(f'slang --top {top} {" ".join(_q(x) for x in fl.args("slang"))} {gparams} '
-                          f'--ignore-unknown-modules -Wno-unused {flist}',
-                          os.path.join(work, f'{p["name"]}_slang.log'), work)
-        se = len(re.findall(r'\berror:', out))
-        rc2, out2 = oss_run(f'verilator --lint-only -Wall -Wno-fatal -Wno-DECLFILENAME -Wno-UNUSED '
-                            f'-Wno-PINCONNECTEMPTY --top-module {top} {vparams} '
-                            f'{" ".join(_q(x) for x in fl.args("verilator"))} {flist}',
-                            os.path.join(work, f'{p["name"]}_verilator.log'), work)
-        ve = len(re.findall(r'^%Error', out2, re.M))
-        vw = len(re.findall(r'^%Warning', out2, re.M))
-        res['lint'] = {'slang_errors': se, 'verilator_errors': ve, 'verilator_warnings': vw,
-                       'result': 'pass' if se == 0 and ve == 0 else 'fail'}
-    # synth: yosys + yosys-slang on the slow corner, OpenSTA Fmax
-    if only in (None, 'synth'):
-        lib = os.path.join(QUAL_LIB_TAG, QUAL_LIB)
-        dont = ' '.join(f'-dont_use {c}' for c in QUAL_DONT_USE.split())
-        ys = os.path.join(work, f'{p["name"]}.ys')
-        with open(ys, 'w') as fh:
-            ys_params = ' '.join(f'-G {k}={v}' for k, v in params.items())
-            # initial blocks are simulation-only (checks, $display dumps): ignored for synthesis
-            fh.write(f'read_slang --ignore-initial --top {top} {" ".join(fl.args("yosys_slang"))} {ys_params} '
-                     f'{" ".join(files)}\n'
-                     f'hierarchy -top {top}\nsynth -top {top} -flatten\n'
-                     f'dfflibmap -liberty {lib} {dont}\nabc -liberty {lib} {dont}\n'
-                     f'delete t:$print\nchformal -remove\nopt_clean -purge\nhilomap -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__conb_1 LO\n'
-                     f'tee -o {p["name"]}_stat.rpt stat -liberty {lib}\n'
-                     f'write_verilog -noattr {p["name"]}_net.v\n')
-        rc, out = oss_run(f'yosys -q -s {ys}', os.path.join(work, f'{p["name"]}_yosys.log'), work)
-        area = None
-        st = os.path.join(work, f'{p["name"]}_stat.rpt')
-        if os.path.exists(st):
-            m = re.findall(r'Chip area for (?:top )?module .*?:\s*([\d.]+)', open(st).read())
-            area = float(m[-1]) if m else None
-            cells = re.findall(r'Number of cells:\s*(\d+)', open(st).read())
-        syn = {'result': 'pass' if rc == 0 and area else 'fail', 'area_um2': area,
-               'cells': int(cells[-1]) if area and cells else None,
-               'lib': os.path.basename(lib), 'lib_tag': os.path.basename(QUAL_LIB_TAG)}
-        clk = q.get('clock')
-        if rc == 0 and area and clk:
-            # qual.io_delay_pct: in / out delay as % of the period (default 0: ports count fully);
-            # Fmax is solved for the period, so a percentage keeps core / wrapper numbers comparable
-            pct = float(q.get('io_delay_pct', 0))
-            iod = round(period_ns * pct / 100.0, 3)
-            sta = os.path.join(work, f'{p["name"]}_sta.tcl')
-            with open(sta, 'w') as fh:
-                fh.write(f'read_liberty {lib}\nread_verilog {p["name"]}_net.v\nlink_design {top}\n'
-                         f'create_clock -name clk -period {period_ns} [get_ports {clk}]\n'
-                         f'set_input_delay {iod} -clock clk [delete_from_list [all_inputs] [get_ports {clk}]]\n'
-                         f'set_output_delay {iod} -clock clk [all_outputs]\n'
-                         f'puts "WNS [sta::worst_slack -max]"\nexit\n')
-            rc3, out3 = oss_run(f'sta -no_init -exit {sta}', os.path.join(work, f'{p["name"]}_sta.log'), work)
-            m = re.search(r'WNS\s+(-?[\d.]+)', out3)
-            if m:
-                crit = period_ns - float(m.group(1))
-                if pct:                                  # paths through ports scale with the period
-                    crit = crit / (1.0 + pct / 100.0) if crit > 0 else crit
-                syn['fmax_mhz'] = round(1000.0 / crit, 1) if crit > 0 else None
-                syn['period_ns'] = period_ns
-                syn['io_delay_pct'] = pct
-        res['synth'] = syn
-    # test: the recipe's command (run in the IP directory, inside the container)
-    if only in (None, 'test'):
-        t = q.get('test')
-        if t and t.get('cmd'):
-            # {filelist}: the closure as a filelist (+incdir / +define); {recipes}: CBflow-authored
-            # smoke testbenches next to the recipe (ip_pool/recipes/<family>/)
-            flf = os.path.join(work, f'{p["name"]}.f')
-            write_filelist(flf, fl)
-            cmd = (t['cmd'].replace('{ip}', d['_dir']).replace('{work}', work)
-                   .replace('{recipes}', os.path.join(RECIPES, d['family'])).replace('{filelist}', flf))
-            rc, out = oss_run(cmd, os.path.join(work, f'{p["name"]}_test.log'), d['_dir'])
-            ok = rc == 0 and (not t.get('pass') or re.search(t['pass'], out, re.M))
-            res['test'] = {'kind': t.get('kind', 'upstream'), 'result': 'pass' if ok else 'fail'}
-        else:
-            res['test'] = {'kind': 'none', 'result': 'missing'}
-    return res
-
-
 def cmd_qualify(a):
-    n, v = split_at(a.ip)
-    ips = all_ips()
-    d = find_family(n, v, ips)
-    if d['status'] == 'rejected':
-        die(f'{d["family"]} {d["version"]} is rejected ({d.get("notes", "")})')
-    if d.get('kind') == 'hard':
-        return qualify_hard(d, a)
-    order = closure([f'{d["family"]}@{d["version"]}'], ips)
-    work = os.path.join(WORK, 'qual', d['family'], d['version'])
-    os.makedirs(work, exist_ok=True)
-    qd = os.path.join(d['_dir'], 'qual')
-    os.makedirs(qd, exist_ok=True)
-    funcs = (d.get('qualification') or {}).get('functions', {})
-    for p in d['provides']:
-        if a.function and p['name'] != a.function:
-            continue
-        print(f'qualify {d["family"]} {d["version"]} :: {p["name"]} (top {(p.get("qual") or {}).get("top", p["top"])})')
-        r = qualify_function(d, p, order, work, a.period_ns, a.only)
-        old = funcs.get(p['name'], {})
-        old.update(r)
-        funcs[p['name']] = old
-        for g in ('lint', 'synth', 'test'):
-            if g in r:
-                x = r[g]
-                extra = (f' area {x.get("area_um2")} um2, Fmax {x.get("fmax_mhz")} MHz' if g == 'synth'
-                         else f' slang {x["slang_errors"]} err, verilator {x["verilator_errors"]} err / '
-                              f'{x["verilator_warnings"]} warn' if g == 'lint' else f' {x["kind"]}')
-                print(f'  {g:5} {x["result"]}{extra}')
-        for f in glob.glob(os.path.join(work, f'{p["name"]}_*')):     # keep small evidence
-            if f.endswith(('.log', '.rpt')):
-                txt = open(f, errors='replace').read().splitlines()
-                with open(os.path.join(qd, os.path.basename(f)), 'w') as fh:
-                    fh.write('\n'.join(txt[-60:]) + '\n')
-    ok = all(all((funcs.get(p['name'], {}).get(g) or {}).get('result') == 'pass' for g in ('lint', 'synth', 'test'))
-             for p in d['provides'])
-    path = os.path.join(d['_dir'], 'ip.yaml')
-    ip = load_yaml(path)
-    ip['qualification'] = {'date': now(), 'functions': funcs}
-    if ip['status'] in ('candidate', 'qualified'):
-        ip['status'] = 'qualified' if ok else 'candidate'
-    dump_yaml(path, ip)
-    print(f'{d["family"]} {d["version"]}: status {ip["status"]}'
-          + ('' if ok else '  (every function needs lint, synth and test pass)'))
+    # run rule (user, 2026-12-06): every tool run is a CBflow run — qualification plans and launches
+    # RTL_SPEC / RTL_LINT / SYNTH / STA (AL_PV for hard IP) runs in the ippool project (ip_pool_qual.py)
+    import ip_pool_qual
+    try:
+        ip_pool_qual.cmd_qualify(a)
+    except ip_pool_qual.QualError as e:
+        die(str(e))
 
 
-def qualify_hard(d, a):
-    work = os.path.join(WORK, 'qual', d['family'], d['version'])
-    qd = os.path.join(d['_dir'], 'qual')
-    os.makedirs(qd, exist_ok=True)
-    funcs = (d.get('qualification') or {}).get('functions', {})
-    for p in d['provides']:
-        if a.function and p['name'] != a.function:
-            continue
-        print(f'qualify {d["family"]} {d["version"]} :: {p["name"]} (hard cell {p["top"]})')
-        r = hard.qualify_cell(d, p, work, oss_run, _q, os.path.join(RECIPES, d['family']))
-        funcs[p['name']] = r
-        print(hard.summary_line(r))
-        for f in glob.glob(os.path.join(work, f'{p["name"]}_*')):
-            if f.endswith(('.log', '.rpt')):
-                txt = open(f, errors='replace').read().splitlines()
-                with open(os.path.join(qd, os.path.basename(f)), 'w') as fh:
-                    fh.write('\n'.join(txt[-60:]) + '\n')
-    ok = all(hard.cell_ok(funcs.get(p['name'], {}), bool(((p.get('qual') or {}).get('test') or {}).get('cmd')))
-             for p in d['provides'])
-    path = os.path.join(d['_dir'], 'ip.yaml')
-    ip = load_yaml(path)
-    ip['qualification'] = {'date': now(), 'functions': funcs}
-    if ip['status'] in ('candidate', 'qualified'):
-        ip['status'] = 'qualified' if ok else 'candidate'
-    dump_yaml(path, ip)
-    print(f'{d["family"]} {d["version"]}: status {ip["status"]}'
-          + ('' if ok else '  (every cell needs views, DRC, LVS and model pass)'))
+def cmd_record(a):
+    import ip_pool_qual
+    try:
+        ip_pool_qual.cmd_record(a)
+    except ip_pool_qual.QualError as e:
+        die(str(e))
+
+
+# ── integrity (IPs are reused, never edited) ─────────────────────────────────
+SEAL = 'SHA256SUMS'
+SEALED_DIRS = ('rtl', 'views')
+
+
+def _sha256(p):
+    import hashlib
+    h = hashlib.sha256()
+    with open(p, 'rb') as fh:
+        for c in iter(lambda: fh.read(1 << 20), b''):
+            h.update(c)
+    return h.hexdigest()
+
+
+def sealed_files(d):
+    """the vendored files of a version dir: rtl/ and views/ trees + licence files"""
+    out = []
+    for sub in SEALED_DIRS:
+        for root, _, fs in os.walk(os.path.join(d, sub)):
+            out += [os.path.relpath(os.path.join(root, f), d) for f in fs]
+    out += [f for g in LICENSE_GLOBS for f in (os.path.basename(x) for x in glob.glob(os.path.join(d, g)))]
+    return sorted(set(out))
+
+
+def seal(d):
+    with open(os.path.join(d, SEAL), 'w') as fh:
+        for f in sealed_files(d):
+            fh.write(f'{_sha256(os.path.join(d, f))}  {f}\n')
+
+
+def verify(d):
+    """-> problems (modified / missing / added vendored files); [] when intact"""
+    sp = os.path.join(d, SEAL)
+    if not os.path.exists(sp):
+        return [f'no {SEAL} (run ip_pool.py seal)']
+    want = {}
+    for line in open(sp):
+        if line.strip():
+            h, f = line.rstrip('\n').split('  ', 1)
+            want[f] = h
+    have = set(sealed_files(d))
+    probs = [f'modified: {f}' for f in sorted(want) if f in have and _sha256(os.path.join(d, f)) != want[f]]
+    probs += [f'missing: {f}' for f in sorted(set(want) - have)]
+    probs += [f'added: {f}' for f in sorted(have - set(want))]
+    return probs
+
+
+def _pick(a, ips):
+    if a.all or not a.ips:
+        return ips
+    out = []
+    for x in a.ips:
+        n, v = split_at(x)
+        out += [d for d in ips if d['family'] == n and (not v or d['version'] == v)]
+    return out
+
+
+def cmd_seal(a):
+    for d in _pick(a, all_ips()):
+        seal(d['_dir'])
+        print(f'sealed {d["family"]} {d["version"]}: {len(sealed_files(d["_dir"]))} files')
+
+
+def cmd_verify(a):
+    bad = 0
+    for d in _pick(a, all_ips()):
+        p = verify(d['_dir'])
+        bad += bool(p)
+        print(f'{d["family"]:24} {d["version"]:30} ' + ('intact' if not p else f'CHANGED ({len(p)}): ' + '; '.join(p[:4])))
+    sys.exit(1 if bad else 0)
 
 
 # ── maintenance ──────────────────────────────────────────────────────────────
@@ -1042,19 +983,33 @@ def main():
     p.add_argument('--tier', choices=TIERS, help='this tier or better')
     p = sp.add_parser('show'); p.add_argument('ip')
     p = sp.add_parser('import'); p.add_argument('recipe'); p.add_argument('--ref'); p.add_argument('--force', action='store_true')
-    p = sp.add_parser('qualify'); p.add_argument('ip'); p.add_argument('--function')
-    p.add_argument('--only', choices=['lint', 'synth', 'test']); p.add_argument('--period-ns', type=float, default=10.0)
+    p = sp.add_parser('qualify', help='plan + launch the CBflow qualification runs (ippool project)')
+    p.add_argument('ip'); p.add_argument('--function')
+    p.add_argument('--only', help='comma list of spec,lint,synth,sta,pv (default: all gates)')
+    p.add_argument('--period-ns', type=float, default=10.0, help='qualification clock period (default 10)')
+    p.add_argument('--ideal-buffering', choices=['auto', 'on', 'off'], default='auto',
+                   help='STA sta(oss,sta,ideal_buffering) on the synthesis netlist (auto: when the flow has it)')
+    p.add_argument('--max-parallel', type=int, default=4, help='run chains at a time')
+    p.add_argument('--dry-run', action='store_true', help='print the plan, write / launch nothing')
+    p.add_argument('--show', action='store_true', help='with --dry-run: print the generated files')
+    p.add_argument('--no-run', action='store_true', help='write inputs + user configs, launch nothing')
+    p = sp.add_parser('record', help='read the qualification runs and write ip.yaml qualification')
+    p.add_argument('ip'); p.add_argument('--function')
+    p.add_argument('--dry-run', action='store_true', help='print the ip.yaml diff only')
+    p.add_argument('--force', action='store_true', help='write a qualified version\'s ip.yaml (re-qualification)')
     p = sp.add_parser('resolve'); p.add_argument('names', nargs='+'); p.add_argument('-o', '--output'); p.add_argument('--json', action='store_true')
     p = sp.add_parser('update'); p.add_argument('family', nargs='?'); p.add_argument('--check-only', action='store_true')
     p = sp.add_parser('audit'); g = p.add_mutually_exclusive_group(required=True)
     g.add_argument('--filelist'); g.add_argument('--spec'); g.add_argument('--pool', action='store_true')
     p.add_argument('--bom'); p.add_argument('--require-qualified', action='store_true')
     sp.add_parser('lint-meta')
+    for c in ('seal', 'verify'):
+        p = sp.add_parser(c); p.add_argument('ips', nargs='*'); p.add_argument('--all', action='store_true')
     a = ap.parse_args()
     try:
         {'catalog': cmd_catalog, 'search': cmd_search, 'show': cmd_show, 'import': cmd_import,
-         'qualify': cmd_qualify, 'resolve': cmd_resolve, 'update': cmd_update, 'audit': cmd_audit,
-         'lint-meta': cmd_lint_meta}[a.cmd](a)
+         'qualify': cmd_qualify, 'record': cmd_record, 'resolve': cmd_resolve, 'update': cmd_update, 'audit': cmd_audit,
+         'lint-meta': cmd_lint_meta, 'seal': cmd_seal, 'verify': cmd_verify}[a.cmd](a)
     except PoolError as e:
         die(str(e))
 

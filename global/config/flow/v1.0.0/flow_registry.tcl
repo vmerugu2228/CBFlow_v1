@@ -25,19 +25,23 @@ set flow(types) {
     SPEC_RAMP PLANNING TB_SETUP M1_EXEC M2_EXEC M3_EXEC M4_EXEC
     ECO_EXEC DV_SIGNOFF
     RTL_SPEC RTL_LINT RTL_CDC RTL_RDC UPF_CHECK
+    AD_SPEC AD_SCHEMATIC AD_SIM AD_PEX_SIM AD_MODEL
+    AL_GEN AL_LAYOUT AL_PV AL_PEX AL_ABSTRACT
 }
 
 # ── Discipline Roster ─────────────────────────────────────────────────────────
 # Names match the top-level directory: $CBFLOW_ROOT/<name>. Each discipline
 # owns its cmds/, node_configs/, tool_launch_config, etc. The launcher exports
 # CBFLOW_<UPPER>_DIR for each when the directory exists.
-set flow(disciplines) {PD DFT DV RTL}
+set flow(disciplines) {PD DFT DV RTL AD AL}
 
 # Directory-name for each discipline (used by paths.get_node_config_path()).
 set flow(discipline_dir,PD)  "PD"
 set flow(discipline_dir,DFT) "DFT"
 set flow(discipline_dir,DV)  "DV"
 set flow(discipline_dir,RTL) "RTL"
+set flow(discipline_dir,AD)  "AD"
+set flow(discipline_dir,AL)  "AL"
 
 # ── Per-Flow → Discipline Map ─────────────────────────────────────────────────
 # PD — Physical Design (implementation → tapeout)
@@ -89,6 +93,24 @@ set flow(discipline,RTL_LINT)       "RTL"
 set flow(discipline,RTL_CDC)        "RTL"
 set flow(discipline,RTL_RDC)        "RTL"
 set flow(discipline,UPF_CHECK)      "RTL"
+
+# AD — Analog Design: block spec -> schematic -> pre-layout characterisation
+# (PVT / Monte Carlo against the spec, CACE) -> post-layout re-simulation of
+# AL's extracted netlist -> behavioural models for RTL / DV / PD.
+set flow(discipline,AD_SPEC)        "AD"
+set flow(discipline,AD_SCHEMATIC)   "AD"
+set flow(discipline,AD_SIM)         "AD"
+set flow(discipline,AD_PEX_SIM)     "AD"
+set flow(discipline,AD_MODEL)       "AD"
+
+# AL — Analog Layout: layout generation / custom layout -> physical
+# verification (DRC + LVS against AD's schematic netlist) -> extraction (to
+# AD_PEX_SIM) -> abstract + release of the macro (library tag analog category).
+set flow(discipline,AL_GEN)         "AL"
+set flow(discipline,AL_LAYOUT)      "AL"
+set flow(discipline,AL_PV)          "AL"
+set flow(discipline,AL_PEX)         "AL"
+set flow(discipline,AL_ABSTRACT)    "AL"
 
 # ── Descriptions — sourced from adjacent descriptions_config.tcl ──────────────
 # Kept in a separate file for edit-cadence (descriptions change often; the
@@ -143,13 +165,20 @@ if {![info exists flow(max_parallel_jobs)]}     { set flow(max_parallel_jobs) 0 
 # selected) by `cbflow flow project` interactive flow selection.
 if {![info exists flow(common_flows)]}          { set flow(common_flows) {SYNTH FP PNR STA LEC PV} }
 
+# ── Flow releases ─────────────────────────────────────────────────────────────
+# flow(release,freeze): true = a cut release freezes its command-tree versions
+# (read-only, .locked) and changing a released version needs a new version;
+# false = released versions stay editable in place (development phase, owner's
+# decision 2026-12-03). Read by the flow-manager skill (flowm.py edit / cut).
+set flow(release,freeze) false
+
 # ── SmartGrid (project dashboard) ───────────────────────────────────────────
 # Read by global/utils/project_dashboard/ via core.registry (plain `set`, one
 # key per line — no fallbacks in code: a missing key is an error or an
 # explicit "not configured" note on the page).
 #
 # Daemon: per-user × per-project port = port_base + hash(uid:project) % port_span
-# (stays clear of the run-dashboard bands 9000-9999 / 20000-24999); default
+# (stays clear of the run-dashboard bands 9000-10799 / 20000-24999 / 28000-28999); default
 # bind address (--bind-addr overrides it); per-user state dir (~ expanded).
 set flow(smartgrid,port_base)  25000
 set flow(smartgrid,port_span)  2500
@@ -164,11 +193,17 @@ set flow(smartgrid,state_dir)  "~/.cbflow/project-dashboard"
 set flow(dashboard,top_metrics,PD)  {{Setup WNS} {Setup TNS} {Hold WNS} Utilization {DRC violations} {Clock skew ps}}
 set flow(dashboard,top_metrics,DFT) {fault_coverage_pct test_coverage_pct atpg_eff_pct pattern_count mbist_controller_count drc_violation_count}
 set flow(dashboard,top_metrics,DV)  {coverage_pct bins_hit bins_total uvm_errors}
+set flow(dashboard,top_metrics,AD)  {{Specs passed} {Specs failed} {CACE sim errors} {Model checks passed} {ERC errors}}
+set flow(dashboard,top_metrics,AL)  {{Open DRC} {LVS mismatch} {Area um2} {PEX resistors} {PEX capacitors}}
 #
 # Published-run "by stage" tables: {title {metric categories} ...} — the
 # categories listed under one title share one Stage x metrics table; a
 # category not listed is not shown as a stage table.
 set flow(dashboard,stage_tables) {{Design & timing} {design timing clock} Routing {routing} Power {power}}
+#
+# Published-run "Analog" tab (AD / AL releases, metrics.rpt categories written by
+# global/utils/oss/analog_metrics.py): {title {categories} ...}, one table per title.
+set flow(dashboard,analog_tables) {{Analog design} {spec schematic cace model} {Analog layout} {layout drc lvs pex abstract}}
 #
 # Metric polarity — which value is the worse QoR point when one publish has
 # several rows of the same metric (scenarios / corners). higher_better: the
@@ -330,6 +365,8 @@ set flow(dashboard,port_base,PD)  9000
 set flow(dashboard,port_base,DFT) 9300
 set flow(dashboard,port_base,DV)  9600
 set flow(dashboard,port_base,RTL) 9900
+set flow(dashboard,port_base,AD)  10200
+set flow(dashboard,port_base,AL)  10500
 set flow(dashboard,port_width)    300
 
 # Per-project daemon: port = project_port_base,<DISC> + (hash(uid,project) % width).
@@ -337,11 +374,14 @@ set flow(dashboard,project_port_base,PD)  20000
 set flow(dashboard,project_port_base,DFT) 21000
 set flow(dashboard,project_port_base,DV)  22000
 set flow(dashboard,project_port_base,RTL) 23000
+set flow(dashboard,project_port_base,AD)  24000
+# AL skips 25000-27499 (SmartGrid, flow(smartgrid,port_base) + port_span)
+set flow(dashboard,project_port_base,AL)  28000
 set flow(dashboard,project_port_width)    1000
 
 # Per-run foreground dashboard (`cbflow run gui` without the daemon):
 # port = run_port_min + (hash(run_dir) % span). Kept clear of the daemon
-# bands above (9000-10199, 20000-23999) and SmartGrid (25000-27499).
+# bands above (9000-10799, 20000-24999, 28000-28999) and SmartGrid (25000-27499).
 set flow(dashboard,run_port_min) 30000
 set flow(dashboard,run_port_max) 59999
 
@@ -375,6 +415,12 @@ set flow(discipline_banner,DV)        "linear-gradient(135deg, #be185d 0%, #a21c
 set flow(discipline_color,RTL)        "#1565c0"
 set flow(discipline_color_border,RTL) "#0d47a1"
 set flow(discipline_banner,RTL)       "linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #0ea5e9 100%)"
+set flow(discipline_color,AD)         "#b45309"
+set flow(discipline_color_border,AD)  "#92400e"
+set flow(discipline_banner,AD)        "linear-gradient(135deg, #b45309 0%, #d97706 55%, #f59e0b 100%)"
+set flow(discipline_color,AL)         "#4d7c0f"
+set flow(discipline_color_border,AL)  "#365314"
+set flow(discipline_banner,AL)        "linear-gradient(135deg, #4d7c0f 0%, #65a30d 55%, #0d9488 100%)"
 
 # Flow badge colour per flow (every entry of flow(types)).
 set flow(color,SYNTH)            "#7c3aed"
@@ -410,6 +456,16 @@ set flow(color,RTL_LINT)         "#475569"
 set flow(color,RTL_CDC)          "#475569"
 set flow(color,RTL_RDC)          "#475569"
 set flow(color,UPF_CHECK)        "#475569"
+set flow(color,AD_SPEC)          "#d97706"
+set flow(color,AD_SCHEMATIC)     "#d97706"
+set flow(color,AD_SIM)           "#b45309"
+set flow(color,AD_PEX_SIM)       "#b45309"
+set flow(color,AD_MODEL)         "#92400e"
+set flow(color,AL_GEN)           "#65a30d"
+set flow(color,AL_LAYOUT)        "#65a30d"
+set flow(color,AL_PV)            "#4d7c0f"
+set flow(color,AL_PEX)           "#4d7c0f"
+set flow(color,AL_ABSTRACT)      "#365314"
 # Badge colour for a run whose flow_type is missing or not in flow(types).
 set flow(dashboard,unknown_flow_color) "#475569"
 
@@ -418,3 +474,22 @@ set flow(dashboard,unknown_flow_color) "#475569"
 # flows write and every page SmartGrid renders (cbflow_fmt_slack /
 # dash_config.fmt_slack).
 set flow(report,slack_digits) 3
+
+# ── Branding (SmartSoC) ───────────────────────────────────────────────────────
+# Logo, copyright and disclaimer on every CBflow surface: the terminal banner
+# of each cbflow command, SmartGenie, the run dashboards, SmartGrid v2, and
+# the splash shown before a GUI / dashboard opens (core/branding.py). The
+# wording here is the single source; legal may edit it.
+set flow(brand,company)        "SmartSoC Solutions, A Virtusa Company"
+set flow(brand,product)        "CBflow — Chip Design Flow Platform"
+set flow(brand,copyright)      "© 2026 SmartSoC Solutions, A Virtusa Company. All rights reserved."
+set flow(brand,contact)        "SmartSoC CAD · email: varun@smartsocs.com"
+set flow(brand,disclaimer)     "CBflow is proprietary and confidential software of SmartSoC Solutions. For authorised users only; use is logged. Unauthorised copying, distribution or disclosure is prohibited."
+set flow(brand,logo)           "global/assets/branding/smartsoc_logo.png"
+set flow(brand,logo_web)       "global/assets/branding/smartsoc_logo_web.png"
+set flow(brand,splash_seconds) 10
+set flow(brand,tagline)        "Spec-to-GDS flow management for digital and analog chip design — one engine, exit milestones, releases and sign-off gates"
+set flow(brand,about_domains)  "Covers the whole chip from specification to tape-out: RTL design and quality (spec, lint, clock- and reset-domain crossing, power intent), design verification from testbench to sign-off, design for test (scan, memory test, test patterns), physical design and sign-off (synthesis, floorplan, place and route, timing, equivalence, physical verification, power and IR), and analog design and layout."
+set flow(brand,about_race)     "RACE is CBflow's execution engine: it runs every flow as a dependency graph of stages, launches the EDA tools locally or on LSF, tracks each job in a run database, and lets you retrace, bypass, branch or re-run any stage."
+set flow(brand,about_smartgrid) "SmartGrid is the project dashboard: every block's releases, exit milestones, checklists, timing and floorplans in one place, with the run dashboards one click away."
+set flow(brand,smartgenie)     "SmartGenie AI is CBflow's team of agents: they turn specs into RTL, take blocks from RTL to GDS, floorplan, close timing and DRC, check exits, manage libraries and compute, learn existing designs and draft proposals. Every result is verified by the flow's own gates."

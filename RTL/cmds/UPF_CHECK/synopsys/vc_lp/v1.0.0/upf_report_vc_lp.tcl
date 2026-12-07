@@ -40,4 +40,4 @@ flow_proc upf_report_run {
     emit_upf_report_script
 }
 
-upf_report_run
+flow_exec_all          ;# runs every registered flow_proc (upf_report_run ...) in order

@@ -81,7 +81,10 @@ array set fp {
 # oss,pins,region: edge region for all signal IO pins (set_io_pin_constraint
 # -region, e.g. top:*) — a block used as a macro keeps its pins on the side
 # facing the parent's logic; "" = all edges.
-# oss,macro,placement {inst x y orient ...} overrides rtl_macro_placer; "row" =
+# oss,macro,placement <file> overrides rtl_macro_placer: a macro placement file of
+# OpenROAD "place_macro -macro_name <inst> -location {x y} -orientation <o> [-exact]"
+# lines, one per macro (relative path = the block workarea dir; the floorplan writes
+# the placed result with -exact to outputs/macro_placement.tcl); "row" =
 # macros in one row from the core corner, oss,fp,macro_channel (um) apart —
 # the std-cell / routing band kept around macros by utilization sizing.
 # oss,macro,channel_buffer {<cell>/<in>/<out> <channel um>}: probe1 buffers every

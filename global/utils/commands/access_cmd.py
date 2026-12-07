@@ -90,7 +90,8 @@ def cmd_seed(a):
               'block_owner': {}, 'engineer': [], 'viewer': [], 'grant_read': []}
         if not login_like(lead):
             dropped.append(f'{proj}: chip_lead "{lead}" is not a login')
-        for field, discs in (('backend', ('PD', 'DFT')), ('frontend', ('RTL',)), ('verification', ('DV',))):
+        for field, discs in (('backend', ('PD', 'DFT')), ('frontend', ('RTL',)), ('verification', ('DV',)),
+                             ('analog', ('AD', 'AL'))):
             v = fo.get(field, '')
             if login_like(v):
                 for dd in discs:

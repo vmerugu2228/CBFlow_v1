@@ -1470,6 +1470,31 @@ proc check_release_readiness {run_dir flow milestone phase} {
     # ── PD → DV handoff ─────────────────────────────────────────────────────
     set flow_input_handshake(DV_SIGNOFF,netlist)        {ANY netlist "${design_name}.v"}
 
+    # ── AD ↔ AL (analog design / analog layout) ─────────────────────────────
+    #   AL checks the layout against AD's schematic LVS netlist; AL_PEX's
+    #   extracted netlist goes back to AD_PEX_SIM; AL_ABSTRACT packages the
+    #   macro with AD_MODEL's behavioural model for PD (library tag, analog).
+    set flow_input_handshake(AD_SCHEMATIC,spec)         {AD_SPEC      spec    "${design_name}.analog.yaml"}
+    set flow_input_handshake(AD_SCHEMATIC,cace)         {AD_SPEC      cace    "${design_name}.yaml"}
+    foreach _f {AD_SIM AD_PEX_SIM AD_MODEL} {
+        set flow_input_handshake($_f,spec)              [list AD_SCHEMATIC spec    {${design_name}.analog.yaml}]
+        set flow_input_handshake($_f,sch)               [list AD_SCHEMATIC netlist {${design_name}.spice}]
+    }
+    unset _f
+    set flow_input_handshake(AD_SIM,cace)               {AD_SCHEMATIC cace    "${design_name}.yaml"}
+    set flow_input_handshake(AD_PEX_SIM,cace)           {AD_SCHEMATIC cace    "${design_name}.yaml"}
+    set flow_input_handshake(AD_MODEL,simres)           {AD_SIM       reports "${design_name}_cace_results.json"}
+    set flow_input_handshake(AL_LAYOUT,layout)          {AL_GEN       gds     "${design_name}.gds"}
+    set flow_input_handshake(AL_LAYOUT,netlist_lvs)     {AD_SCHEMATIC netlist "${design_name}.lvs.spice"}
+    set flow_input_handshake(AL_PV,gds)                 {AL_LAYOUT    gds     "${design_name}.gds"}
+    set flow_input_handshake(AL_PV,netlist_lvs)         {AD_SCHEMATIC netlist "${design_name}.lvs.spice"}
+    set flow_input_handshake(AL_PEX,gds)                {AL_PV        gds     "${design_name}.gds"}
+    set flow_input_handshake(AL_PEX,netlist_lvs)        {AD_SCHEMATIC netlist "${design_name}.lvs.spice"}
+    set flow_input_handshake(AL_ABSTRACT,gds)           {AL_PV        gds     "${design_name}.gds"}
+    set flow_input_handshake(AL_ABSTRACT,netlist_lvs)   {AD_SCHEMATIC netlist "${design_name}.lvs.spice"}
+    set flow_input_handshake(AL_ABSTRACT,model)         {AD_MODEL     model   "${design_name}.v"}
+    set flow_input_handshake(AD_PEX_SIM,pex)            {AL_PEX       netlist "${design_name}.pex.spice"}
+
 # Auto-generate STA per-mode SDC handshake entries from operating_modes
 if {[array exists operating_modes]} {
     foreach _mode [array names operating_modes] {

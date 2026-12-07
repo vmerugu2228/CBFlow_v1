@@ -118,6 +118,21 @@ class Filelists(unittest.TestCase):
         self.assertTrue(Filelist().extend(back).single_unit)
 
 
+class Integrity(unittest.TestCase):
+    def test_seal_verify(self):
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, 'rtl'))
+        open(os.path.join(d, 'rtl', 'a.sv'), 'w').write('module a; endmodule\n')
+        open(os.path.join(d, 'LICENSE'), 'w').write(TEXT['MIT'])
+        ipp.seal(d)
+        self.assertEqual(ipp.verify(d), [])
+        open(os.path.join(d, 'rtl', 'a.sv'), 'a').write('// edited\n')
+        open(os.path.join(d, 'rtl', 'b.sv'), 'w').write('module b; endmodule\n')
+        p = ipp.verify(d)
+        self.assertIn('modified: rtl/a.sv', p)
+        self.assertIn('added: rtl/b.sv', p)
+
+
 class Resolve(unittest.TestCase):
     def ip(self, fam, ver, deps=(), mods=()):
         return {'family': fam, 'version': ver, 'status': 'qualified', 'provides': [{'name': fam, 'top': fam}],

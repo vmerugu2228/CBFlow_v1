@@ -209,6 +209,8 @@ def cmd_upf_check(a):
         for cn, c in design['modules'][mod].get('cells', {}).items():
             path = f'{prefix}{cn}'
             insts.add(path)
+            if not cn.startswith('$'):
+                insts.add(path.replace('.', '/'))   # flattened hierarchy names (a.b) = UPF paths (a/b)
             if c['type'] in design['modules'] and not design['modules'][c['type']].get('attributes', {}).get('blackbox'):
                 walk(c['type'], path + '/')
     walk(a.top, '')
@@ -317,6 +319,53 @@ def cmd_upf_check(a):
 # ═══════════════════════════════════════════════════════════════════════════
 # waivers / summary
 # ═══════════════════════════════════════════════════════════════════════════
+def cmd_sv2v_prep(a):
+    """Staged copies for sv2v: drop empty named overrides / connections `.name ()` (legal SV meaning
+    "default" / "unconnected", rejected by sv2v for type parameters). Comments are blanked in the copy
+    (line numbers kept). Unchanged files are listed as they are; the sources themselves are never edited."""
+    os.makedirs(a.out, exist_ok=True)
+    comment = re.compile(r'//[^\n]*|/\*.*?\*/', re.S)
+    rules = [(re.compile(r',\s*\.\w+\s*\(\s*\)'), ''),
+             (re.compile(r'\(\s*\.\w+\s*\(\s*\)\s*,'), '('),
+             (re.compile(r'\(\s*\.\w+\s*\(\s*\)\s*\)'), '()')]
+    out, changed = [], 0
+    files = list(a.files)
+    if a.top:
+        # keep only files reachable from the top: a module is reachable when its name appears as an
+        # identifier in a reachable file (conservative); files without modules (packages) are kept
+        mod_rx = re.compile(r'^\s*(?:module|interface)\s+(?:automatic\s+|static\s+)?(\w+)', re.M)
+        body, mods = {}, {}
+        for f in files:
+            body[f] = comment.sub(' ', open(f, errors='replace').read())
+            for m in mod_rx.findall(body[f]):
+                mods.setdefault(m, set()).add(f)
+        seen_f = set(mods.get(a.top, ()))
+        todo = list(seen_f)
+        while todo:
+            words = set(re.findall(r'\b\w+\b', body[todo.pop()]))
+            for m in words & mods.keys():
+                for f in mods[m] - seen_f:
+                    seen_f.add(f); todo.append(f)
+        dropped = [f for f in files if mod_rx.search(body[f]) and f not in seen_f]
+        files = [f for f in files if f not in dropped]
+        print(f'sv2v-prep: {len(dropped)} files not reachable from {a.top} left out')
+    for i, f in enumerate(files):
+        txt = open(f, errors='replace').read()
+        if not re.search(r'\.\w+\s*\(\s*\)', txt):
+            out.append(f); continue
+        new = comment.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), txt)
+        for rx, rep in rules:
+            n = 1
+            while n:
+                new, n = rx.subn(lambda m, r=rep: r + '\n' * m.group(0).count('\n'), new)
+        if new == comment.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), txt):
+            out.append(f); continue
+        dst = os.path.join(a.out, f'{i:04d}_{os.path.basename(f)}')
+        open(dst, 'w').write(new); out.append(dst); changed += 1
+    open(a.list, 'w').write('\n'.join(out) + '\n')
+    print(f'sv2v-prep: {len(out)} files, {changed} staged with empty overrides removed -> {a.list}')
+
+
 def cmd_waive(a):
     rows = _read(a.violations)
     today = datetime.date.fromisoformat(a.today) if a.today else datetime.date.today()
@@ -408,6 +457,9 @@ def main():
     p = sp.add_parser('upf-check'); p.add_argument('--upf', required=True); p.add_argument('--design', required=True)
     p.add_argument('--top', required=True); p.add_argument('--spec'); p.add_argument('-o', '--output', required=True)
     p.add_argument('--report', required=True)
+    p = sp.add_parser('sv2v-prep'); p.add_argument('--out', required=True); p.add_argument('--list', required=True)
+    p.add_argument('--top', help='leave out files whose modules are not reachable from this top')
+    p.add_argument('files', nargs='+')
     p = sp.add_parser('waive'); p.add_argument('--violations', required=True); p.add_argument('--waivers')
     p.add_argument('--today'); p.add_argument('-o', '--output', required=True); p.add_argument('--report', required=True)
     p = sp.add_parser('summary'); p.add_argument('--violations', required=True); p.add_argument('--check', required=True)
@@ -415,7 +467,7 @@ def main():
     p.add_argument('-o', '--output', required=True)
     a = ap.parse_args()
     {'lint-collect': cmd_lint_collect, 'cdc-collect': cmd_cdc_collect, 'upf-check': cmd_upf_check,
-     'waive': cmd_waive, 'summary': cmd_summary}[a.cmd](a)
+     'sv2v-prep': cmd_sv2v_prep, 'waive': cmd_waive, 'summary': cmd_summary}[a.cmd](a)
 
 
 if __name__ == '__main__':

@@ -306,20 +306,32 @@ def main():
     sub = lambda v: v.replace('$_lib_tag_dir', tagdir).replace('${_lib_tag_dir}', tagdir)
     blk = {k: sub(v) for k, v in tcl_sets(bc).items()}
     libc = {k: sub(v) for k, v in tcl_sets(os.path.join(tagdir, 'lib_config.tcl')).items()}
-    # memory LEFs: source the tag's lib_config.tcl (a project tag sources its base tag there)
-    mem_lefs = []
+    # memory / analog / ip LEFs: source the tag's lib_config.tcl (a project tag sources its base tag there)
+    mem_lefs, hard_lefs = [], {}
     if os.path.isfile(os.path.join(tagdir, 'lib_config.tcl')):
         rm = subprocess.run(['tclsh'], capture_output=True, text=True, input=(
             f'array set project {{}}\nsource {{{os.path.join(tagdir, "lib_config.tcl")}}}\n'
-            'if {[info exists tech(lef,memory)]} { puts [join $tech(lef,memory) \\n] }\n'))
+            'foreach _c {memory analog ip} { if {[info exists tech(lef,$_c)]} {'
+            ' foreach _l $tech(lef,$_c) { puts "$_c $_l" } } }\n'))
         if rm.returncode:
             sys.exit(f'fp_inputs: sourcing {os.path.join(tagdir, "lib_config.tcl")} failed: {rm.stderr.strip()[-400:]}')
-        mem_lefs = [l for l in rm.stdout.split() if l.endswith('.lef')]
+        for ln in rm.stdout.splitlines():
+            cat, _, l = ln.partition(' ')
+            if not l.endswith('.lef'):
+                continue
+            if cat == 'memory':
+                mem_lefs.append(l)
+            else:       # analog / ip hard macros: master = LEF basename
+                hard_lefs[os.path.splitext(os.path.basename(l))[0]] = (cat, l)
     # yosys lists memory macros like child blocks (area unknown): split them
     mem_masters = {os.path.splitext(os.path.basename(l))[0] for l in mem_lefs}
     for mc in [c for c in children if c in mem_masters]:
         synth['macro_cells'][mc] = synth['children'].pop(mc, 1)
         children.remove(mc)
+    for c in [c for c in children if c in hard_lefs]:
+        cat, lef = hard_lefs[c]
+        macros.append({'master': c, 'kind': cat, 'instances': insts.get(c, []), 'dl2': False, **lef_macro(lef, c)})
+    children = [c for c in children if c not in hard_lefs]
     for c in children:
         lef = blk.get(f'tech(block,{c},lef)', '')
         if not lef and ('sram' in c.lower() or 'macro' in c.lower()):

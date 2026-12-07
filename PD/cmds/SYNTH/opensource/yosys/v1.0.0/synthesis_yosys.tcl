@@ -76,7 +76,15 @@ flow_proc read_design {
     }
     # filelist entries: sources, plus +incdir+ / +define+ lines of pool IPs (oss_filelist_read)
     set _flist [oss_filelist_read $_fl]
-    set _srcs [dict get $_flist files]
+    # hard macros' behavioural models (`// cbflow: blackbox`): only their interface is read
+    set _bbox [expr {[dict exists $_flist blackbox] ? [dict get $_flist blackbox] : {}}]
+    foreach _m $_bbox {
+        set _stub "[cbflow_node_dir $::NODE_NAME]/run/[file rootname [file tail $_m]].bb.v"
+        oss_model_stub $_m $_stub
+        handle_info "  hard macro (blackbox): $_m"
+        yosys read_verilog -lib -sv $_stub
+    }
+    set _srcs [lmap _s [dict get $_flist files] { expr {$_s in $_bbox ? [continue] : $_s} }]
     foreach _src $_srcs { handle_info "  RTL: $_src" }
     # synth(input,rtl_format): verilog -> yosys's Verilog front end;
     # sverilog -> the slang front end (yosys-slang plugin: full IEEE 1800 —
@@ -86,7 +94,11 @@ flow_proc read_design {
         verilog  { foreach _src $_srcs { yosys read_verilog -defer {*}[oss_fl_args $_flist yosys_verilog] $_src } }
         sverilog {
             yosys plugin -i slang
-            yosys read_slang --top $design_name {*}[oss_fl_args $_flist yosys_slang] {*}$_srcs
+            # initial blocks are simulation-only (memory loads, $display checks): ignored for the ASIC netlist
+            # slang elaborates into one flat module unless --keep-hierarchy: kept when
+            # synth(oss,synth,flatten) is false (per-module timing, rtl-timing skill)
+            set _kh [expr {[is_true [oss_get synth oss,synth,flatten]] ? {} : {--keep-hierarchy}}]
+            yosys read_slang --ignore-initial {*}$_kh --top $design_name {*}[oss_fl_args $_flist yosys_slang] {*}$_srcs
         }
         default  { error "synth(input,rtl_format) must be verilog or sverilog, got '[oss_get synth input,rtl_format]'" }
     }

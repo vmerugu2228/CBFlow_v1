@@ -5,6 +5,15 @@ description: Turn a customer RFP document (PDF / DOCX / XLSX / MD) and a technol
 
 # RFP to proposal
 
+> **Run rule (highest priority, user 2026-12-06).** Every tool run — timing, synthesis, lint,
+> CDC, simulation, floorplan, signoff, including temporary / scratch / exploratory / "quick
+> result" runs — is a CBflow run in the project workarea (`<project(workarea_path)>/<block>`):
+> its own `uc_<FLOW>_*.tcl` + `bin/cbflow workspace create --config …` + `bin/cbflow run all|stage`
+> (`run retrace` to rerun), xterms on. Skill scripts only plan, write user configs, read reports
+> and decide; they never launch a tool themselves (no `cbflow-oss exec`, no direct yosys /
+> OpenROAD / OpenSTA / verilator / magic / opencdc calls). If a needed analysis has no flow or
+> node yet, stop and propose adding it to the flow (cmd-manager / flow-manager, user approval).
+
 **No guesswork.** This proposal sets a price for the company. Every value carries a source:
 - `rfp`: a requirement with a verbatim quote;
 - `user`: an answer recorded with who and when;

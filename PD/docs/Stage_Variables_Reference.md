@@ -650,7 +650,7 @@ These are the open-source (`opensource` vendor) overlays: `SYNTH_yosys`, `FP_ope
 | `project(lib_config_tag)` | opensky: `OSS0` | Library tag (settable per run in user_config) |
 | `fp(oss,fp,die_area)` | `""` | `{x0 y0 x1 y1}` die; overrides utilization sizing |
 | `fp(oss,fp,core_utilization)` | `45` | Std-cell utilization % |
-| `fp(oss,macro,placement)` | `""` | `""` auto / `row` / `{inst x y orient ...}` |
+| `fp(oss,macro,placement)` | `""` | `""` auto / `row` / place_macro file path (legacy inline `{inst x y orient ...}`) |
 | `fp(oss,macro,blockage_sides)` | `{}` | `left right bottom top` macro-to-core-edge blockages |
 | `fp(oss,pins,region)` | `""` | IO pin region (e.g. `top:*`) |
 | `pnr(input,def_file_release_tag)` | — | FP release tag for the floorplan (e.g. `FP_EXIT`) |

@@ -1,0 +1,41 @@
+# CBflow analog block spec (schema v1) — example: the 500 kHz RC oscillator of
+# the IP pool (ip_pool/analog/ef_rc_osc_500k). Read by AD_SPEC (ad_spec(input,spec)).
+block: sky130_ef_ip__rc_osc_500k
+description: 500 kHz low-power current-starved ring oscillator, 3.3 V analog / 1.8 V digital
+pdk: sky130A
+pins:
+  - {name: ena,  dir: input,  type: digital, domain: dvdd, description: Oscillator enable (active high)}
+  - {name: dvdd, dir: inout,  type: supply,  description: 1.8 V digital supply}
+  - {name: avdd, dir: inout,  type: supply,  description: 3.3 V analog supply}
+  - {name: dvss, dir: inout,  type: ground,  description: Digital ground}
+  - {name: avss, dir: inout,  type: ground,  description: Analog ground}
+  - {name: dout, dir: output, type: digital, domain: dvdd, description: Clock output}
+supplies:
+  - {name: avdd, nominal: 3.3, min: 3.0, max: 3.6}
+  - {name: dvdd, nominal: 1.8, min: 1.72, max: 1.98}
+  - {name: avss, nominal: 0}
+  - {name: dvss, nominal: 0}
+corners:
+  process: [tt, ss, ff]
+  temperature: [-40, 25, 85]
+  # supply: {avdd: [3.0, 3.3, 3.6]}       # optional supply sweep per spec
+  # monte_carlo: {iterations: 10}         # specs with monte_carlo: true run corner mc
+# CACE testbenches (templates/) — paths relative to this file. An upstream CACE
+# datasheet can be given too: cace: {datasheet: <path>.yaml, templates: <dir>}
+cace:
+  templates: templates
+specs:
+  - name: freq
+    description: Oscillation frequency, enabled
+    testbench: tb_freq.sch
+    min: 300
+    typ: 500
+    max: 1200
+    unit: kHz
+    conditions: {Vavdd: 3.3, Vdvdd: 1.8}
+# AD_MODEL directed checks of the behavioural model (model/<block>.v)
+model:
+  checks:
+    - {name: disabled_low, set: {ena: 0}, after_ns: 5000, expect: {dout: 0}}
+    - {name: enabled_freq, set: {ena: 1}, after_ns: 1000, pin: dout, kind: frequency,
+       toggles_window_ns: 20000, toggles_min: 4, spec: freq}

@@ -114,14 +114,15 @@ class Spinner:
 def banner(model: str, server: str = None, username: str = None, workspace: str = ""):
     """Print the SmartGenie startup banner."""
     w = 62
+    try:                                     # SmartSoC banner (core/branding.py)
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                                        'global', 'utils'))
+        from core import branding
+        print(branding.banner_text(color=sys.stdout.isatty()).rstrip('\n'))
+    except Exception:
+        print('\n  smartsoc™ — A Virtusa Company')
     print()
     print(f"  {blue('┌' + '─' * w + '┐')}")
-    print(f"  {blue('│')}{bold('   ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗       ')}{blue('│')}")
-    print(f"  {blue('│')}{bold('  ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║       ')}{blue('│')}")
-    print(f"  {blue('│')}{bold('  ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║       ')}{blue('│')}")
-    print(f"  {blue('│')}{bold('  ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║       ')}{blue('│')}")
-    print(f"  {blue('│')}{bold('  ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝       ')}{blue('│')}")
-    print(f"  {blue('│')}{bold('   ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝       ')}{blue('│')}")
     print(f"  {blue('│')}{cyan('  SmartGenie AI Agent')}{gray(' — 100% Private                      ')}{blue('│')}")
     print(f"  {blue('├' + '─' * w + '┤')}")
     if server:

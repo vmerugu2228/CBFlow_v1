@@ -9,4 +9,9 @@ while [ -L "$_real" ]; do
     [[ "$_real" != /* ]] && _real="$_dir/$_real"
 done
 source "$(dirname "$_real")/_cbflow_paths.sh" "${BASH_SOURCE[0]}"
+case "${1:-}" in
+    start|restart)
+        [ -t 2 ] && PYTHONPATH="$CBFLOW_GLOBAL_DIR/utils" python3 -m core.branding banner
+        [ -t 2 ] && PYTHONPATH="$CBFLOW_GLOBAL_DIR/utils" python3 -m core.branding splash --what "SmartGrid v2" ;;
+esac
 exec python3 "$CBFLOW_GLOBAL_DIR/utils/project_dashboard/v2/server.py" "$@"

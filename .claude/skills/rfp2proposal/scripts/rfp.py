@@ -337,22 +337,29 @@ def trace(w, crosscheck=None):
     if crosscheck or rq.get('crosscheck'):
         cpath = crosscheck or rq['crosscheck']['file']
         other = jload(cpath if os.path.isabs(cpath) else os.path.join(w, cpath))
-        prim = [norm(r['quote']) for r in rq.get('requirements', []) if r.get('level') == 'must']
+        # every item the independent reading found must be in requirements.json;
+        # where it judged an item binding (must / constraint) and we marked it
+        # info, the level is a decision for the user (resolved or dismissed)
+        prim = [(norm(r['quote']), r) for r in rq.get('requirements', [])]
         dismissed = {norm(x['quote']) for x in rq.get('crosscheck_dismissed', []) if x.get('answer') in ans}
-        miss = []
+        miss, level = [], []
         for r in other.get('requirements', []):
-            if r.get('level') != 'must':
-                continue
             q = norm(r.get('quote', ''))
             if q in dismissed:
                 continue
-            if not any(q in p or p in q or _overlap(q, p) > 0.6 for p in prim):
+            hit = next((pr for p, pr in prim if q in p or p in q or _overlap(q, p) > 0.6), None)
+            if hit is None:
                 miss.append(q)
-        cc = {'file': cpath, 'missing_in_primary': miss}
+            elif r.get('level', 'must') in ('must', 'constraint') and hit.get('level') == 'info':
+                level.append(f'{hit["id"]} is "info" here but the independent reading has it as '
+                             f'"{r.get("level", "must")}": "{q[:70]}"')
+        cc = {'file': cpath, 'missing_in_primary': miss, 'level_differences': level}
         rq['crosscheck'] = {'file': cpath, 'checked': now()}
         jsave(os.path.join(w, 'requirements.json'), rq)
         for m in miss:
-            issues.append(f'crosscheck: must-requirement not in requirements.json: "{m[:90]}"')
+            issues.append(f'crosscheck: requirement not in requirements.json: "{m[:90]}"')
+        for lv in level:
+            issues.append(f'crosscheck level: {lv} — decide the level (fix requirements.json) or dismiss it')
     res = {'checked': now(), 'requirements': len(rq.get('requirements', [])), 'sections': len(d['sections']),
            'mapped': len(mapped), 'unmapped_sections': unmapped, 'issues': issues, 'crosscheck': cc,
            'coverage_pct': round(100 * (len(mapped) + len(nr)) / max(1, len([s for s in d['sections'] if s['words'] >= 3])), 1)}
@@ -517,7 +524,8 @@ def cmd_analysis(a):
           ['block', 'kcells'])
     tools = p.get('tools') or {}
     table('Tools and licences', [[d, ', '.join(_val(t.get('stack')) or []), _val(t.get('provided_by')),
-                                  _src(t.get('stack') or {})] for d, t in tools.items()],
+                                  ' / '.join(dict.fromkeys(_src(t.get(k) or {}) for k in ('stack', 'provided_by')))]
+                                 for d, t in tools.items()],
           ['discipline', 'tools', 'licences provided by'])
     table('IP', [[i.get('name'), _val(i.get('function')), _val(i.get('sourcing')), ', '.join(o.get('name', '') for o in i.get('options') or []),
                   _src(i.get('sourcing') or {})] for i in p.get('ip') or []], ['ip', 'function', 'sourcing', 'options found'])
@@ -628,6 +636,8 @@ def questions(w):
     for pth, leaf in _missing_leaves({k: p.get(k) for k in ANALYSIS_KEYS + ('drivers', 'payment_milestones')}):
         if pth in clar:
             continue
+        if pth == 'compute.flows' and _val((p.get('compute') or {}).get('in_scope')) is False:
+            continue                                  # compute not priced: no flows to name
         ask(pth.split('.')[0].split('[')[0], (leaf.get('note') + f'  [{pth}]') if leaf.get('note') else f'value for {pth}', pth)
     sc = p.get('scope') or {}
     in_scope = [d for d in DISCIPLINES if _val((sc.get(d) or {}).get('in_scope')) is True]
@@ -665,7 +675,7 @@ def questions(w):
                     if param(p, cfg, k) is None:
                         ask('licences', f'{k} is not set', k, 'config')
     for k in ('currency', 'price_mode', 'margin_pct', 'contingency_pct', 'model,weeks_per_month', 'model,spread',
-              'model,complexity,thresholds'):
+              'model,complexity,thresholds', 'model,fte_step', 'model,fte_rounding'):
         if param(p, cfg, k) is None:
             ask('commercial' if '_pct' in k or k in ('currency', 'price_mode') else 'model', f'{k} is not set', k, 'config')
     # compute is priced only when in scope, and only for the flows named
@@ -698,6 +708,17 @@ def questions(w):
 def cmd_questions(a):
     w = work(a)
     q = questions(w)
+    if getattr(a, 'form', False):
+        form = {'note': ('Fill "answer" for the questions you can answer (JSON / YAML values: numbers, '
+                         'lists, text). Leave null to skip. kind=config: a rate-card / estimate-model key — '
+                         'answering here applies to this proposal only; set it in global/config/proposal '
+                         '(config-manager) to reuse it. Then: rfp.py answer --work W --form <this file>'),
+                'questions': [{'id': x['id'], 'topic': x['topic'], 'kind': x['kind'], 'target': x['target'],
+                               'question': x['question'], 'answer': None} for x in q['questions']]}
+        fp = os.path.join(w, 'answers_form.yaml')
+        ysave(fp, form)
+        print(f'form: {fp} ({len(q["questions"])} question(s))')
+        return 0 if not q['questions'] else 3
     by = {}
     for x in q['questions']:
         by.setdefault(x['topic'], []).append(x)
@@ -734,27 +755,64 @@ def _set_path(obj, path, leaf):
 
 def cmd_answer(a):
     w = work(a)
+    if getattr(a, 'form', None):
+        form = yload(a.form) or {}
+        todo = [x for x in form.get('questions', []) if x.get('answer') is not None]
+        n = 0
+        for x in todo:                              # by target: ids renumber as questions close
+            cur = {q['target']: q for q in questions(w)['questions']}
+            q = cur.get(x['target'])
+            if not q:
+                print(f'  skip {x["target"]}: no longer asked')
+                continue
+            _record(w, q, x['answer'], None, bool(x.get('default')))
+            n += 1
+        print(f'{n} answer(s) recorded from {a.form}; still open: {len(questions(w)["questions"])}')
+        return 0
+    if getattr(a, 'target', None):
+        # a correction / an addition to a field already answered: recorded as a
+        # new answer that supersedes the earlier one (the history is kept)
+        if a.value is None:
+            die('--target needs --value')
+        val = a.value
+        try:
+            val = json.loads(val)
+        except ValueError:
+            pass
+        kind = 'config' if ',' in a.target and '.' not in a.target else 'proposal'
+        _record(w, {'question': f'correction of {a.target}', 'target': a.target, 'kind': kind}, val, None)
+        return 0
+    if not a.q or (a.value is None and not a.customer):
+        die('give --q Q<n> with --value / --customer, --target <field> --value, or --form <answers_form.yaml>')
     qs = {q['id']: q for q in jload(os.path.join(w, 'questions.json'))['questions']}
     q = qs.get(a.q)
     if not q:
         die(f'{a.q} not in questions.json (run rfp.py questions)')
-    ap = os.path.join(w, 'answers.yaml')
-    d = yload(ap) or {'answers': []}
-    aid = f'A{len(d["answers"]) + 1}'
     val = a.value
     if val is not None:
         try:
             val = json.loads(val)
         except ValueError:
             pass
+    _record(w, q, val, a.customer)
+    return 0
+
+
+def _record(w, q, val, customer, default=False):
+    """record one answer (who / when) and apply it to the proposal"""
+    ap = os.path.join(w, 'answers.yaml')
+    d = yload(ap) or {'answers': []}
+    aid = f'A{len(d["answers"]) + 1}'
     rec = {'id': aid, 'question': q['question'], 'target': q['target'], 'by': whoami(), 'at': now()}
+    if default:
+        rec['default'] = True                       # an assumed default the user authorised — to confirm
     p = proposal(w)
-    if a.customer:
-        rec['customer_clarification'] = a.customer
-        p.setdefault('clarifications', []).append({'path': q['target'], 'question': a.customer, 'answer': aid})
+    if customer:
+        rec['customer_clarification'] = customer
+        p.setdefault('clarifications', []).append({'path': q['target'], 'question': customer, 'answer': aid})
     else:
         rec['answer'] = val
-        leaf = {'value': val, 'source': {'type': 'user', 'answer': aid}}
+        leaf = {'value': val, 'source': {'type': 'user', 'answer': aid, **({'default': True} if default else {})}}
         if q['kind'] == 'config':
             p.setdefault('overrides', {})[q['target']] = leaf
         else:
@@ -763,7 +821,6 @@ def cmd_answer(a):
     ysave(ap, d)
     ysave(os.path.join(w, 'proposal.yaml'), p)
     print(f'{aid} recorded ({rec["by"]}, {rec["at"]}) for {q["target"]}')
-    return 0
 
 
 # ── calibration (measured history only) ─────────────────────────────────────
@@ -897,12 +954,22 @@ def cmd_estimate(a):
     sc = p['scope']
     in_scope = [d for d in DISCIPLINES if _val((sc.get(d) or {}).get('in_scope')) is True]
     wpm, wpm_s = num('model,weeks_per_month')
+    step, step_s = num('model,fte_step')
+    rmode, rmode_s = par('model,fte_rounding')
+    if rmode != 'up':
+        die(f'model,fte_rounding = {rmode!r}: only "up" is implemented')
+    if step <= 0:
+        die('model,fte_step must be > 0')
+
+    def staff(x):
+        """FTE rounded up to the staffing step (0 stays 0)"""
+        return 0.0 if x <= 1e-9 else math.ceil(round(x / step, 9)) * step
     spread, spread_s = par('model,spread')
     if spread != 'uniform':
         die(f'model,spread = {spread!r}: only "uniform" is implemented')
     phases = _list(p.get('phases'))
     months = max(int(_val(ph['end_month'])) for ph in phases)
-    effort, staffing, complexity, disc_fte = {}, {}, {}, {}
+    effort, staffing, complexity, disc_fte, staffed = {}, {}, {}, {}, {}
     for d in in_scope:
         drivers = tcl_list(par(f'model,{d},drivers')[0])
         mult, mult_s = num(f'model,node,{node},{d}')
@@ -935,15 +1002,22 @@ def cmd_estimate(a):
         mix_s = par(f'model,{d},role_mix')[1]
         if abs(sum(float(x) for x in mix[1::2]) - 1) > 1e-6:
             die(f'model,{d},role_mix fractions sum to {sum(float(x) for x in mix[1::2])}, not 1')
-        for m in span:
-            disc_fte.setdefault(d, {})[m] = pm / len(span)
+        # each role's FTE per month rounded up to the staffing step; the staffed
+        # plan (not the model effort) is what is priced and licensed
         for role, frac in zip(mix[0::2], mix[1::2]):
             for m in span:
+                fte = staff(pm * float(frac) / len(span))
                 staffing.setdefault(role, {}).setdefault(m, 0.0)
-                staffing[role][m] += pm * float(frac) / len(span)
-        line('staffing', f'{d} spread', len(span), 'months', 'uniform over active phase months',
+                staffing[role][m] += fte
+                disc_fte.setdefault(d, {}).setdefault(m, 0.0)
+                disc_fte[d][m] += fte
+        staffed[d] = sum(disc_fte[d].values())
+        line('staffing', f'{d} staffed', staffed[d], 'person-months',
+             f'per role per month: effort * role share / active months, rounded up to {step:g} FTE',
              [{'name': 'active months', 'value': span, 'source': _lsrc(p.get('phases'), act[0], 'start_month')},
-              {'name': 'role mix', 'value': mix, 'source': mix_s}, {'name': 'spread', 'value': spread, 'source': spread_s}])
+              {'name': 'role mix', 'value': mix, 'source': mix_s}, {'name': 'spread', 'value': spread, 'source': spread_s},
+              {'name': 'model effort (person-months)', 'value': round(pm, 2), 'source': {'type': 'computed'}},
+              {'name': 'FTE step', 'value': step, 'source': step_s}, {'name': 'rounding', 'value': rmode, 'source': rmode_s}])
     # licences
     lic, lic_lines = {}, {}
     for d, t in (p.get('tools') or {}).items():
@@ -966,10 +1040,11 @@ def cmd_estimate(a):
                 ins += [{'name': 'seats per engineer', 'value': spe, 'source': spe_s},
                         {'name': 'regression seats', 'value': reg, 'source': reg_s},
                         {'name': 'cost per seat-year', 'value': c, 'source': cs}]
-            lic[tool] = {'discipline': d, 'provided_by': _val(t.get('provided_by')), 'per_month': per,
+            key = tool if tool not in lic else f'{tool} ({d})'
+            lic[key] = {'discipline': d, 'provided_by': _val(t.get('provided_by')), 'per_month': per,
                          'seat_months': seat_months, 'cost': round(cost, 2),
                          'cost_per_seat_year': c if mine else 0}
-            lic_lines[tool] = line('licence', f'{tool} ({d})', round(cost, 2), 'currency',
+            lic_lines[key] = line('licence', f'{tool} ({d})', round(cost, 2), 'currency',
                                    'seat-months * cost_per_seat_year / 12' if mine else 'customer-provided: 0', ins,
                                    seat_months=seat_months)
     # compute
@@ -1055,6 +1130,7 @@ def cmd_estimate(a):
         die(f'payment milestones sum to {sum(x["pct"] for x in pay)}%, not 100%')
     est = {'generated': now(), 'approval': rec, 'node': node, 'months': months,
            'effort_pm': {d: round(v, 2) for d, v in effort.items()},
+           'staffed_pm': {d: round(v, 2) for d, v in staffed.items()}, 'fte_step': step,
            'staffing': {r: {str(m): round(v, 3) for m, v in sorted(per.items())} for r, per in staffing.items()},
            'peak_headcount': round(max((sum(per.get(m, 0) for per in staffing.values()) for m in range(1, months + 1)),
                                        default=0), 2),
@@ -1064,7 +1140,8 @@ def cmd_estimate(a):
                        'disciplines': _val(ph.get('disciplines')) or [], 'exits': _val(ph.get('exits')) or []} for ph in phases],
            'lines': lines}
     jsave(os.path.join(w, 'estimates.json'), est)
-    print(f'estimate: {sum(effort.values()):.1f} person-months, peak {est["peak_headcount"]} FTE, {months} months, '
+    print(f'estimate: {sum(effort.values()):.1f} person-months model effort, {sum(staffed.values()):.1f} staffed '
+          f'(multiples of {step:g} FTE), peak {est["peak_headcount"]} FTE, {months} months, '
           f'price {cur} {fin["price"]:,.0f} ({len(lines)} lines, each with its sources)')
     return 0
 
@@ -1099,6 +1176,11 @@ def cmd_verify(a):
     gate('provenance', not bad, 'every value has an allowed source' if not bad else '; '.join(bad[:5]))
     q = questions(w)
     gate('questions', not q['questions'], 'no open question' if not q['questions'] else f'{len(q["questions"])} open')
+    dflt = [x for x in (yload(os.path.join(w, 'answers.yaml')) or {}).get('answers', []) if x.get('default')]
+    dflt = [x for x in dflt if not _superseded(w, x)]
+    gate('assumed_defaults', not dflt, 'no assumed defaults' if not dflt else
+         f'{len(dflt)} assumed default(s) authorised by {dflt[0]["by"]} — confirm or replace each '
+         f'(rfp.py answer --target <field> --value …) before sharing with the customer'),
     est = jload(os.path.join(w, 'estimates.json'), default={})
     if est:
         nos = [l['id'] for l in est['lines'] for i in l['inputs'] if not i.get('source')]
@@ -1146,6 +1228,18 @@ def cmd_verify(a):
     return 1 if bad_g else 0
 
 
+def _superseded(w, rec):
+    """a default answer later replaced by a non-default answer for the same target"""
+    later = [x for x in (yload(os.path.join(w, 'answers.yaml')) or {}).get('answers', [])
+             if x['target'] == rec['target'] and int(x['id'][1:]) > int(rec['id'][1:])]
+    return any(not x.get('default') for x in later)
+
+
+def assumed_defaults(w):
+    return [x for x in (yload(os.path.join(w, 'answers.yaml')) or {}).get('answers', [])
+            if x.get('default') and not _superseded(w, x)]
+
+
 def cmd_kickoff_spec(a):
     w = work(a)
     ctx = jload(os.path.join(w, 'ctx.json'))
@@ -1179,15 +1273,20 @@ def main():
     p = sub.add_parser('trace')
     p.add_argument('--work', required=True)
     p.add_argument('--crosscheck')
-    for n in ('analysis', 'questions', 'calibrate', 'estimate', 'verify', 'kickoff-spec'):
+    for n in ('analysis', 'calibrate', 'estimate', 'verify', 'kickoff-spec'):
         sub.add_parser(n).add_argument('--work', required=True)
+    p = sub.add_parser('questions')
+    p.add_argument('--work', required=True)
+    p.add_argument('--form', action='store_true', help='write answers_form.yaml to fill in')
     p = sub.add_parser('approve')
     p.add_argument('--work', required=True)
     p.add_argument('--note')
     p = sub.add_parser('answer')
     p.add_argument('--work', required=True)
-    p.add_argument('--q', required=True)
-    g = p.add_mutually_exclusive_group(required=True)
+    p.add_argument('--q')
+    p.add_argument('--form', help='record every filled answer of an answers_form.yaml')
+    p.add_argument('--target', help='correct a field already answered (new answer supersedes the old)')
+    g = p.add_mutually_exclusive_group()
     g.add_argument('--value')
     g.add_argument('--customer', help='a clarification only the customer can answer (no value is set)')
     a = ap.parse_args()

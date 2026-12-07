@@ -2,31 +2,32 @@
 """RTL timing triage for a CBflow block (open-source flow): which RTL chains make the
 critical paths, per module, before (or instead of) a placed run.
 
-    rtt.py run     <block> --phase P [--project p] [--synth-run DIR] [--filelist F] [--sdc S]
-                   [--lib-set LS] [--tag NAME]
+    rtt.py runs    <block> --phase P --tag T [--project p] [--synth-uc UC | --synth-run DIR]
+                   [--filelist F] [--sdc S] [--lib-tag TAG] [--scenario S] [--max-fanout N]
+    rtt.py collect <STA run dir> [--scenario S] [--out DIR] [--report]
     rtt.py report  <work dir> [--families N] [--paths N]
-    rtt.py path    <work dir> --from <inst|pin> [--to <inst|pin>] [--through <pin>]
+    rtt.py path    <work dir> [--from <inst|pin>] [--to <inst|pin>] [--through <pin>]
     rtt.py compare <work dir A> <work dir B>
 
-run       synthesizes the RTL with the module hierarchy kept (yosys-slang --keep-hierarchy for
-          SystemVerilog), mapped like the SYNTH flow (dfflibmap + abc on the setup corner's
-          library, the track's dont-use cells), buffers it (OpenROAD repair_design, no
-          placement) and times it with the block's SDC (OpenSTA): violating endpoints,
-          the worst path per endpoint, the buffered flat netlist. Inputs come from a
-          resolved SYNTH run of the block (newest <phase>_run_SYNTH_<block>_* unless
-          --synth-run): libraries, LEFs, dont-use, SDC, RTL filelist; --filelist / --sdc
-          point at RTL that has no run yet (e.g. inputs/<p>/<b>/<next phase>/<b>.f).
-          Corner: the first setup scenario of mmmc(place) (or --lib-set). Work dir:
-          <workarea>/<block>/timing/<tag> (default <phase>_<yyyymmdd_hhmm>).
+runs      writes the two user configs of one analysis round into the block workarea (nothing
+          else): uc_SYNTH_yosys_<P>_rtt_<T>.tcl (the block's SYNTH config with
+          synth(oss,synth,flatten) false = module hierarchy kept, run rtt_<T>, release
+          <P>_SYNTH_rtt_<T>, optional new filelist / SDC) and uc_STA_<P>_rtt_<T>.tcl (STA of
+          that release, sta(oss,allow_no_spef) + sta(oss,sta,ideal_buffering): OpenROAD
+          repair_design with no placement, one setup scenario). Prints the cbflow commands the
+          skill then runs (workspace create, run all; STA: bypass extraction1).
+collect   builds a work dir (meta.json + summary.rpt / worst.rpt / buffered.v links) from a
+          scenario of such an STA run (default the worst; <run>/rtt/<scenario>).
 report    families (start module -> end module: endpoints, worst slack, an example with
           RTL flop names) and the worst path of each distinct module sequence as
           delay per module, with flags: unbuffered fanout (an artefact of buffering
           without placement), ripple carry (majority-cell chains), macro output on the
           falling clock edge, slow cells (lpflow) the flow does not use.
-path      one path between named cells / pins, as module segments.
+path      worst-per-endpoint paths of worst.rpt matching names (glob), as module segments.
 compare   WNS / TNS / violating endpoints / families of two work dirs (fix rounds).
+run       disabled (it launched yosys / OpenROAD itself; run rule: CBflow runs only).
 
-Nothing here creates CBflow runs or edits configs: the work dir holds the analysis only.
+No command here launches a tool or creates a run; runs only writes user configs.
 """
 import argparse
 import collections
@@ -144,6 +145,10 @@ def oss(tool, script, log, mnt):
 
 # ---------------------------------------------------------------------------- run
 def cmd_run(a):
+    # run rule (user, 2026-12-06): every tool run is a CBflow run (workspace create + run all);
+    # skill scripts never launch yosys / OpenROAD themselves. See SKILL.md section 2.
+    die('rtt run is disabled: analyse with CBflow runs (SYNTH flatten false + STA allow_no_spef) '
+        'in the block workarea — SKILL.md section 2')
     project, wa_root = project_paths(a.block, a.project)
     wa = os.path.join(wa_root, a.block)
     run = a.synth_run
@@ -234,6 +239,211 @@ write_verilog $W/buffered.v
     print(f'rtt: WNS {meta["wns"]:.2f} ns  TNS {meta["tns"]:.1f} ns  area {meta["area"]}')
     report(work, a.families, a.paths)
 
+
+
+# ---------------------------------------------------------------------------- runs / collect
+def tcl_eval(files, keys):
+    """Values of array keys (e.g. 'flow(run_name)') after sourcing the files in a fresh tclsh."""
+    srcs = '\n'.join('source {%s}' % f for f in files)
+    tpl = 'if {[info exists K]} { puts "@@K\\t[string map [list \\n { }] $K]" }'
+    body = '\n'.join(tpl.replace('K', k) for k in keys)
+    r = subprocess.run(['tclsh'], input=srcs + '\n' + body + '\n', capture_output=True, text=True)
+    if r.returncode:
+        die(f'could not evaluate {files}: {r.stderr.strip()[-300:]}')
+    out = {}
+    for ln in r.stdout.splitlines():
+        if ln.startswith('@@'):
+            k, _, v = ln[2:].partition('\t')
+            out[k] = v
+    return out
+
+
+def drop_sets(text, keys):
+    """User-config text without the lines that set any of the keys (re-set at the end)."""
+    pat = re.compile(r'^\s*set\s+(%s)\s' % '|'.join(re.escape(k) for k in keys))
+    return ''.join(ln for ln in text.splitlines(True) if not pat.match(ln))
+
+
+def tcl_val(v):
+    return '{%s}' % v if re.search(r'[\s"$\[\]]', v) else f'"{v}"'
+
+
+def cmd_runs(a):
+    """Write the two user configs of one analysis round (SYNTH hierarchy kept + STA ideal
+    buffering) into the block workarea. Creates no run: the skill runs
+    `bin/cbflow workspace create --config <uc>` + `bin/cbflow run all` for each."""
+    if not re.fullmatch(r'[A-Za-z0-9_]+', a.tag):
+        die(f'--tag {a.tag!r}: letters, digits and _ only (it is part of the run name)')
+    project, wa_root = project_paths(a.block, a.project)
+    wa = os.path.join(wa_root, a.block)
+    if a.synth_run:
+        base = os.path.join(a.synth_run, 'setup', 'user_config.tcl')
+    elif a.synth_uc:
+        base = a.synth_uc
+    else:
+        base = next((p for p in (os.path.join(wa, f'uc_SYNTH_yosys_{a.phase}.tcl'),
+                                 os.path.join(wa, f'uc_SYNTH_{a.phase}.tcl')) if os.path.isfile(p)), '')
+    if not base or not os.path.isfile(base):
+        die(f'no base SYNTH user config ({base or f"uc_SYNTH_yosys_{a.phase}.tcl in {wa}"}): pass --synth-uc / --synth-run')
+    v = tcl_eval([base], ['project(name)', 'flow(design_name)', 'project(phase)', 'project(release,phase)',
+                          'project(lib_config_tag)', 'synth(tool,name)', 'flow(type)',
+                          'synth(input,rtl_filelist)', 'synth(input,sdc_func_file)'])
+    if v.get('flow(type)') != 'SYNTH' or v.get('synth(tool,name)') != 'yosys':
+        die(f'{base} is not an open-source SYNTH config (flow(type) {v.get("flow(type)")}, synth(tool,name) {v.get("synth(tool,name)")})')
+    if v.get('project(name)') != project:
+        die(f'{base} is project {v.get("project(name)")}, the block is in {project}')
+    for what, p in (('--filelist', a.filelist), ('--sdc', a.sdc)):
+        if p and not os.path.isfile(p):
+            die(f'{what} {p} not found')
+    run_name = f'rtt_{a.tag}'
+    syn_tag = f'{a.phase}_SYNTH_rtt_{a.tag}'
+    lib_tag = a.lib_tag or v.get('project(lib_config_tag)', '')
+    scen = a.scenario
+    if not scen:
+        f = os.path.join(ROOT, 'global', 'config', 'project', project, 'v1.0.0', 'mmmc_node_scenarios.tcl')
+        scen = tcl_eval([f], ['mmmc(place)']).get('mmmc(place)', '')
+        m = re.search(r'setup\s*\{\s*(\S+)', scen)
+        scen = m.group(1) if m else ''
+        if not scen:
+            die('no setup scenario in mmmc(place) (mmmc_node_scenarios.tcl): pass --scenario')
+    over = {'flow(run_name)': run_name, 'project(phase)': a.phase, 'project(release,phase)': a.phase,
+            'project(release,tag)': syn_tag, 'synth(oss,synth,flatten)': 'false'}
+    if lib_tag:
+        over['project(lib_config_tag)'] = lib_tag
+    if a.filelist:
+        over['synth(input,rtl_filelist)'] = os.path.abspath(a.filelist)
+    if a.sdc:
+        over['synth(input,sdc_func_file)'] = os.path.abspath(a.sdc)
+    hdr = (f'# rtl-timing analysis round {a.tag} ({a.phase}): SYNTH with the module hierarchy kept\n'
+           f'# written by rtt.py runs from {base}\n')
+    syn = hdr + drop_sets(open(base).read(), over) + '\n# rtt overrides\n' + \
+        ''.join(f'set {k:30} {tcl_val(x)}\n' for k, x in over.items())
+    sta = {'project(name)': project, 'flow(design_name)': v['flow(design_name)'], 'flow(type)': 'STA',
+           'flow(run_name)': run_name, 'flow(run_type)': 'hier', 'flow(test_mode)': 'false',
+           'flow(use_lsf)': 'false', 'flow(use_xterm)': 'true',
+           'project(phase)': a.phase, 'project(release,phase)': a.phase}
+    if lib_tag:
+        sta['project(lib_config_tag)'] = lib_tag
+    sta.update({'sta(tool,name)': 'opensta', 'sta(input,release_tag)': syn_tag,
+                'sta(oss,allow_no_spef)': 'true', 'sta(oss,sta,ideal_buffering)': 'true',
+                'sta(oss,tool,timing)': 'openroad', 'sta(oss,report_power)': 'false',
+                'sta(mmmc,setup_scenarios)': scen, 'sta(mmmc,hold_scenarios)': ''})
+    if a.max_fanout:
+        sta['sta(oss,ideal_buffering,max_fanout)'] = str(a.max_fanout)
+    sta_txt = (f'# rtl-timing analysis round {a.tag} ({a.phase}): the SYNTH rtt netlist (no layout: no DEF /\n'
+               f'# SPEF), buffered without placement (OpenROAD repair_design), timed at {scen}.\n'
+               f'# extraction1 has nothing to extract: bypass it before run all. Written by rtt.py runs.\n') + \
+        ''.join(f'set {k:38} {tcl_val(x) if x else '{}'}\n' for k, x in sta.items())
+    ucs = []
+    for name, txt in ((f'uc_SYNTH_yosys_{a.phase}_rtt_{a.tag}.tcl', syn), (f'uc_STA_{a.phase}_rtt_{a.tag}.tcl', sta_txt)):
+        p = os.path.join(wa, name)
+        if os.path.exists(p) and not a.force:
+            die(f'{p} exists (another round with this tag?) — pick a new --tag or pass --force')
+        open(p, 'w').write(txt)
+        ucs.append(p)
+    srun = os.path.join(wa, f'{a.phase}_run_SYNTH_{v["flow(design_name)"]}_{run_name}')
+    trun = os.path.join(wa, f'{a.phase}_run_STA_{v["flow(design_name)"]}_{run_name}')
+    print(f'rtt: wrote {ucs[0]}\nrtt: wrote {ucs[1]}')
+    print(f'rtt: scenario {scen}  lib tag {lib_tag}  SYNTH release {syn_tag}')
+    print('rtt: next (CBflow runs, from the workarea; xterms on):')
+    print(f'  cd {wa} && {ROOT}/bin/cbflow workspace create --config {os.path.basename(ucs[0])}')
+    print(f'  cd {srun} && {ROOT}/bin/cbflow run all')
+    print(f'  cd {wa} && {ROOT}/bin/cbflow workspace create --config {os.path.basename(ucs[1])}')
+    print(f'  cd {trun} && {ROOT}/bin/cbflow run bypass --stages extraction1 && {ROOT}/bin/cbflow run all')
+    print(f'  {os.path.relpath(__file__, ROOT)} collect {trun}')
+    if os.path.isdir(srun) or os.path.isdir(trun):
+        print('rtt: note: a run with this name exists — use `bin/cbflow run retrace --from <first stage>` there')
+
+
+def read_qor(f):
+    q = {}
+    for ln in open(f, errors='replace'):
+        m = re.match(r'set qor\((\w+)\)\s+"?([^"\s]+)"?', ln)
+        if m:
+            q[m.group(1)] = m.group(2)
+    return q
+
+
+def cmd_collect(a):
+    """Build an rtt work dir (meta.json + links to summary.rpt / worst.rpt / buffered.v) from one
+    scenario of an STA run timed with sta(oss,sta,ideal_buffering) true."""
+    run = os.path.abspath(a.sta_run)
+    uc = os.path.join(run, 'setup', 'user_config.tcl')
+    if not os.path.isfile(uc):
+        die(f'{run} is not a CBflow run (no setup/user_config.tcl)')
+    v = tcl_eval([uc], ['project(name)', 'flow(type)', 'flow(design_name)', 'project(phase)', 'flow(run_name)',
+                        'sta(input,release_tag)', 'sta(oss,sta,ideal_buffering)'])
+    if v.get('flow(type)') != 'STA':
+        die(f'{run} is a {v.get("flow(type)")} run, not STA')
+    if v.get('sta(oss,sta,ideal_buffering)') not in ('true', '1'):
+        die(f'{run} was not timed with sta(oss,sta,ideal_buffering) true (rtt.py runs writes such a config)')
+    scen_dirs = {os.path.basename(os.path.dirname(os.path.dirname(p))): os.path.dirname(os.path.dirname(p))
+                 for p in glob.glob(os.path.join(run, 'work', 'STA', 'timing*', '*', 'reports', 'summary.rpt'))}
+    if not scen_dirs:
+        die(f'no scenario of {run} has reports/summary.rpt — did timing run? (log_triage.py --run {run})')
+    if a.scenario:
+        if a.scenario not in scen_dirs:
+            die(f'scenario {a.scenario} not timed in {run} (have: {", ".join(sorted(scen_dirs))})')
+        scen = a.scenario
+    else:   # the worst setup scenario
+        def wns(s):
+            q = os.path.join(scen_dirs[s], 'reports', 'qor.tcl')
+            try:
+                return float(read_qor(q).get('wns_setup', 'inf'))
+            except (OSError, ValueError):
+                return float('inf')
+        scen = min(scen_dirs, key=wns)
+    sd = scen_dirs[scen]
+    rep = os.path.join(sd, 'reports')
+    for f in ('summary.rpt', 'worst.rpt', 'buffered.v', 'qor.tcl'):
+        if not os.path.isfile(os.path.join(rep, f)):
+            die(f'{rep}/{f} missing')
+    ctx = {}
+    cf = os.path.join(sd, 'run', f'{scen}.tcl')
+    if os.path.isfile(cf):
+        for ln in open(cf):
+            m = re.match(r'set ::(\w+)\s+"(.*)"', ln)
+            if m:
+                ctx[m.group(1)] = m.group(2)
+    q = read_qor(os.path.join(rep, 'qor.tcl'))
+    work = os.path.abspath(a.out) if a.out else os.path.join(run, 'rtt', scen)
+    os.makedirs(work, exist_ok=True)
+    for f in ('summary.rpt', 'worst.rpt', 'buffered.v'):
+        dst = os.path.join(work, f)
+        if os.path.lexists(dst):
+            os.remove(dst)
+        os.symlink(os.path.join(rep, f), dst)
+    # the SYNTH run that released the netlist: filelist + area
+    wa = os.path.dirname(run)
+    tag = v.get('sta(input,release_tag)', '')
+    synth_run, filelist, area = '', '', None
+    for r in sorted(glob.glob(os.path.join(wa, '*_run_SYNTH_*')), key=os.path.getmtime, reverse=True):
+        ruc = os.path.join(r, 'setup', 'user_config.tcl')
+        if not os.path.isfile(ruc):
+            continue
+        sv = tcl_eval([ruc], ['project(release,tag)', 'synth(input,rtl_filelist)'])
+        if sv.get('project(release,tag)') == tag:
+            synth_run, filelist = r, sv.get('synth(input,rtl_filelist)', '')
+            for st in glob.glob(os.path.join(r, 'work', 'SYNTH', 'synthesis1', 'reports', '*.rpt')):
+                m = re.findall(r'Chip area for (?:top )?module .*?:\s*([\d.]+)', open(st, errors='replace').read())
+                if m:
+                    area = float(m[-1])
+                    break
+            break
+    def num(k):
+        try:
+            return float(q[k])
+        except (KeyError, ValueError):
+            return None
+    meta = {'block': os.path.basename(wa), 'project': v.get('project(name)'), 'phase': v.get('project(phase)'),
+            'sta_run': run, 'synth_run': synth_run, 'release_tag': tag, 'scenario': scen,
+            'lib_set': ctx.get('LIB_SET', ''), 'sdc': ctx.get('SDC_FILE', ''), 'filelist': filelist,
+            'design': v.get('flow(design_name)'), 'wns': num('wns_setup'), 'tns': num('tns_setup'), 'area': area,
+            'collected': datetime.datetime.now().isoformat(timespec='seconds')}
+    json.dump(meta, open(os.path.join(work, 'meta.json'), 'w'), indent=1)
+    print(f'rtt: work dir {work}  (scenario {scen}, WNS {meta["wns"]}, TNS {meta["tns"]})')
+    if a.report:
+        report(work, a.families, a.paths)
 
 # ---------------------------------------------------------------------------- report
 ROW = re.compile(r'^\s+(?:(\d+)\s+)?(-?[\d.]+)\s+(-?[\d.]+) [\^v] (\S+) \((\S+)\)')
@@ -366,32 +576,38 @@ def cmd_report(a):
 
 
 def cmd_path(a):
-    meta = json.load(open(os.path.join(a.work, 'meta.json')))
-    sel = []
-    for opt, v in (('-from', a.frm), ('-to', a.to), ('-through', a.through)):
-        if v:
-            kind = 'get_pins' if (a.pins or opt == '-through') else 'get_cells'
-            sel.append(f'{opt} [{kind} {{{v}}}]')
-    if not sel:
+    """Paths of worst.rpt (worst path per endpoint, from the CBflow STA run) whose start / end /
+    a pin on the way match the given names (glob patterns on instance or pin names). Launches
+    no tool (run rule): a path that is not some endpoint's worst path needs an STA run."""
+    import fnmatch
+    if not (a.frm or a.to or a.through):
         die('give --from / --to / --through')
-    sta = open(os.path.join(a.work, 'sta.tcl')).read()
-    head = sta.split('set_dont_use')[0].replace(f'read_verilog $W/hier.v', 'read_verilog $W/buffered.v')
-    script = head + f'report_checks -path_delay max {" ".join(sel)} -fields {{fanout}} -digits 2 > $W/path.rpt\n'
-    p = os.path.join(a.work, 'path.tcl')
-    open(p, 'w').write(script)
-    mnt = mounts([a.work + '/x', meta['sdc']] + re.findall(r'read_(?:lef|liberty) (\S+)', head))
-    if oss('sta', p, os.path.join(a.work, 'path.log'), mnt):
-        die(f'see {a.work}/path.log')
+
+    def hit(pat, name):
+        inst = name.rsplit('/', 1)[0] if '/' in name else name
+        return fnmatch.fnmatchcase(name, pat) or fnmatch.fnmatchcase(inst, pat)
     q = qnames(os.path.join(a.work, 'buffered.v'))
-    for pth in parse_paths(os.path.join(a.work, 'path.rpt')):
+    n = 0
+    for pth in parse_paths(os.path.join(a.work, 'worst.rpt')):
+        if a.frm and not hit(a.frm, pth['start']):
+            continue
+        if a.to and not hit(a.to, pth['end']):
+            continue
+        if a.through and not any(hit(a.through, r[3]) for r in pth['rows']):
+            continue
+        n += 1
+        if n > a.max:
+            break
         print(f'### {rtl(q, pth["start"])} -> {rtl(q, pth["end"])}   slack {pth["slack"]:.2f}')
         for s in segments(pth['rows']):
             print(f'  {s["t"]:7.2f}  +{s["d"]:6.2f}  {s["n"]:3d} cells  {s["mod"]}')
         for fl in flags(pth):
             print(f'  ! {fl}')
         print('\n  cells:')
-        for fo, d, t, pin, cell in pth['rows']:
-            print(f'  {fo or "":>5} {d:6.2f} {t:7.2f}  {pin}  {cell}')
+        for fo, d, tt, pin, cell in pth['rows']:
+            print(f'  {fo or "":>5} {d:6.2f} {tt:7.2f}  {pin}  {cell}')
+    if not n:
+        die('no matching path in worst.rpt (it holds the worst path of each endpoint only)')
 
 
 def families_of(work):
@@ -438,6 +654,28 @@ def main():
     r.add_argument('--families', type=int, default=15)
     r.add_argument('--paths', type=int, default=8)
     r.set_defaults(fn=cmd_run)
+    r = sp.add_parser('runs', help='write the SYNTH + STA user configs of one analysis round')
+    r.add_argument('block')
+    r.add_argument('--phase', required=True)
+    r.add_argument('--tag', required=True, help='round name: runs rtt_<tag>, SYNTH release <P>_SYNTH_rtt_<tag>')
+    r.add_argument('--project')
+    r.add_argument('--synth-uc', help='base SYNTH user config (default <workarea>/<block>/uc_SYNTH_yosys_<P>.tcl)')
+    r.add_argument('--synth-run', help='base: this SYNTH run\'s setup/user_config.tcl')
+    r.add_argument('--filelist', help='RTL filelist to analyse (default: the base config\'s)')
+    r.add_argument('--sdc', help='SDC (default: the base config\'s)')
+    r.add_argument('--lib-tag', help='project(lib_config_tag) (default: the base config\'s)')
+    r.add_argument('--scenario', help='timing scenario (default: first setup scenario of mmmc(place))')
+    r.add_argument('--max-fanout', type=int, help='sta(oss,ideal_buffering,max_fanout) (default: node config)')
+    r.add_argument('--force', action='store_true', help='overwrite existing user configs of this tag')
+    r.set_defaults(fn=cmd_runs)
+    r = sp.add_parser('collect', help='rtt work dir from an ideal-buffering STA run')
+    r.add_argument('sta_run')
+    r.add_argument('--scenario', help='default: the worst setup scenario')
+    r.add_argument('--out', help='work dir (default <sta run>/rtt/<scenario>)')
+    r.add_argument('--report', action='store_true', help='print the report too')
+    r.add_argument('--families', type=int, default=15)
+    r.add_argument('--paths', type=int, default=8)
+    r.set_defaults(fn=cmd_collect)
     p = sp.add_parser('report')
     p.add_argument('work')
     p.add_argument('--families', type=int, default=15)
@@ -448,7 +686,7 @@ def main():
     p.add_argument('--from', dest='frm')
     p.add_argument('--to')
     p.add_argument('--through')
-    p.add_argument('--pins', action='store_true', help='--from / --to name pins (default: cells)')
+    p.add_argument('--max', type=int, default=5, help='paths to print')
     p.set_defaults(fn=cmd_path)
     p = sp.add_parser('compare')
     p.add_argument('a')

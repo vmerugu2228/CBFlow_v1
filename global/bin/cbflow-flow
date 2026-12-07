@@ -43,7 +43,7 @@ Usage: cbflow flow <subcommand> [options]
 
 Flow Information:
   cbflow flow types                              List all flow types, grouped by discipline
-  cbflow flow types --domain DFT                 Filter to one discipline (PD | DFT | DV | RTL)
+  cbflow flow types --domain DFT                 Filter to one discipline (PD | DFT | DV | RTL | AD | AL)
   cbflow flow info --flow PNR                    Show PNR stages, tool, vendor, discipline
   cbflow flow stages --flow SYNTH                Show SYNTH stage sequence
   cbflow flow nodes --flow PNR                   Show PNR nodes and subnodes
@@ -116,7 +116,7 @@ Plugin System:
 
 Exit Milestones & Checklists:
   cbflow flow checklist list                     List all exit milestones
-  cbflow flow checklist list --discipline DFT    Milestones of one discipline (PD | DFT | DV)
+  cbflow flow checklist list --discipline DFT    Milestones of one discipline (PD | DFT | DV | RTL | AD | AL)
   cbflow flow checklist list-checks --milestone BTO --phase P3
                                                  Checks active for a milestone + phase
   cbflow flow checklist generate --milestone FP_EXIT

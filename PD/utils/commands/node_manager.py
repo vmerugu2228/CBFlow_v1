@@ -537,6 +537,7 @@ class NodeManager:
                 clone_deps = self._existing_deps(custom_info.get('dependencies', ''))
                 stages_to_branch = [from_stage] + self.base_stages[base_idx + 1:]
                 prev_dep = clone_deps
+                clones = {}
                 for stage in stages_to_branch:
                     sbase = base_type if stage == from_stage else re.sub(r'\d+$', '', stage)
                     suffix = self._next_suffix(sbase)
@@ -547,10 +548,12 @@ class NodeManager:
                         new_name = f"{sbase}{suffix}{tag_suffix}"
                     self.custom_nodes[new_name] = {
                         'type': sbase,
-                        'dependencies': prev_dep,
+                        'dependencies': prev_dep if stage == from_stage else
+                                        self._branch_clone_deps(stage, clones, prev_dep),
                         'branch_key': branch_key,
                         'branch_name': branch_name,
                     }
+                    clones[stage] = new_name
                     prev_dep = new_name
             else:
                 # Can't find base type — create a single branch node
@@ -576,6 +579,7 @@ class NodeManager:
             stages_to_branch = self.base_stages[from_idx:]
 
             prev_dep = self._existing_deps(self._get_stage_dependencies(self.base_stages[from_idx]))
+            clones = {}
             for stage in stages_to_branch:
                 base_name = re.sub(r'\d+$', '', stage)
                 suffix = self._next_suffix(base_name)
@@ -586,10 +590,11 @@ class NodeManager:
                     new_name = f"{base_name}{suffix}{tag_suffix}"
                 self.custom_nodes[new_name] = {
                     'type': base_name,
-                    'dependencies': prev_dep,
+                    'dependencies': self._branch_clone_deps(stage, clones, prev_dep),
                     'branch_key': branch_key,
                     'branch_name': branch_name,
                 }
+                clones[stage] = new_name
                 prev_dep = new_name
 
         # Store branch metadata
@@ -748,6 +753,19 @@ class NodeManager:
                 deps = _parse_tcl_list(raw)
                 return ' '.join(deps) if deps else ''
         return ''
+
+    def _branch_clone_deps(self, stage: str, clones: dict, prev_dep: str) -> str:
+        """Dependencies of a branch clone of <stage>: the stage's own
+        dependencies, each replaced by its clone in this branch when it has
+        one (probe2 <- powerplan2, not <- release_data2). The first clone has
+        no cloned upstream and keeps <prev_dep> (from_stage's upstream);
+        a stage without known dependencies chains after the previous clone."""
+        if not clones:
+            return prev_dep
+        own = self._deps_of(stage)
+        if not own:
+            return prev_dep
+        return self._existing_deps(' '.join(clones.get(d, d) for d in own)) or prev_dep
 
     def _deps_of(self, node: str) -> list:
         """Current dependencies of any node: set_deps override, custom node,

@@ -743,12 +743,21 @@ def _resolve_handler_cmd_path(pd_dir, raw_cmd, flow, vendor, tool):
     return p
 
 
+def _registry_disciplines(cbflow_root):
+    """flow(disciplines) of flow_registry.tcl (the roster every discipline walk uses)"""
+    reg = os.path.join(cbflow_root, 'global', 'config', 'flow', 'v1.0.0', 'flow_registry.tcl')
+    m = re.search(r'^set flow\(disciplines\)\s+\{([^}]*)\}', open(reg).read(), re.M)
+    if not m:
+        raise RuntimeError(f'flow(disciplines) not set in {reg}')
+    return m.group(1).split()
+
+
 def _discipline_roots(pd_dir):
     """List of roots that may host cmds/<FLOW>/<vendor>/<tool>/. PD first, then
-    sibling disciplines exposed via env (currently CBFLOW_DFT_DIR)."""
+    every sibling discipline of flow(disciplines) exposed via CBFLOW_<D>_DIR."""
     roots = [pd_dir]
-    for env_var in ('CBFLOW_DFT_DIR',):
-        extra = os.environ.get(env_var, '')
+    for disc in _registry_disciplines(os.path.dirname(pd_dir)):
+        extra = os.environ.get(f'CBFLOW_{disc}_DIR', '')
         if extra and os.path.isdir(extra) and extra not in roots:
             roots.append(extra)
     return roots
@@ -2062,7 +2071,7 @@ def cat17_release_folder_canonicality(results, pd_dir, flows):
     # ── Walk every discipline's node_configs ─────────────────────────────────
     cbflow_root = os.path.dirname(pd_dir)
     disciplines = {}
-    for disc in ('PD', 'DFT', 'DV', 'RTL'):
+    for disc in _registry_disciplines(cbflow_root):
         d_dir = os.path.join(cbflow_root, disc, 'config', 'flow', 'v1.0.0',
                              'node_configs')
         if os.path.isdir(d_dir):
@@ -2194,7 +2203,7 @@ puts "exempt\t[expr {[info exists a(release,exit_exempt_inputs)] ? $a(release,ex
     rc_path = os.path.join(pd_dir, 'config', 'flow', ver, 'release_config.tcl')
     rc_text = open(rc_path, encoding='utf-8', errors='replace').read() if os.path.isfile(rc_path) else ''
     found = 0
-    for disc in ('DFT', 'RTL', 'DV'):
+    for disc in [d for d in _registry_disciplines(repo) if d != 'PD']:
         droot = os.path.join(repo, disc)
         nc_dir = os.path.join(droot, 'config', 'flow', ver, 'node_configs')
         tlc = os.path.join(droot, 'config', 'flow', ver, 'tool_launch_config.tcl')

@@ -2,9 +2,10 @@
   "version": "2.1",
   "schema_notes": {
     "2.1": "Added milestone_targets (per-milestone target dates). Consumed by the SmartGrid Tier 2 Schedule card. Values are nominal \u2014 if a project doesn't publish this field, the smartgrid falls back to even-spacing between project_start_date and tapeout_date and marks the derived dates 'estimated'.",
-    "2.0": "Added enabled_flows_by_discipline (PD/DFT/DV). enabled_flows is kept as a computed union for legacy callers; new callers should read enabled_flows_by_discipline directly.",
+    "2.0": "Added enabled_flows_by_discipline (one list per discipline of flow(disciplines)). enabled_flows is kept as a computed union for legacy callers; new callers should read enabled_flows_by_discipline directly.",
     "1.0": "Original \u2014 enabled_flows only.",
-    "scoping": "enabled_flows_by_discipline is PER-PROJECT SCOPING, not a catalog mirror \u2014 a project may legitimately disable DFT/DV flows it does not run. The framework catalog (flow_registry.tcl flow(types)) is the superset; a project's lists are subsets."
+    "scoping": "enabled_flows_by_discipline is PER-PROJECT SCOPING, not a catalog mirror \u2014 a project may legitimately disable DFT/DV flows it does not run. The framework catalog (flow_registry.tcl flow(types)) is the superset; a project's lists are subsets.",
+    "2.2": "Added AD (analog design) and AL (analog layout) to enabled_flows_by_discipline and the `analog` field of flow_owners (owner of AD + AL; access seed maps it to discipline_lead.AD/AL). Disciplines come from flow(disciplines) in flow_registry.tcl."
   },
   "projects": {
     "india": {
@@ -424,7 +425,8 @@
       "flow_owners": {
         "frontend": "vmerugu",
         "backend": "vmerugu",
-        "verification": "NA"
+        "verification": "NA",
+        "analog": "vmerugu"
       },
       "technology": "skywater_130nm",
       "status": "active",
@@ -450,6 +452,97 @@
         "RTL": [
           "RTL_SPEC",
           "RTL_LINT"
+        ],
+        "AD": [
+          "AD_SPEC",
+          "AD_SCHEMATIC",
+          "AD_SIM",
+          "AD_PEX_SIM",
+          "AD_MODEL"
+        ],
+        "AL": [
+          "AL_GEN",
+          "AL_LAYOUT",
+          "AL_PV",
+          "AL_PEX",
+          "AL_ABSTRACT"
+        ]
+      },
+      "enabled_flows": [
+        "AD_MODEL",
+        "AD_PEX_SIM",
+        "AD_SCHEMATIC",
+        "AD_SIM",
+        "AD_SPEC",
+        "AL_ABSTRACT",
+        "AL_GEN",
+        "AL_LAYOUT",
+        "AL_PEX",
+        "AL_PV",
+        "ATPG",
+        "GLS_FUNC",
+        "GLS_SCAN_MBIST",
+        "PNR",
+        "PV",
+        "SCAN_INSERT",
+        "STA",
+        "SYNTH"
+      ],
+      "design_hierarchy": {}
+    },
+    "opensky_riscv2": {
+      "name": "opensky_riscv2",
+      "description": "SR-E2: RV32IMC microcontroller subsystem built from CBflow IP-pool IPs (Ibex, riscv_dbg, OBI / TL-UL / APB, OpenTitan + PULP peripherals, analog POR / RC osc / DLL) on SkyWater SKY130, hardened flat",
+      "chip_lead": "vmerugu",
+      "flow_owners": {
+        "frontend": "vmerugu",
+        "backend": "vmerugu",
+        "verification": "NA"
+      },
+      "technology": "skywater_130nm",
+      "status": "active",
+      "created": "2026-12-03T12:24:21",
+      "tags": [
+        "skywater_130nm"
+      ],
+      "phases": [
+        "P0",
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "project_start_date": "2026-12-03",
+      "tapeout_date": "2027-03-31",
+      "release_version": "v1.0.0",
+      "milestone_targets": {},
+      "enabled_flows_by_discipline": {
+        "PD": [
+          "SYNTH",
+          "FP",
+          "PNR",
+          "STA",
+          "LEC",
+          "PV"
+        ],
+        "DFT": [
+          "SCAN_INSERT",
+          "ATPG",
+          "GLS_FUNC",
+          "GLS_SCAN_MBIST"
+        ],
+        "DV": [
+          "TB_SETUP",
+          "M1_EXEC",
+          "M2_EXEC",
+          "M3_EXEC",
+          "M4_EXEC",
+          "DV_SIGNOFF"
+        ],
+        "RTL": [
+          "RTL_SPEC",
+          "RTL_LINT",
+          "RTL_CDC",
+          "UPF_CHECK"
         ]
       },
       "enabled_flows": [

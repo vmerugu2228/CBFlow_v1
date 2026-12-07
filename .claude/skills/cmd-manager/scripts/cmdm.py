@@ -42,7 +42,16 @@ import shutil
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
-DISCS = ('PD', 'DFT', 'DV', 'RTL')
+def _registry_disciplines():
+    """flow(disciplines) of global/config/flow/v1.0.0/flow_registry.tcl"""
+    reg = os.path.join(ROOT, 'global', 'config', 'flow', 'v1.0.0', 'flow_registry.tcl')
+    m = re.search(r'^set flow\(disciplines\)\s+\{([^}]*)\}', open(reg).read(), re.M)
+    if not m:
+        sys.exit(f'ERROR: flow(disciplines) not set in {reg}')
+    return tuple(m.group(1).split())
+
+
+DISCS = _registry_disciplines()
 BOOT = [r'set\s+run_dir\s', r'\.run\.cbflow\.tcl',
         r'utils\.tcl', r'set\s+FLOW_TYPE\s+"?\w+',
         r'set\s+STAGE_NAME\s+"?\w+', r'set\s+NODE_NAME\s',

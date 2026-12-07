@@ -5,6 +5,15 @@ description: Generate synthesizable SystemVerilog RTL for a CBflow block from it
 
 # Spec to RTL
 
+> **Run rule (highest priority, user 2026-12-06).** Every tool run — timing, synthesis, lint,
+> CDC, simulation, floorplan, signoff, including temporary / scratch / exploratory / "quick
+> result" runs — is a CBflow run in the project workarea (`<project(workarea_path)>/<block>`):
+> its own `uc_<FLOW>_*.tcl` + `bin/cbflow workspace create --config …` + `bin/cbflow run all|stage`
+> (`run retrace` to rerun), xterms on. Skill scripts only plan, write user configs, read reports
+> and decide; they never launch a tool themselves (no `cbflow-oss exec`, no direct yosys /
+> OpenROAD / OpenSTA / verilator / magic / opencdc calls). If a needed analysis has no flow or
+> node yet, stop and propose adding it to the flow (cmd-manager / flow-manager, user approval).
+
 You write the RTL; `scripts/s2r.py` does everything deterministic around it
 (brief, scaffold, gates). Read [reference.md](reference.md) first: the RTL
 rules, gate meanings, debug method and iteration limits. The pipeline follows
@@ -41,12 +50,14 @@ Variables:
   | synthesis check, latches, area | SYNTH (`yosys`) | `<phase>_SYNTH_<run>` |
   | UVM regression, coverage | TB_SETUP, M1-M4_EXEC (`verilator`) | TB_SETUP_EXIT, M1-M4_EXIT |
   | gate-level simulation | GLS_FUNC (`iverilog`) | |
+  | self-checking TB sim (SV / cocotb), SymbiYosys formal | RTL_LINT (`verilator`) optional nodes `tbsim1` / `formal1` | (not gated unless the run wires them in) |
 
 - **Every run is on the dashboard** from `workspace create` on (RTL flows: the RTL dashboard;
   SYNTH / FP / PNR / STA: the PD dashboard); tell the user which one.
-- **`s2r.py gate` only for what no flow covers:** the self-checking (non-UVM) testbench
-  simulation and SymbiYosys formal (`--only sim` / `--only formal`), with `--work <work>`.
-  Say in the report which checks ran outside CBflow.
+- **`s2r.py gate` no longer launches tools** (run rule above). Lint / synth / ports are the
+  RTL_LINT / SYNTH / RTL_SPEC runs of the table. The self-checking (non-UVM) testbench
+  simulation and SymbiYosys formal are the RTL_LINT nodes `tbsim1` / `formal1` (S4 step 2);
+  `$K scaffold` still writes the `<top>_sva.sv` / `<top>_ftop.sv` / `<top>.sby` they read.
 
 ## Top cell name — `<project>_top`
 The chip top (the DL1 block of `project(design_hierarchy)`, `project(top_module)`) is always
@@ -89,12 +100,39 @@ interconnect and bridges, UART / SPI / I2C / GPIO / timers / PWM / watchdog / QS
 CLINT / PLIC, RISC-V cores and debug, AES / SHA, ...) gets a proposed IP with its licence,
 silicon tier and sky130 area / Fmax. **The user approves the list**; then the approved IPs go
 into the spec as `ips:` (`inst`, `ip`, `version`, `params`, `connect`) and `ctx` lists them
-(ports, closure). Rule: logic a qualified pool IP covers is instantiated, not re-written;
+(ports, closure). Rule: logic a qualified pool IP covers is instantiated, not re-written (and an IP is never edited — see "IP — soft and hard" below);
 a candidate IP needs the user's explicit approval (`allow_candidate: true`). `scaffold`
 instantiates the IPs (named ports, TODO where the spec does not connect them); `gate` and the
 CBflow flows (RTL_SPEC → RTL_LINT → SYNTH, releases under `rtl/ip/<family>/<version>/` with
 their licences) carry the IP files, include dirs and defines automatically; IP lint messages
 are reported as third-party, not counted against the block.
+
+## IP — soft and hard: instantiate and reuse, never edit
+- **Two kinds of IP.**
+  - **Soft IP:** RTL, e.g. pool IPs (`ip_pool/<category>/<family>/<version>/rtl/`, digital) or
+    any third-party / vendor RTL the project brings in.
+  - **Hard IP:** layout macros with views, e.g. memory macros, analog IPs
+    (`ip_pool/analog/<family>/<version>/views/`) or child hard blocks from the library tag. RTL
+    sees only their behavioural model / LEF / Liberty and instantiates the cell.
+- **Agents instantiate, parameterise (documented parameters only), connect and wrap IPs.** They
+  never edit any file inside an IP: RTL, model, views, filelist or include files. That holds
+  for fixing lint, timing or a bug, and for adding a port. Glue goes in the design's own RTL
+  (wrappers, bridges, CDC, pipeline stages around the IP).
+- **When a change inside an IP looks unavoidable:**
+  1. Stop and ask the user, showing the file, the exact change (a diff), and why wrapping,
+     parameters or another pool IP cannot do it.
+  2. **One edit per approval.** An approved edit is one file, made in a design-local copy
+     `<I>/rtl/ip_overrides/<family>/<file>`, listed in the spec as
+     `ips[].overrides: [{file: <path in the IP version, e.g. rtl/src/x.sv>, with: <copy, relative
+     to the spec>, reason, approved_by, approved_on}]`.
+  3. Never edit the pool. The next edit needs a new approval.
+- **Enforced:**
+  - Every pool version is sealed (`SHA256SUMS`).
+  - `spec_tool check` (ctx, RTL_SPEC) fails on changed IP internals and on an override missing
+    its approval fields.
+  - `python3 RTL/utils/oss/ip_pool.py verify --all` checks the whole pool.
+- **Findings inside an IP are third-party.** Lint / CDC findings in IP files are reported, never
+  "fixed" in the IP. A waiver for an IP finding needs the user like any waiver.
 
 ## S1. Micro-architecture (`<I>/spec/uarch.md`) — the user approves it
 Write it before any RTL. It covers:
@@ -147,19 +185,35 @@ meaningful change:
 1. **CBflow runs** in `<WA>`: RTL_SPEC (spec, registers, ports), then RTL_LINT; SYNTH for the
    synthesis check. Re-use the run dir: `cbflow run retrace --from <first node>` + `run all`.
    Read the run's reports (`work/<FLOW>/<node>/reports/`, `violations_final.csv`).
-2. **Simulation of the self-checking testbench and formal** (no CBflow flow):
-   ```bash
-   $K gate --spec <yaml> --work <work> --rtl <rtl> --lib-config <lc> --tb <I>/tb/<tb.sv|cocotb dir> --sby <work>/<top>.sby --only sim,formal
+2. **Simulation and formal:** the RTL_LINT run's optional nodes (`$K gate` stays disabled).
+   In `<WA>/uc_RTL_LINT_<phase>.tcl` (or a copy with its own `flow(run_name)` and
+   `project(release,tag)` while iterating):
+   ```tcl
+   lappend rtl_lint(stages)       tbsim1 formal1
+   set rtl_lint(oss,tbsim,tb)     <I>/tb/<block>_tb.sv          ;# or a cocotb dir (Makefile)
+   set rtl_lint(oss,tbsim,files)  <I>/rtl/<top>_sva.sv          ;# extra sim files (ref model, bound SVA)
+   set rtl_lint(oss,formal,sby)   <work>/<top>.sby
+   set rtl_lint(oss,formal,files) {<I>/rtl/<top>_sva.sv <work>/<top>_ftop.sv}
    ```
-   The gate reads `<rtl>/*.sv` (not sub-directories) plus `<work>/regs/rtl/*.sv` as generated
-   code: link `<rtl>/gen/*.sv` there so generated register blocks are counted apart.
+   then `cbflow workspace create --config …` + `cbflow run all` (after an RTL change
+   `cbflow run retrace --from rtl1` + `run all`; one node: `run retrace --from tbsim1` + `run stage
+   --name tbsim1`). The sim gets the RTL release, the library tag's memory models and the TB
+   (Verilator `--binary --timing --assert`, top = first module of the TB or
+   `rtl_lint(oss,tbsim,top)`); formal gets the RTL, the memory stubs (free outputs) and the
+   formal files, with `@FILES@` / `@FILELIST@` in the .sby filled in. Verdicts:
+   `work/RTL_LINT/tbsim1/reports/tbsim.rpt` / `formal1/reports/formal.rpt` (`Status : PASS|FAIL`);
+   a FAIL fails the node. To make the LINT_SIGNOFF release wait on them:
+   `set rtl_lint(dependencies,release_data1) {report1 tbsim1 formal1}`. Functional coverage
+   closure stays with TB_SETUP + M1 (UVM, the S2 tests as vPlan tests).
 
 On FAIL:
-- **Read the first error**, not the whole log: the run's report / failing node log, or
-  `<work>/gate_<stages>.json` and the stage log.
+- **Read the first error**, not the whole log: `global/utils/commands/log_triage.py --run <run>
+  --node tbsim1|formal1`, then the node report (`First failures` / `Summary`) and
+  `reports/tbsim.log` / `formal.log`.
 - **Simulation:** take the first mismatching cycle and trace the failing output
   back through its drivers to the cause.
-- **Formal:** read `<work>/<top>_run/engine_0/trace.vcd` (the counterexample).
+- **Formal:** read the counterexample named in `formal.rpt`
+  (`work/RTL_LINT/formal1/formal/<top>_run/engine_0/trace.vcd`).
 
 Fix the cause, not the symptom. Limits per module: 5 lint / synth fix rounds and
 10 functional debug rounds. Escalate to the user right away when:
@@ -189,7 +243,7 @@ or project configs.
 ## S6. Report
 Report:
 - the files (under `<I>`);
-- the CBflow runs (run dirs in `<WA>`, results) and the checks that ran outside CBflow;
+- the CBflow runs (run dirs in `<WA>`, results), incl. the RTL_LINT `tbsim1` / `formal1` verdicts;
 - feature → test → result;
 - the formal property list and its result;
 - the CBflow flow exits reached;

@@ -295,6 +295,46 @@ spec with their MBIST intent; RTL_SPEC checks them against the RTL and the tag.
 
 ---
 
+## 6a. Analog / IP / IO hard macros and extra supplies
+
+The other shared categories of the tag (`analog`, `ip`, `io`: `tech(lef|gds|cdl|verilog,<cat>)`)
+are hard macros handled like the SRAMs. A tag whose categories are empty (OSS0–OSS5) gives exactly
+the memory behaviour. Helpers (`oss_utils.tcl`): `oss_hard_macro_files <kind> [cats]`,
+`oss_hard_macro_cells <cat>`, `oss_hard_macro_cat <cell>`, `oss_hard_macro_insts <blocks> [cats]`,
+`oss_hard_macro_libs <lib_set>`, `oss_hard_macro_untimed`, `oss_hard_macro_lec_stubs <file>`.
+
+| Flow | Behavior |
+|---|---|
+| FP / PNR / ECO | Every category's LEF is read (`oss_cell_lefs`); the macros are placed, haloed, blocked and reported like SRAMs (`oss_fp_place_macros`, `oss_fp_macro_blockages`, `place_macros.rpt`). GDS export merges every category's GDS (`oss_def2gds`, `oss_export_views`); the deliverable CDL lists every category's CDL (`oss_deliverable_cmds`). |
+| Power | Supply pins come from a per-cell map in the tech config, `tech(<cat>,pin_map,<cell>) {<pin> <class> ...}`; class `power` / `ground` = the UPF scope domain's primary supplies (core grid `VPWR` / `VGND`), any other class a net of `project(pdn,extra_supplies)`. Every LEF POWER / GROUND pin must be mapped (pins without a LEF `USE` are mapped from the datasheet). `oss_apply_upf` adds a per-instance global connection for each pin (before the std-cell rules) and takes the pin off any logical wire the RTL tied it to. |
+| FP powerplan | After pdngen (`oss_pdn_hard_macros`): the keep-out (bbox + `fp(oss,macro,halo)`) of every analog / ip / io macro is cleared of core-grid shapes, then each mapped supply pin gets a dedicated strap — a stub on the pin's layer across the macro edge into the halo, a via stack, and a strap on the PDN strap layer of that direction (`pdn_strap_h` left / right, `pdn_strap_v` bottom / top) on the nearest free track: a primary supply runs to the nearest same-net core strap and vias onto it; an extra supply runs to the die edge `fp(oss,pdn,extra_supply_edge)` and gets a block pin there. Report `reports/hard_macro_power.rpt`. Memory macros keep their `mem_<inst>` pdngen grid. |
+| STA / PNR timing | A category with `tech(<cat>,lib_set_map)` is timed from `tech(lib,<corner>,timing,<cat>)`; without one the macros are black boxes (no arcs; a note in the log / STA warning). |
+| PV LVS | Magic reads every category's LEF as abstracts; Netgen matches them as black boxes by pin name against the power-aware netlist (supply pins included). Extra-supply nets are block pins, so the layout and `final.lvs.v` both carry them as top ports. |
+| LEC | Black boxes from the cells' Verilog models (`oss_hard_macro_lec_stubs`), supply pins declared outputs so they never become compare points. |
+
+Extra supplies (top-level supplies only hard-macro pins use, e.g. a 3.3 V POR / RC-oscillator
+supply):
+
+```tcl
+set project(pdn,extra_supplies)   {VDDA power_3v3 VSSA ground_3v3}   ;# {<net> <class> ...}; absent = none
+set fp(oss,pdn,extra_supply_edge) "left"                             ;# left|right|bottom|top|nearest
+```
+
+The nets are physical-only special nets (the RTL is unchanged: its supply wires to the macro pins are
+dropped in favour of the supply net). Each pin of an extra supply escapes on the chosen edge's side,
+so place those macros at that edge with the pins facing it, and keep other macros' keep-outs out of
+the strap's path; the halo must be at least strap width + 2 × spacing (4.8 µm on sky130).
+
+sky130 maps (`global/config/tech/skywater_130nm/v1.0.0/tech_config.tcl`): `digital_pll`
+{VPWR power VGND ground}; `sky130_ef_ip__rc_osc_16M` {dvdd power dvss ground avdd power_3v3 avss
+ground_3v3}; `sky130_ef_ip__simple_por` {vdd1v8 power vss1v8 ground vdd3v3 power_3v3 vss3v3 ground_3v3}.
+
+Limits: one strap and single-cut vias per pin (enough for these low-current macros; not an IR-drop
+design); macro orientations R0 / MX / MY / R180; the inline v1.0.0 command files (projects on CBflow
+release v1.0.0) are not generalised — the helper-based v2.0.0 command files are.
+
+---
+
 ## 7. FP — floorplan options (OpenROAD)
 
 Defaults are in `FP_openroad_config.tcl`; set them per block in the FP user config.
@@ -307,8 +347,9 @@ Defaults are in `FP_openroad_config.tcl`; set them per block in the FP user conf
 | `fp(oss,fp,core_margin)` | `10` | µm |
 | `fp(oss,fp,macro_channel)` | `60` | µm between macros / to the core edge |
 | `fp(oss,macro,halo)` | `10` | µm |
-| `fp(oss,macro,placement)` | `""` | `""` = `rtl_macro_placer`; `"row"` = one row from the core corner; `{inst x y orient ...}` = explicit `place_macro` |
-| `fp(oss,macro,blockage_sides)` | `{}` | Any of `left right bottom top`: hard placement blockages from each child macro to the core edge |
+| `fp(oss,macro,placement)` | `""` | `""` = `rtl_macro_placer`; `"row"` = one row from the core corner; a **macro placement file** (path; relative = to the block workarea dir) of OpenROAD `place_macro -macro_name <inst> -location {x y} -orientation <o> [-exact]` lines, one per macro (parsed, not sourced; without `-exact` the macro is pin-snapped to tracks). The floorplan writes the placed result with `-exact` to `outputs/macro_placement.tcl`, reusable as is. A legacy inline `{inst x y orient ...}` list still works |
+| `fp(oss,macro,blockage_sides)` | `{}` | Any of `left right bottom top`: hard placement blockages from each child macro to the core edge; or `edge` alone: macros within `fp(oss,fp,macro_channel)` form clusters, soft blockage over each cluster's gaps / junctions, hard from the macros to the near core edges |
+| `fp(oss,macro,open_channels)` | unset | `stacked` (with `edge`): the channel between vertically stacked macros of a cluster gets no soft blockage — cells (e.g. the macros' readout logic) may go there; column gaps / edge strips stay blocked |
 | `fp(oss,pins,region)` | `""` | `""` = all edges; e.g. `top:*` → `set_io_pin_constraint -region` for all signal pins |
 | `fp(oss,pins,constraints)` | `{}` | Per-group ports: `{{top:100-400 a_vec*} {left:* host_*}}` — each group kept together (`-group`) in its region; pins no group takes use `pins,region`; a glob matching no pin is an error |
 | `fp(oss,probe,enable)` | `false` | `probe1` (off the release chain): quick `global_placement` + `global_route` on the floorplan, nothing saved → `work/FP/probe1/reports/probe.rpt` (per-layer usage / overflow, total overflow, wirelength) |

@@ -5,6 +5,15 @@ description: Prepare and right-size the MMMC scenarios of a CBflow block on the 
 
 # MMMC scenarios (CBflow mmmc-manager)
 
+> **Run rule (highest priority, user 2026-12-06).** Every tool run — timing, synthesis, lint,
+> CDC, simulation, floorplan, signoff, including temporary / scratch / exploratory / "quick
+> result" runs — is a CBflow run in the project workarea (`<project(workarea_path)>/<block>`):
+> its own `uc_<FLOW>_*.tcl` + `bin/cbflow workspace create --config …` + `bin/cbflow run all|stage`
+> (`run retrace` to rerun), xterms on. Skill scripts only plan, write user configs, read reports
+> and decide; they never launch a tool themselves (no `cbflow-oss exec`, no direct yosys /
+> OpenROAD / OpenSTA / verilator / magic / opencdc calls). If a needed analysis has no flow or
+> node yet, stop and propose adding it to the flow (cmd-manager / flow-manager, user approval).
+
 You turn a project's MMMC declaration plus real timing results into a
 justified scenario recommendation — or a clear list of what blocks one
 (lib set missing from the tag, child block without a timing model).

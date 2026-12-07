@@ -40,4 +40,4 @@ flow_proc rdc_report_run {
     emit_rdc_report_script
 }
 
-rdc_report_run
+flow_exec_all          ;# runs every registered flow_proc (rdc_report_run ...) in order

@@ -130,7 +130,7 @@ proc oss_tsichk_io_groups {} {
 
     if {![oss_has_memories]} return
     set _mems {}
-    foreach _i [oss_memory_insts [hier_children [oss_get flow design_name]]] {
+    foreach _i [oss_hard_macro_insts [hier_children [oss_get flow design_name]] memory] {
         lappend _mems [get_cells $_i]
     }
     if {[llength $_mems] == 0} return

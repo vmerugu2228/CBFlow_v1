@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Floorplan rule check of a finished FP run (open-source flow).
 
-    fp_check.py <FP run dir> --inputs <fp_inputs.json> [-o out.json]
+    fp_check.py <FP run dir> --inputs <fp_inputs.json> [--floorplan-node N] [--powerplan-node N] [-o out.json]
 
-Reads the run's floorplan DEF (work/FP/export_data1/outputs/final.def, else
-powerplan / floorplan outputs), its user_config (fp(oss,*) keys) and the macro
-sizes / pin sides from fp_inputs.json. Checks:
+Reads one candidate's floorplan DEF (the powerplan node's powerplan.def, else the
+floorplan node's floorplan.def; for the trunk also export_data1 final.def), the
+fp(oss,*) keys that node resolved (setup/user_config.tcl, then the override files
+its generated config.tcl applies: override_config.tcl / .<stage> / .<branch> /
+.<node> — a candidate branch's floorplan values) and the macro sizes / pin sides
+from fp_inputs.json. Default nodes floorplan1 / powerplan1 (the trunk). Checks:
   macros   inside the core; x on the site grid and y on the row grid from the
            core origin; DL2 children's y on the rail pitch; no overlaps;
            facing-macro channel >= fp(oss,fp,macro_channel); macro pins face
@@ -144,13 +147,14 @@ def _components(m):
     return lab, sizes
 
 
-def area_checks(d, placed, core, rh, halo, chan, res=2.0):
+def area_checks(d, placed, core, rh, halo, chan, res=2.0, open_rects=()):
     """Raster checks of where standard cells can go (rows not under a placement blockage):
       channel   free rows inside the closing of (macros + outside the core) at macro_channel —
                 gaps, junctions where gaps meet, strips between a macro and the core edge
       behind    free rows whose straight line to the main logic area crosses a macro (pockets
                 beside / behind macros, at the edge)
       island    free-row regions not connected to the main logic area
+    open_rects: channels opened for cells (fp(oss,macro,open_channels) stacked) — not reported.
     Returns (violations, info)."""
     viol, info = [], []
     x0c, y0c, x1c, y1c = core
@@ -174,6 +178,9 @@ def area_checks(d, placed, core, rh, halo, chan, res=2.0):
     for bb in d['blockages']:
         fill(B, bb)
     free = R & ~M & ~B
+    O = np.zeros((ny, nx), bool)
+    for bb in open_rects:
+        fill(O, bb)
     um2 = res * res
     def report(kind, mask, minarea, text):
         lab, sizes = _components(mask)
@@ -195,7 +202,7 @@ def area_checks(d, placed, core, rh, halo, chan, res=2.0):
     r = int(np.ceil(chan / 2 / res))
     C = ~_dilate(~_dilate(Mp, r), r)
     C = C[pad:-pad, pad:-pad] & ~M
-    report('channel', free & C, 4 * rh * rh,
+    report('channel', free & C & ~O, 4 * rh * rh,
            'rows between macros / between a macro and the core edge with no placement blockage (logic channel)')
     # main logic area: free rows farther than macro_channel from every macro and the core edge
     far = free & ~_dilate(Mp, int(chan / res))[pad:-pad, pad:-pad]
@@ -204,7 +211,7 @@ def area_checks(d, placed, core, rh, halo, chan, res=2.0):
         return viol, info
     lab, sizes = _components(free)
     main = max(set(lab[far].tolist()) - {0}, key=lambda k: sizes[k])
-    isl = free & (lab != main) & (lab != 0) & ~C
+    isl = free & (lab != main) & (lab != 0) & ~C & ~O
     report('island', isl, 50 * 50,
            'free rows cut off from the main logic area by macros / blockages')
     # behind: line from each free cell to the main area centroid crosses a macro
@@ -219,7 +226,7 @@ def area_checks(d, placed, core, rh, halo, chan, res=2.0):
         hit |= M[py, px]
     Bh = np.zeros((ny, nx), bool)
     Bh[fy[hit], fx[hit]] = True
-    Bh = _dilate(Bh, step) & free & ~C & ~isl
+    Bh = _dilate(Bh, step) & free & ~C & ~isl & ~O
     report('behind', Bh, 50 * 50, 'free rows behind a macro as seen from the logic (pocket at the edge / beside a macro)')
     info.append(f'free row area {free.sum() * um2 / 1e6:.3f} mm^2, main logic area {sizes[main] * um2 / 1e6:.3f} mm^2 '
                 f'(centroid {x0c + cx * res:.0f}, {y0c + cy * res:.0f})')
@@ -230,22 +237,33 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('run')
     ap.add_argument('--inputs', required=True)
+    ap.add_argument('--floorplan-node', default='floorplan1')
+    ap.add_argument('--powerplan-node', default='powerplan1')
     ap.add_argument('-o', '--output')
     a = ap.parse_args()
     run = os.path.abspath(a.run)
+    fpn, ppn = a.floorplan_node, a.powerplan_node
     with open(a.inputs) as f:
         inp = json.load(f)
-    deff = next((p for p in [os.path.join(run, 'work', 'FP', n, 'outputs', f) for n, f in
-                             (('export_data1', 'final.def'), ('powerplan1', 'powerplan.def'), ('floorplan1', 'floorplan.def'))]
+    order = ((('export_data1', 'final.def'),) if fpn == 'floorplan1' else ()) + \
+        ((ppn, 'powerplan.def'), (fpn, 'floorplan.def'))
+    deff = next((p for p in [os.path.join(run, 'work', 'FP', n, 'outputs', f) for n, f in order]
                  if os.path.isfile(p)), '')
     if not deff:
         sys.exit(f'fp_check: no floorplan DEF under {run}/work/FP/')
     d = read_def(deff)
     uc = tcl_sets(os.path.join(run, 'setup', 'user_config.tcl'))
+    # the override files the floorplan node sourced, in cascade order (last writer wins)
+    cfg = os.path.join(run, 'work', 'FP', fpn, 'run', 'config.tcl')
+    if os.path.isfile(cfg):
+        # generate_setup inlines each override file under "# override_config_<level> - CONFIG VARIABLES - <path>"
+        for m in re.finditer(r'^#\s*override_config\S*\s+-\s+CONFIG VARIABLES\s+-\s+(\S+\.tcl)\s*$', open(cfg, errors='replace').read(), re.M):
+            uc.update(tcl_sets(m.group(1).replace('$RUN_DIR', run).replace('${RUN_DIR}', run)))
     fpd = inp['fp_defaults']
     key = lambda k: uc.get(f'fp({k})', fpd.get(k, ''))
     t = inp['tech']
     sw, rh = t['site_width'], t['row_height']
+    snap = max([l['pitch_um'] for l in t.get('routing_layers', []) if l['layer'] != 'met5'] or [0.4]) / 2 + 1e-3
     halo, chan = float(key('oss,macro,halo') or 10), float(key('oss,fp,macro_channel') or 60)
     die = d['die']
     xs = sorted({x for x, y in d['rows']}); ys = sorted({y for x, y in d['rows']})
@@ -264,15 +282,15 @@ def main():
             viol.append(f'{name}: orientation {c["orient"]}')
         if x0 < core[0] - 1e-3 or y0 < core[1] - 1e-3 or x1 > core[2] + 1e-3 or y1 > core[3] + 1e-3:
             viol.append(f'{name}: outside the core {core}')
-        # place_macro snaps macro pins onto routing tracks (offsets well under 0.2 um): those are
-        # the placer's, not the floorplan's
+        # place_macro snaps macro pins onto routing tracks (up to half the pitch of the pins' layer:
+        # 0.34 um on met3, 0.46 um on met4): those are the placer's, not the floorplan's
         dx = abs(round((x0 - core[0]) / sw) * sw - (x0 - core[0]))
         dy = abs(round((y0 - core[1]) / rh) * rh - (y0 - core[1]))
-        if dx > 0.2:
+        if dx > snap:
             viol.append(f'{name}: x {x0} off the site grid ({sw})')
         elif dx > 1e-3:
             info.append(f'{name}: x {x0} placer track snap {dx:.3f} um')
-        if dy > 0.2 and not m.get('dl2'):
+        if dy > snap and not m.get('dl2'):
             viol.append(f'{name}: y {y0} off the row grid ({rh})')
         elif dy > 1e-3 and not m.get('dl2'):
             info.append(f'{name}: y {y0} placer track snap {dy:.3f} um')
@@ -287,6 +305,22 @@ def main():
                 viol.append(f'{name}: pins ({side}) face the core edge ({edge:.1f} um) — they must face the logic')
             else:
                 info.append(f'{name}: pins face {side}, {edge:.1f} um of logic beyond')
+    # fp(oss,macro,open_channels) stacked: channels between vertically stacked macros (x overlap,
+    # gap <= macro_channel) are open for cells — the flow leaves them without a soft blockage
+    open_rects = []
+    if 'stacked' in tcl_list(key('oss,macro,open_channels')):
+        for i in range(len(placed)):
+            for j in range(i + 1, len(placed)):
+                a_, b_ = placed[i][3], placed[j][3]
+                ox0, ox1 = max(a_[0], b_[0]), min(a_[2], b_[2])
+                lo, hi = (a_, b_) if a_[3] <= b_[1] else (b_, a_) if b_[3] <= a_[1] else (None, None)
+                if ox1 > ox0 and lo and 0 < hi[1] - lo[3] <= chan:
+                    r = (ox0, lo[3], ox1, hi[1])
+                    # only facing neighbours: no third macro inside the channel
+                    if not any(k not in (i, j) and pk[3][2] > r[0] and pk[3][0] < r[2] and pk[3][3] > r[1] and pk[3][1] < r[3]
+                               for k, pk in enumerate(placed)):
+                        open_rects.append(r)
+        info.append(f'{len(open_rects)} stacked channel(s) open for cells (fp(oss,macro,open_channels) stacked)')
     for i in range(len(placed)):
         for j in range(i + 1, len(placed)):
             a_, b_ = placed[i][3], placed[j][3]
@@ -302,7 +336,14 @@ def main():
                            [max(a_[0], b_[0]), a_[3], min(a_[2], b_[2]), b_[1]] if b_[1] >= a_[3] else
                            [max(a_[0], b_[0]), b_[3], min(a_[2], b_[2]), a_[1]])
                     cx, cy = (gap[0] + gap[2]) / 2, (gap[1] + gap[3]) / 2
-                    if not any(b[0] - 1 <= cx <= b[2] + 1 and b[1] - 1 <= cy <= b[3] + 1 for b in d['blockages']):
+                    # a gap under 2 x halo has no rows left (tapcell's halo cut them): nothing to block
+                    rows_in = any(x0r <= cx <= x1r and gap[1] - 1e-3 <= yr and yr + rh <= gap[3] + 1e-3
+                                  if gap[3] - gap[1] < gap[2] - gap[0] else
+                                  yr <= cy <= yr + rh and x0r < gap[2] and x1r > gap[0]
+                                  for x0r, yr, x1r in d['row_spans'])
+                    is_open = any(abs(o[0] - gap[0]) < 1 and abs(o[1] - gap[1]) < 1 and abs(o[2] - gap[2]) < 1 and abs(o[3] - gap[3]) < 1
+                                  for o in open_rects)
+                    if rows_in and not is_open and not any(b[0] - 1 <= cx <= b[2] + 1 and b[1] - 1 <= cy <= b[3] + 1 for b in d['blockages']):
                         viol.append(f'{placed[i][0]} / {placed[j][0]}: {max(gx, gy):.1f} um gap not blocked (logic channel)')
                     else:
                         info.append(f'{placed[i][0]} / {placed[j][0]}: {max(gx, gy):.1f} um route-only gap')
@@ -331,7 +372,7 @@ def main():
             if not touch and room > 1 and rows_in:
                 viol.append(f'{name}: no placement blockage on its {s} side')
     if placed:
-        av, ai = area_checks(d, placed, core, rh, halo, chan)
+        av, ai = area_checks(d, placed, core, rh, halo, chan, open_rects=open_rects)
         viol += av; info += ai
     # pins
     groups = [(tcl_list(g)[0].split(':')[0], tcl_list(g)[1:]) for g in tcl_list(key('oss,pins,constraints'))]
@@ -349,12 +390,12 @@ def main():
             viol.append(f'pin {p}: on {side}, constraint wants {want}')
     # flow reports
     for rpt, pat, okv in (('check_floorplan_rules.rpt', r'Floorplan rule violations\s*:\s*(\d+)', '0'),):
-        f = glob.glob(os.path.join(run, 'work', 'FP', '*', 'reports', rpt))
+        f = [x for n in (ppn, fpn) for x in glob.glob(os.path.join(run, 'work', 'FP', n, 'reports', rpt))]
         if f:
             m = re.search(pat, open(f[0]).read())
             if m and m.group(1) != okv:
                 viol.append(f'{rpt}: {m.group(0)}')
-    ch = glob.glob(os.path.join(run, 'work', 'FP', '*', 'reports', 'report_design.rpt'))
+    ch = [x for n in (ppn, fpn) for x in glob.glob(os.path.join(run, 'work', 'FP', n, 'reports', 'report_design.rpt'))]
     if ch:
         m = re.search(r'Min Macro Channel Width\s*:\s*(\S+)', open(ch[0]).read())
         if m:
@@ -362,7 +403,7 @@ def main():
     npins = len(d['pins'])
     if len(viol) > 40:
         viol = viol[:40] + [f'... {len(viol) - 40} more']
-    doc = {'run': run, 'def': deff, 'die': die, 'core': core, 'macros': len(placed), 'pins': npins,
+    doc = {'run': run, 'floorplan_node': fpn, 'powerplan_node': ppn, 'def': deff, 'die': die, 'core': core, 'macros': len(placed), 'pins': npins,
            'verdict': 'PASS' if not viol else 'FAIL', 'violations': viol, 'info': info}
     print(f"fp_check: {doc['verdict']} — {len(placed)} macro(s), {npins} pins, {len(viol)} violation(s)", file=sys.stderr)
     for v in viol[:30]:

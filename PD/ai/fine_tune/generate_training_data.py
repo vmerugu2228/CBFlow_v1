@@ -118,8 +118,23 @@ def generate_cbflow_commands():
 def generate_flow_knowledge():
     """Generate Q&A about CBflow flows from actual config files."""
 
-    # Read flow types
-    flow_config = os.path.join(CBFLOW_CORE, 'config', 'flow', 'v1.0.0', 'flow_config.tcl')
+    # Read flow types + disciplines (global flow registry)
+    root = os.path.dirname(CBFLOW_CORE)
+    reg = os.path.join(root, 'global', 'config', 'flow', 'v1.0.0', 'flow_registry.tcl')
+    discs = ['PD']
+    if os.path.exists(reg):
+        rtxt = open(reg).read()
+        m = re.search(r'^set flow\(disciplines\)\s+\{([^}]*)\}', rtxt, re.M)
+        discs = m.group(1).split() if m else discs
+        add("What disciplines does CBflow have?",
+            f"CBflow has {len(discs)} disciplines: {', '.join(discs)} "
+            "(PD physical design, DFT design-for-test, DV verification, RTL design quality, "
+            "AD analog design, AL analog layout).", "flow")
+        for d in discs:
+            fl = re.findall(r'^set flow\(discipline,(\w+)\)\s+"' + d + '"', rtxt, re.M)
+            if fl:
+                add(f"Which flows belong to the {d} discipline?", f"{d}: {', '.join(fl)}", "flow")
+    flow_config = os.path.join(root, 'global', 'config', 'flow', 'v1.0.0', 'flow_registry.tcl')
     if os.path.exists(flow_config):
         with open(flow_config) as f:
             content = f.read()
@@ -132,9 +147,13 @@ def generate_flow_knowledge():
                 '\n'.join(f"- {f}" for f in flows), "flow")
 
     # Read each flow's stages from node configs
-    node_dir = os.path.join(CBFLOW_CORE, 'config', 'flow', 'v1.0.0', 'node_configs')
-    if os.path.isdir(node_dir):
-        for cfg_file in Path(node_dir).glob('*_config.tcl'):
+    cfg_files = []
+    for d in discs:
+        nd = os.path.join(root, d, 'config', 'flow', 'v1.0.0', 'node_configs')
+        if os.path.isdir(nd):
+            cfg_files += sorted(Path(nd).glob('*_config.tcl'))
+    if cfg_files:
+        for cfg_file in cfg_files:
             flow_name = cfg_file.stem.replace('_config', '')
             with open(cfg_file) as f:
                 content = f.read()
@@ -168,6 +187,23 @@ def generate_flow_knowledge():
                     blocks = m.group(1).split()
                     add(f"What blocks are available in project {proj}?",
                         f"Project '{proj}' has {len(blocks)} blocks: {', '.join(blocks)}", "flow")
+
+
+def generate_skill_knowledge():
+    """Q&A from the Claude Code skills (.claude/skills/<name>/SKILL.md): what each skill is
+    for, and each section of its procedure / rules."""
+    root = os.path.dirname(CBFLOW_CORE)
+    for sk in sorted(Path(root, '.claude', 'skills').glob('*/SKILL.md')):
+        txt = open(sk, errors='replace').read()
+        name = sk.parent.name
+        m = re.search(r'^description:\s*(.+)$', txt, re.M)
+        if m:
+            add(f"What does the CBflow {name} skill do?", m.group(1).strip(), "skill")
+        for sec in re.split(r'^## ', txt, flags=re.M)[1:]:
+            title, _, body = sec.partition('\n')
+            body = body.strip()
+            if 80 < len(body) < 4000:
+                add(f"In the CBflow {name} skill, explain: {title.strip()}", body, "skill")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -281,6 +317,10 @@ def main():
     n = len(examples)
     generate_flow_knowledge()
     print(f"  Flow knowledge: {len(examples) - n} examples")
+
+    n = len(examples)
+    generate_skill_knowledge()
+    print(f"  Skills: {len(examples) - n} examples")
 
     n = len(examples)
     generate_eda_knowledge()

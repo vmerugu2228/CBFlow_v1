@@ -40,4 +40,4 @@ flow_proc cdc_analyze_run {
     emit_cdc_analyze_script
 }
 
-cdc_analyze_run
+flow_exec_all          ;# runs every registered flow_proc (cdc_analyze_run ...) in order

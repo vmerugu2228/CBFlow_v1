@@ -112,6 +112,19 @@
       "engineer": [],
       "viewer": [],
       "grant_read": []
+    },
+    "ippool": {
+      "discipline_lead": {
+        "AD": [
+          "vmerugu"
+        ],
+        "AL": [
+          "vmerugu"
+        ]
+      },
+      "chip_lead": [
+        "vmerugu"
+      ]
     }
   }
 }

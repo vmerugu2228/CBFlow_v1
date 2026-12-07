@@ -7,6 +7,8 @@
 #   +incdir+<d>[+<d>...]        include directories       (also: -I<d>, -I <d>)
 #   +define+<K>[=<V>][+...]     preprocessor defines      (also: -D<K>[=<V>])
 #   -f <file> / -F <file>       a nested filelist
+#   // cbflow: blackbox <path>  <path> (also listed as a source) is a hard macro's behavioural
+#                               model: simulation reads it, synthesis reads only its interface
 #   // cbflow: single_unit      one compilation unit (macros of one file visible in the next —
 #                               OpenTitan prim / Ibex): slang / yosys-slang --single-unit;
 #                               a comment, so other tools reading the filelist ignore it
@@ -30,6 +32,7 @@ class Filelist:
     incdirs: list = field(default_factory=list)
     defines: dict = field(default_factory=dict)
     single_unit: bool = False
+    blackbox: list = field(default_factory=list)
 
     def extend(self, other):
         for f in other.files:
@@ -40,6 +43,9 @@ class Filelist:
                 self.incdirs.append(d)
         self.defines.update(other.defines)
         self.single_unit = self.single_unit or other.single_unit
+        for f in other.blackbox:
+            if f not in self.blackbox:
+                self.blackbox.append(f)
         return self
 
     def args(self, tool):
@@ -83,6 +89,10 @@ def read_filelist(path, _seen=None):
         if re.match(r'\s*//\s*cbflow:\s*single_unit\s*$', line):
             fl.single_unit = True
             continue
+        m = re.match(r'\s*//\s*cbflow:\s*blackbox\s+(\S+)\s*$', line)
+        if m:
+            fl.blackbox.append(absp(m.group(1)))
+            continue
         line = line.split('//')[0].strip() if not line.lstrip().startswith('#') else ''
         if line:
             toks += line.split()
@@ -112,7 +122,8 @@ def read_filelist(path, _seen=None):
 
 
 def write_filelist(path, fl, header=None):
-    lines = [f'# {h}' for h in (header or [])] + (['// cbflow: single_unit'] if fl.single_unit else [])
+    lines = [f'# {h}' for h in (header or [])] + (['// cbflow: single_unit'] if fl.single_unit else []) \
+        + [f'// cbflow: blackbox {f}' for f in fl.blackbox]
     if fl.incdirs:
         lines.append('+incdir+' + '+'.join(fl.incdirs))
     for k, v in fl.defines.items():

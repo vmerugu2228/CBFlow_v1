@@ -28,4 +28,4 @@ flow_proc emit_signoff_script {
 }
 
 flow_proc signoff_run { emit_signoff_script }
-signoff_run
+flow_exec_all          ;# runs every registered flow_proc (signoff_run ...) in order

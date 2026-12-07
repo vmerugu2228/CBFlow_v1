@@ -32,7 +32,15 @@ import pwd
 from core.errors import AccessDenied
 
 TAPEOUT_EXITS = ('BTO', 'MTO')
-DISCIPLINES = ('PD', 'DFT', 'DV', 'RTL')
+
+
+def _disciplines():
+    """the discipline roster, flow(disciplines) of flow_registry.tcl"""
+    from core import registry
+    return tuple(registry.flow_disciplines())
+
+
+DISCIPLINES = _disciplines()
 
 
 # ── identity / data ─────────────────────────────────────────────────────────

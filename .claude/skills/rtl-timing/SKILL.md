@@ -5,6 +5,15 @@ description: Find which RTL chains make a CBflow block's critical paths, module 
 
 # RTL timing triage (open-source CBflow)
 
+> **Run rule (highest priority, user 2026-12-06).** Every tool run — timing, synthesis, lint,
+> CDC, simulation, floorplan, signoff, including temporary / scratch / exploratory / "quick
+> result" runs — is a CBflow run in the project workarea (`<project(workarea_path)>/<block>`):
+> its own `uc_<FLOW>_*.tcl` + `bin/cbflow workspace create --config …` + `bin/cbflow run all|stage`
+> (`run retrace` to rerun), xterms on. Skill scripts only plan, write user configs, read reports
+> and decide; they never launch a tool themselves (no `cbflow-oss exec`, no direct yosys /
+> OpenROAD / OpenSTA / verilator / magic / opencdc calls). If a needed analysis has no flow or
+> node yet, stop and propose adding it to the flow (cmd-manager / flow-manager, user approval).
+
 You find the RTL behind the critical paths and fix them in the RTL; the script does
 the synthesis / buffering / timing / grouping. Read [reference.md](reference.md)
 (how to read the report, artefacts, the fix catalogue) first.
@@ -21,20 +30,49 @@ the synthesis / buffering / timing / grouping. Read [reference.md](reference.md)
 - Margins the user wants (over-constrained clock, uncertainty) are an RTL budget:
   budget = period / (1 + f) - uncertainty. Use it as the goal for step 3.
 
-## 2. Analyse (an analysis run in the workarea, not a CBflow flow)
+## 2. Analyse — CBflow runs only (run rule above)
+Each analysis round is two CBflow runs in the block's workarea. `$R runs` only writes their
+user configs; you launch them:
 ```bash
-$R run <block> --phase <P>                                   # RTL of the block's SYNTH run
-$R run <block> --phase <P+1> --synth-run <a SYNTH run of the block> \
-   --filelist inputs/<p>/<b>/<P+1>/<b>.f --sdc inputs/<p>/<b>/<P+1>/<b>.func.sdc --tag <P+1>_r1   # new RTL
+$R runs <block> --phase <P> --tag <t>        # base: <workarea>/<block>/uc_SYNTH_yosys_<P>.tcl
+#   new RTL: --filelist inputs/<p>/<b>/<P+1>/<b>.f --sdc inputs/<p>/<b>/<P+1>/<b>.func.sdc
+#   options: --synth-uc / --synth-run (base config), --lib-tag, --scenario, --max-fanout
+cd <workarea>/<block> && bin/cbflow workspace create --config uc_SYNTH_yosys_<P>_rtt_<t>.tcl
+cd <P>_run_SYNTH_<block>_rtt_<t> && bin/cbflow run all
+cd <workarea>/<block> && bin/cbflow workspace create --config uc_STA_<P>_rtt_<t>.tcl
+cd <P>_run_STA_<block>_rtt_<t> && bin/cbflow run bypass --stages extraction1 && bin/cbflow run all
+$R collect <STA run> [--scenario S] --report  # work dir <STA run>/rtt/<scenario>
 ```
-Work dir `<workarea>/<block>/timing/<tag>`: `report.txt`, `summary.rpt` (every
-violating endpoint), `worst.rpt`, `buffered.v`, `meta.json`. `$R report <work>`
-re-prints; `$R path <work> --from <cell> --to <cell>` shows one path cell by cell.
+(`runs` prints these lines with full paths; a rerun of an existing round is
+`bin/cbflow run retrace --from <first stage>` in its run.)
+- SYNTH `uc_SYNTH_yosys_<P>_rtt_<t>.tcl`: the block's SYNTH config with
+  `synth(oss,synth,flatten) false` (module hierarchy kept; slang `--keep-hierarchy`), run
+  `rtt_<t>`, release `<P>_SYNTH_rtt_<t>`.
+- STA `uc_STA_<P>_rtt_<t>.tcl`: that release, `sta(oss,allow_no_spef) true`,
+  `sta(oss,sta,ideal_buffering) true` with `sta(oss,tool,timing) "openroad"` (OpenROAD
+  `repair_design` without placement, `sta(oss,ideal_buffering,max_fanout)` 16, dont-use =
+  `dont_use` + `dont_use_pnr`, ideal clocks), one setup scenario (first of `mmmc(place)`).
+  Each scenario writes `summary.rpt` (every violating endpoint), `worst.rpt` (worst path per
+  endpoint, fanout field) and `buffered.v` to its reports dir.
+- `collect` links those into a work dir with `meta.json` (WNS / TNS from the scenario QoR, area
+  from the SYNTH run); `$R report <work>` re-prints, `$R path <work> --from <glob> [--to] [--through]`
+  shows worst-per-endpoint paths cell by cell, `$R compare <A> <B>` compares rounds.
+- Failures: `global/utils/commands/log_triage.py --run <run>`. `$R run` (it launched yosys /
+  OpenROAD itself) is disabled.
+- Buffering without placement leaves very high fanout nets (async reset, register-file read
+  selects) partly unbuffered: they show as `unbuffered fanout` artefacts (often the whole
+  async-reset recovery group); read the data families below them. Placed numbers come from
+  FP + PNR runs.
 
 ## 3. Fix loop (one round = one RTL change set)
 1. Take the worst family that is not flagged as an artefact. Read its module
    segments: the module with most of the delay holds the chain; the start / end
    flop names say which signals.
+   **If the chain is inside an IP** (soft RTL from the pool / a vendor, or a hard macro's
+   timing): never edit the IP. Fix around it — register its inputs / outputs in the design's
+   own RTL, use a documented parameter (pipeline depth, fall-through), or pick another pool IP
+   (openip). A change inside the IP needs the user's approval, one file per approval, as a
+   design-local override (`ips[].overrides`; spec2rtl "IP — soft and hard").
 2. Open that RTL and find the combinational chain; pick the fix from the catalogue
    in reference.md (register a decision, compute earlier and register, move a check
    one stage earlier, carry-save + add later, prefix adder with kept levels, drop a
@@ -47,7 +85,8 @@ re-prints; `$R path <work> --from <cell> --to <cell>` shows one path cell by cel
    directed in fast and slow memory modes, peripheral testbenches, system tests),
    equivalence for pure restructurings (SAT for adders, random vectors for
    multipliers). A test that checks exact cycles is the spec: match it, or ask.
-5. `$R run ... --tag <P>_r<n>` and `$R compare <previous> <new>`.
+5. A new round (`$R runs ... --tag <P>_r<n>`, the four cbflow commands, `$R collect`) and
+   `$R compare <previous work dir> <new work dir>`.
 Stop when what is left is flagged as artefact (unbuffered fanout) or within the
 budget; then run the real flow (SYNTH -> FP -> PNR placement) for placed numbers.
 

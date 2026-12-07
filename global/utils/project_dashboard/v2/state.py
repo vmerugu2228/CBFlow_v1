@@ -23,7 +23,7 @@ from core import registry, release_exits
 
 # Left-to-right order of the discipline macros: the spec-to-GDS direction
 # releases travel (presentation only); a discipline not listed goes last.
-FLOW_DIRECTION = ['RTL', 'DV', 'DFT', 'PD']
+FLOW_DIRECTION = ['AD', 'AL', 'RTL', 'DV', 'DFT', 'PD']
 RUN_STATES = ('RUNNING', 'SUBMITTED', 'QUEUED')
 
 

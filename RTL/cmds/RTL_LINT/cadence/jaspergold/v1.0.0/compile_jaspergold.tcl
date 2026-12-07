@@ -28,4 +28,4 @@ flow_proc emit_compile_script {
 }
 
 flow_proc compile_run { emit_compile_script }
-compile_run
+flow_exec_all          ;# runs every registered flow_proc (compile_run ...) in order

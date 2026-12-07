@@ -4,12 +4,14 @@
 #
 # Sourced by every cbflow-* launcher in global/bin/ and every discipline
 # launcher <disc>/bin/cbflow-<disc>. Sets:
-#   CBFLOW_ROOT        — repo root (parent of global/, PD/, DFT/, DV/, RTL/)
+#   CBFLOW_ROOT        — repo root (parent of global/, PD/, DFT/, DV/, RTL/, AD/, AL/)
 #   CBFLOW_GLOBAL_DIR  — <root>/global
 #   CBFLOW_CORE_DIR    — <root>/PD  (PD discipline root)
 #   CBFLOW_DFT_DIR     — <root>/DFT (only if directory exists)
 #   CBFLOW_DV_DIR      — <root>/DV  (only if directory exists)
 #   CBFLOW_RTL_DIR     — <root>/RTL (only if directory exists)
+#   CBFLOW_AD_DIR      — <root>/AD  (analog design; only if directory exists)
+#   CBFLOW_AL_DIR      — <root>/AL  (analog layout; only if directory exists)
 #
 # Works from either invocation home (global/bin/ or <disc>/bin/) and survives
 # any symlink chain.
@@ -51,6 +53,8 @@ _cbflow_resolve_paths() {
     [[ -d "$CBFLOW_ROOT/DFT" ]] && CBFLOW_DFT_DIR="$CBFLOW_ROOT/DFT"
     [[ -d "$CBFLOW_ROOT/DV"  ]] && CBFLOW_DV_DIR="$CBFLOW_ROOT/DV"
     [[ -d "$CBFLOW_ROOT/RTL" ]] && CBFLOW_RTL_DIR="$CBFLOW_ROOT/RTL"
+    [[ -d "$CBFLOW_ROOT/AD"  ]] && CBFLOW_AD_DIR="$CBFLOW_ROOT/AD"
+    [[ -d "$CBFLOW_ROOT/AL"  ]] && CBFLOW_AL_DIR="$CBFLOW_ROOT/AL"
 
     # Config schema versions. Every config tree in the repo is on v1.0.0.
     # Previously each individual caller (Python + TCL) had its own default
@@ -71,6 +75,8 @@ _cbflow_resolve_paths() {
     [[ -n "${CBFLOW_DFT_DIR:-}" ]] && export CBFLOW_DFT_DIR
     [[ -n "${CBFLOW_DV_DIR:-}"  ]] && export CBFLOW_DV_DIR
     [[ -n "${CBFLOW_RTL_DIR:-}" ]] && export CBFLOW_RTL_DIR
+    [[ -n "${CBFLOW_AD_DIR:-}"  ]] && export CBFLOW_AD_DIR
+    [[ -n "${CBFLOW_AL_DIR:-}"  ]] && export CBFLOW_AL_DIR
     # Explicit success — otherwise the function returns the exit status
     # of the last conditional, which is 1 when the corresponding
     # discipline directory doesn't exist. Under `set -euo pipefail` in

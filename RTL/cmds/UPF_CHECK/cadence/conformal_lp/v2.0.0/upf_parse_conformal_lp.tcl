@@ -28,4 +28,4 @@ flow_proc emit_upf_parse_script {
 }
 
 flow_proc upf_parse_run { emit_upf_parse_script }
-upf_parse_run
+flow_exec_all          ;# runs every registered flow_proc (upf_parse_run ...) in order

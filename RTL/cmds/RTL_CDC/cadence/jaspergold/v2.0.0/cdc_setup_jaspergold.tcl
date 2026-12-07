@@ -28,4 +28,4 @@ flow_proc emit_cdc_setup_script {
 }
 
 flow_proc cdc_setup_run { emit_cdc_setup_script }
-cdc_setup_run
+flow_exec_all          ;# runs every registered flow_proc (cdc_setup_run ...) in order

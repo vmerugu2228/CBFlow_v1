@@ -70,6 +70,12 @@ def save_json(path, obj):
 
 def oss(ctx, cmd, timeout=3600):
     """Run a bash command line in the tool container; (rc, output)."""
+    # run rule (user, 2026-12-06): EDA tool runs are CBflow runs in the workarea, never launched
+    # from a skill script (python generators / pdftotext stay here)
+    if re.search(r'\b(yosys|verilator|slang|sv2v|iverilog|sby|openroad|sta|magic|netgen|klayout|opencdc)\b',
+                 re.sub(r'\S*/', '', cmd)):
+        die('EDA tool runs are CBflow runs only (run rule): use the RTL_SPEC / RTL_LINT / TB_SETUP runs '
+            'of the workarea (reverse-engineering SKILL.md)')
     env = dict(os.environ)
     mounts = sorted({ROOT} | set(ctx['mounts']))
     env['CBFLOW_OSS_MOUNTS'] = ':'.join(mounts)

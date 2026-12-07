@@ -49,6 +49,8 @@ SCAN_ROOTS = (
     'DFT/cmds', 'DFT/utils', 'DFT/bin',
     'DV/cmds', 'DV/utils', 'DV/bin',
     'RTL/cmds', 'RTL/utils', 'RTL/bin',
+    'AD/cmds', 'AD/utils', 'AD/bin',
+    'AL/cmds', 'AL/utils', 'AL/bin',
 )
 CODE_EXT = {'.py': 'py', '.tcl': 'tcl', '.sh': 'sh', '.html': 'html', '.js': 'js'}
 SKIP_DIR_NAMES = {'config', 'test_suite', 'docs', 'doc', '__pycache__', 'node_modules', '.git'}
@@ -343,7 +345,7 @@ STRIPPERS = {'py': strip_python, 'tcl': strip_tcl, 'sh': strip_sh,
 Q = r'''["']'''
 LIT = r'[A-Za-z_][A-Za-z0-9_]*?'
 STAGEVAR = r'(?:stage|stage_name|STAGE_NAME|stage_type|STAGE|stg|st|s)'
-DISC = r'(?:PD|DFT|DV|RTL)'
+DISC = r'(?:PD|DFT|DV|RTL|AD|AL)'
 
 
 def _exit_names(root):

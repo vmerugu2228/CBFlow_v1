@@ -47,7 +47,11 @@
                      "single_unit": {"type": "boolean"}}
     },
     "depends": {"type": "array", "items": {"type": "object", "required": ["family"]}},
-    "provides": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["name", "top", "summary"]}},
+    "provides": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["name", "top", "summary"],
+      "properties": {"qual": {"type": "object", "properties": {
+        "lvs_ref_top": {"type": "string", "description": "hard IP: top subckt of the LVS reference when it is not the cell"},
+        "lvs_refs": {"type": "array", "items": {"type": "string"},
+                     "description": "hard IP: LVS reference files (IP-relative; SPICE, or gate-level Verilog .v read with readnet verilog), replacing the spice / cdl views"}}}}}},
     "silicon": {"type": "object", "required": ["tier"]},
     "maturity": {"type": "string"},
     "generated": {"type": "object"},

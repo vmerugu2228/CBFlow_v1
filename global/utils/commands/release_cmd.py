@@ -25,6 +25,7 @@ from logging_config import configure_logging, get_logger
 import sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import sys as _sys; _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.paths import get_cbflow_core_dir
+from core import registry
 
 logger = configure_logging('cbflow.release')
 
@@ -224,7 +225,7 @@ def scan_versioned_components() -> dict:
     components = {}
     root = _framework_root()
     trees = [(Path(get_cbflow_core_dir()), '')] + \
-        [(root / d, f'{d}.') for d in ('DFT', 'DV', 'RTL') if (root / d).is_dir()] + \
+        [(root / d, f'{d}.') for d in registry.flow_disciplines() if d != 'PD' and (root / d).is_dir()] + \
         [(root / 'global', 'global.')]
     for tree, prefix in trees:
         for name, info in _scan_tree(tree, root).items():

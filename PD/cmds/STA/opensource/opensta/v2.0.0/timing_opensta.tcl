@@ -4,6 +4,8 @@
 # OpenSTA timing for one MMMC scenario (::SCENARIO / ::LIB_SET / ::RC_CORNER /
 # ::SDC_FILE / ::SPEF_FILE from the timing subnode handler): netlist + libs
 # (+ child timing models) + SDC + SPEF, setup/hold/DRV reports and QoR.
+# sta(oss,sta,ideal_buffering): unplaced netlist buffered by OpenROAD
+# repair_design first (binary sta(oss,tool,timing) "openroad"; rtl-timing skill).
 # ═══════════════════════════════════════════════════════════════════════════════
 
 set run_dir $::env(CBFLOW_RUN_DIR)
@@ -36,8 +38,33 @@ flow_proc load_design {
     if {$_mode ni {flat hier}} { error "sta(oss,sta,mode) must be flat or hier, got '$_mode'" }
     set _flat [expr {$_mode eq "flat" && [llength $blocks] > 0}]
     set _desc [expr {$_flat ? [hier_descendants $design_name] : {}}]
+    # sta(oss,sta,ideal_buffering): an unplaced netlist (no SPEF) buffered by
+    # OpenROAD repair_design before timing — the timing binary must be openroad
+    # (sta(oss,tool,timing)), which links the netlist against the LEFs.
+    set _ib [is_true [oss_get sta oss,sta,ideal_buffering]]
+    if {$_ib} {
+        if {![is_true [oss_get sta oss,allow_no_spef]]} {
+            error "sta(oss,sta,ideal_buffering) true needs sta(oss,allow_no_spef) true (it times an unplaced netlist)"
+        }
+        if {[info commands repair_design] eq ""} {
+            error "sta(oss,sta,ideal_buffering) true needs OpenROAD (repair_design): set sta(oss,tool,timing) \"openroad\" (now '[oss_get sta oss,tool,timing]')"
+        }
+        read_lef [oss_ms "[oss_track],lef_tech"]
+        # track cells + every hard-macro category of the tag (memory / analog /
+        # ip / io: masters for the link; no timing model unless the tag has one)
+        foreach _l [oss_cell_lefs] { read_lef $_l }
+        if {!$_flat} { foreach _b $blocks { read_lef [dict get [hier_block_views $_b] lef] } }
+    }
     foreach _l [oss_lib_set_files $::LIB_SET] { read_liberty $_l }
     foreach _l [oss_memory_libs $::LIB_SET] { read_liberty $_l }
+    foreach _l [oss_hard_macro_libs $::LIB_SET] { read_liberty $_l }
+    # analog / ip / io macros without liberty: black boxes (OpenSTA warns
+    # "module not found, creating black box") — no timing arcs through them,
+    # their pins are neither startpoints nor endpoints unless the SDC says so
+    set _bb [oss_hard_macro_untimed]
+    if {[llength $_bb]} {
+        handle_warning "hard macros of categories {$_bb} have no liberty in the library tag: timed as black boxes (no arcs through [join [lmap _c $_bb {oss_hard_macro_cells $_c}] { }])"
+    }
     if {[oss_has_memories]} {
         handle_warning "memory macros timed at [dict get [oss_get tech memory,lib_set_map] $::LIB_SET] (scenario lib set $::LIB_SET; tech(memory,lib_set_map)) — PVT mismatch"
     }
@@ -52,7 +79,12 @@ flow_proc load_design {
     read_verilog $_nl
     link_design $design_name
     read_sdc $::SDC_FILE
-    set_propagated_clock [all_clocks]
+    # ideal buffering: no CTS on an unplaced netlist — clocks stay ideal
+    if {[is_true [oss_get sta oss,sta,ideal_buffering]]} {
+        handle_info "ideal buffering: clocks ideal (no clock tree)"
+    } else {
+        set_propagated_clock [all_clocks]
+    }
     if {$::SPEF_FILE ne "" && [file exists $::SPEF_FILE]} {
         read_spef $::SPEF_FILE
     } elseif {[is_true [oss_get sta oss,allow_no_spef]]} {
@@ -70,6 +102,36 @@ flow_proc load_design {
             read_spef -path [get_full_name $_c] $::tech($_k)
             handle_info "flat STA: [get_full_name $_c] <- [file tail $::tech($_k)]"
         }
+    }
+}
+
+# Ideal buffering (sta(oss,sta,ideal_buffering), unplaced netlist only): fanout
+# limit sta(oss,ideal_buffering,max_fanout), don't-use cells = union of
+# tech(<track>,<key>) over sta(oss,ideal_buffering,dont_use_keys), OpenROAD
+# repair_design without wire length (no placement). Writes to the scenario
+# reports: summary.rpt (every violating endpoint, worst path each), worst.rpt
+# (worst path per endpoint with fanout) and buffered.v (the buffered netlist) —
+# read by the rtl-timing skill (rtt.py collect).
+flow_proc ideal_buffering {
+    if {[is_true [oss_get sta oss,sta,ideal_buffering]]} {
+        if {$::SPEF_FILE ne "" && [file exists $::SPEF_FILE]} {
+            error "sta(oss,sta,ideal_buffering) is for an unplaced netlist, but $::SPEF_FILE exists — bypass extraction or turn ideal buffering off"
+        }
+        set _du {}
+        foreach _k [oss_get sta oss,ideal_buffering,dont_use_keys] {
+            foreach _c [oss_trk $_k] { if {$_c ni $_du} { lappend _du $_c } }
+        }
+        set_dont_use $_du
+        set_max_fanout [oss_get sta oss,ideal_buffering,max_fanout] [current_design]
+        repair_design -max_wire_length 0
+        handle_info "ideal buffering: repair_design (max fanout [oss_get sta oss,ideal_buffering,max_fanout], [llength $_du] dont-use patterns)"
+        file mkdir $::SCEN_REPORTS
+        report_checks -path_delay max -group_path_count [oss_get sta oss,ideal_buffering,summary_paths] \
+            -endpoint_path_count 1 -format summary -slack_max 0 > "$::SCEN_REPORTS/summary.rpt"
+        report_checks -path_delay max -group_path_count [oss_get sta oss,ideal_buffering,worst_paths] \
+            -endpoint_path_count 1 -unique_paths_to_endpoint -fields {fanout} -digits 2 > "$::SCEN_REPORTS/worst.rpt"
+        write_verilog "$::SCEN_REPORTS/buffered.v"
+        puts "IDEAL_BUFFERING $::SCENARIO: wns_setup=[sta::worst_slack -max] tns_setup=[sta::total_negative_slack -max]"
     }
 }
 

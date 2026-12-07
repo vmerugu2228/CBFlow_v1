@@ -1,0 +1,70 @@
+# opensky_riscv2_top (P0) lint / CDC waivers; pool IP lint findings are third-party (not counted).
+# rule / file globs (+ optional message regex); reason, owner, expires (YYYY-MM-DD) mandatory;
+# every waiver needs the user's approval.
+# RTL_CDC groups A-D approved by vmerugu on 2026-12-06 (opencdc on the flat design_sv2v.v: file '*';
+# each group is selected by the instance path in the finding message).
+waivers:
+# RTL_LINT, approved by vmerugu on 2026-12-06: the tc_clk.sv design copy (ips[].overrides of
+# tech_cells_generic) keeps the upstream file name and its 8 tc_clk_* modules.
+- rule: 'module-filename'
+  file: '*/rtl/tc_clk.sv'
+  reason: 'IP file override keeps the upstream tech_cells_generic file name and module layout (8 tc_clk_* modules in tc_clk.sv)'
+  owner: vmerugu
+  expires: '2027-03-06'
+- rule: 'DECLFILENAME'
+  file: '*/rtl/tc_clk.sv'
+  reason: 'IP file override keeps the upstream tech_cells_generic file name and module layout (8 tc_clk_* modules in tc_clk.sv)'
+  owner: vmerugu
+  expires: '2027-03-06'
+# opencdc path-traversal limit (10000 paths per register, not configurable), approved by vmerugu
+# on 2026-12-06 after the structural completeness check, now the RTL_CDC node cdc_complete1:
+# every flop's clock signature from the flat CDC netlist, every crossing enumerated (fan-in /
+# fan-out cones, data + reset pins), all covered by A-D or a rstgen reset synchroniser; an
+# uncovered crossing is an unwaivable CDC-STRUCT error. Evidence: cdc_complete1/reports/
+# completeness.rpt (released with CDC_SIGNOFF as reports/completeness.rpt): 204 crossings, 0 uncovered.
+- rule: 'CDC010'
+  file: '*'
+  message: 'Path traversal truncated'
+  reason: 'opencdc tool limit (10000 paths per register); structural completeness proven by the RTL_CDC cdc_complete1 node (work/RTL_CDC/cdc_complete1/reports/completeness.rpt, released as reports/completeness.rpt): 204 crossings, all covered by groups A-D / rstgen synchronisers, 0 uncovered'
+  owner: vmerugu
+  expires: '2027-03-06'
+- rule: 'CDC-INCOMPLETE'
+  file: '*'
+  message: 'analysis_status incomplete'
+  reason: 'incomplete only through the CDC010 path-traversal truncation; completeness proven by the cdc_complete1 node (reports/completeness.rpt, 0 uncovered CDC-STRUCT)'
+  owner: vmerugu
+  expires: '2027-03-06'
+# A: OpenTitan aon_timer (u_pbus.u_wdt) between clk and the RC oscillator clock (rcosc_dout) — the
+#    IP's own prim_reg_cdc register handshake and its interrupt / reset 2-flop syncs (u_rst.u_wdt_sync,
+#    u_intr_sync); proven in Earl Grey silicon, structure not recognised by opencdc.
+- rule: 'CDC0*'
+  file: '*'
+  message: 'u_pbus\.u_wdt|rcosc|u_wdt_sync|u_intr_sync'
+  reason: 'CDC group A: aon_timer (OpenTitan, unmodified IP) prim_reg_cdc handshake + 2-flop interrupt / reset syncs clk <-> rcosc; upstream-verified, opencdc does not recognise the handshake'
+  owner: vmerugu
+  expires: '2027-03-06'
+# C: JTAG TAP TDO driven on the falling edge of tck (tck_n): same clock, opposite edge (listed before
+#    B so the tck <-> tck_n findings carry this reason).
+- rule: 'CDC0*'
+  file: '*'
+  message: 'tck_n'
+  reason: 'CDC group C: riscv-dbg dmi_jtag_tap TDO on the falling edge of tck (tck_n); same clock, opposite edge, not a domain crossing'
+  owner: vmerugu
+  expires: '2027-03-06'
+# B: PULP riscv-dbg dmi_jtag cdc_2phase request / response handshake tck <-> clk, into the debug
+#    module CSRs / FIFO and its reset controller.
+- rule: 'CDC0*'
+  file: '*'
+  message: 'u_dtm|i_dmi_cdc|u_dm\.|\btck\b'
+  reason: 'CDC group B: riscv-dbg (unmodified IP) dmi_cdc cdc_2phase handshake tck <-> clk incl. the debug module CSRs / FIFO and reset sync; upstream-verified (OpenTitan, Basilisk silicon)'
+  owner: vmerugu
+  expires: '2027-03-06'
+# D: common_cells clk_mux_glitch_free / clk_int_div in u_clkgen: their reset nets seen as clock
+#    domains by opencdc, and the quasi-static sysctrl clock select / divider value into the IPs' own
+#    synchronisers (by design).
+- rule: 'CDC0*'
+  file: '*'
+  message: 'u_clkgen\.'
+  reason: 'CDC group D: common_cells clk_mux_glitch_free / clk_int_div (unmodified IP) internal syncs; rst_ni pseudo-domains in opencdc and the quasi-static sysctrl clock select / divider value into the IP synchronisers by design'
+  owner: vmerugu
+  expires: '2027-03-06'

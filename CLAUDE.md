@@ -1,12 +1,14 @@
 # CBflow Multi-Discipline Design Automation Framework
 
 ## What is CBflow
-CBflow v2.0.0 is a multi-discipline design automation framework. It coordinates 33 flows across four disciplines — Physical Design (PD, 12 flows), Design-For-Test (DFT, 7 flows after the 2026-11-03 pass split), RTL Design Verification (DV, 9 flows), and RTL design-side quality (RTL, 5 flows) — through a Python-native RACE DAG execution engine, SQLite status tracking, web GUI dashboard, and per-scenario MMMC parallelism.
+CBflow v2.0.0 is a multi-discipline design automation framework. It coordinates 43 flows across six disciplines — Physical Design (PD, 12 flows), Design-For-Test (DFT, 7 flows after the 2026-11-03 pass split), RTL Design Verification (DV, 9 flows), RTL design-side quality (RTL, 5 flows), Analog Design (AD, 5 flows) and Analog Layout (AL, 5 flows; both added 2026-12-02) — through a Python-native RACE DAG execution engine, SQLite status tracking, web GUI dashboard, and per-scenario MMMC parallelism.
 
 ## Supported Flows
 - **PD**  — SYNTH, PNR, SYNTH_PNR, FP, FCFP, STA, LEC, CLP, PV, EMIR, POPT, ECO
 - **DFT** — DFT_INSERT_PASS1 (Core: MBIST+BSCAN), DFT_INSERT_PASS2 (Top: TDR/DFT-Signals/SRI), DFT_INSERT_PASS3 (EDT+OCC), SCAN_INSERT, ATPG, GLS_FUNC, GLS_SCAN_MBIST
 - **DV**  — SPEC_RAMP, PLANNING, TB_SETUP, M1_EXEC, M2_EXEC, M3_EXEC, M4_EXEC, ECO_EXEC, DV_SIGNOFF
+- **AD**  — AD_SPEC (cace: analog spec -> CACE datasheet), AD_SCHEMATIC (xschem / Virtuoso), AD_SIM (ngspice + CACE PVT / MC / Spectre), AD_PEX_SIM (post-layout CACE), AD_MODEL (behavioural Verilog, iverilog / AMS)
+- **AL**  — AL_GEN (glayout / ALIGN / PCell), AL_LAYOUT (Magic / Virtuoso -> GDS), AL_PV (KLayout + Magic DRC, Netgen LVS / Pegasus), AL_PEX (Magic RC / Quantus), AL_ABSTRACT (LEF + GDS + CDL + model -> library tag analog category)
 - **RTL** — RTL_SPEC (open-source rtlcheck), RTL_LINT (Spyglass / Jaspergold HAL / verilator), RTL_CDC (Spyglass CDC / Jaspergold CDC / opencdc), RTL_RDC (Spyglass RDC / Jaspergold RDC), UPF_CHECK (VC-LP / Conformal LP / rtlcheck)
 
 PD flows support dual tools (Synopsys: FC/PT/Formality/ICV/RedHawk + Cadence: Innovus/Genus/Tempus/Conformal/Voltus/Calibre) plus an **open-source** vendor on sky130 (`opensource`: yosys SYNTH/LEC, OpenROAD FP/PNR, OpenSTA STA, KLayout/Magic+Netgen PV — see "Open-Source Flow" below). DFT + DV scaffolds ship with node_configs; discipline-specific tool handlers extend from there. RTL ships with real Spyglass command emission for RTL_LINT; CDC/RDC/UPF_CHECK Synopsys handlers are scaffolded.
@@ -82,12 +84,16 @@ CBflow_clone/                             $CBFLOW_ROOT
 │   │   ├── flow_config.tcl               DV mandatory_vars + node_config dispatch
 │   │   └── node_configs/                 SPEC_RAMP, PLANNING, TB_SETUP, M1-M4_EXEC, ECO_EXEC, DV_SIGNOFF
 │   └── cmds/<FLOW>/                      DV tool handlers (skeleton)
-└── RTL/                                  $CBFLOW_RTL_DIR
-    ├── bin/cbflow-rtl                    RTL launcher (skeleton — extension point)
-    ├── config/flow/v1.0.0/
-    │   ├── flow_config.tcl               RTL mandatory_vars + node_config dispatch
-    │   └── node_configs/                 RTL_LINT, RTL_CDC, RTL_RDC, UPF_CHECK (+ per-tool overlays)
-    └── cmds/<FLOW>/<vendor>/<tool>/v1.0.0/  RTL handlers (Spyglass, Jaspergold, VC-LP, Conformal LP)
+├── RTL/                                  $CBFLOW_RTL_DIR
+│   ├── bin/cbflow-rtl                    RTL launcher (skeleton — extension point)
+│   ├── config/flow/v1.0.0/
+│   │   ├── flow_config.tcl               RTL mandatory_vars + node_config dispatch
+│   │   └── node_configs/                 RTL_LINT, RTL_CDC, RTL_RDC, UPF_CHECK (+ per-tool overlays)
+│   └── cmds/<FLOW>/<vendor>/<tool>/v1.0.0/  RTL handlers (Spyglass, Jaspergold, VC-LP, Conformal LP)
+├── AD/                                   $CBFLOW_AD_DIR — Analog Design (same shape: bin/cbflow-ad, config/flow,
+│                                         node_configs AD_*, cmds opensource {cace,xschem,ngspice,iverilog} + cadence)
+└── AL/                                   $CBFLOW_AL_DIR — Analog Layout (bin/cbflow-al, node_configs AL_*,
+                                          cmds opensource {glayout,magic} + cadence {pcell,virtuoso,pegasus,quantus,abstract})
 ```
 
 ## Kickoff — Environment Setup
@@ -101,6 +107,8 @@ CBFLOW_GLOBAL_DIR   Auto: $CBFLOW_ROOT/global    (cross-domain config layer — 
 CBFLOW_DFT_DIR      Auto: $CBFLOW_ROOT/DFT       (exported only if directory exists)
 CBFLOW_DV_DIR       Auto: $CBFLOW_ROOT/DV        (exported only if directory exists)
 CBFLOW_RTL_DIR      Auto: $CBFLOW_ROOT/RTL       (exported only if directory exists)
+CBFLOW_AD_DIR       Auto: $CBFLOW_ROOT/AD        (analog design; exported only if directory exists)
+CBFLOW_AL_DIR       Auto: $CBFLOW_ROOT/AL        (analog layout; exported only if directory exists)
 ```
 
 `CBFLOW_ROOT` is the anchor, NOT `CBFLOW_GLOBAL_DIR`. `global/` is a subordinate of the root, alongside every discipline directory. `bin/cbflow --version` from anywhere shows the resolved chain.
@@ -203,12 +211,14 @@ project_init → project → team → tech → flow → node_common → node_too
 - `<FLOW>_<tool>_config.tcl` — tool-specific: app settings, compile/place/cts/route options, required_inputs
 
 ### Exit Checklist System
-- **25 milestones across 4 disciplines** (+ the STA_SIGNOFF checklist):
+- **32 milestones across 6 disciplines** (+ the STA_SIGNOFF checklist):
   - **PD (6)**: FP_EXIT, PLACE_EXIT, CTS_EXIT, PRO_EXIT, BTO, MTO
   - **DFT (6)**: CORE_DFT_EXIT (Pass1 MBIST+BSCAN), TOP_DFT_EXIT (Pass2 TDR/SRI), EDT_OCC_EXIT (Pass3), SCAN_INSERT_EXIT, ATPG_PREPD_EXIT, ATPG_POSTPD_EXIT
   - **DV (9)**: SPEC_RAMP_EXIT, PLANNING_EXIT, TB_SETUP_EXIT, M1_EXIT, M2_EXIT, M3_EXIT, M4_EXIT, ECO_EXEC_EXIT, DV_SIGNOFF_EXIT
   - **RTL (4)**: SPEC_EXIT, LINT_SIGNOFF, CDC_SIGNOFF, UPF_SIGNOFF (RDC_SIGNOFF not claimed — no open-source RDC tool)
-- Each milestone config declares `set milestone_info(discipline) "PD"|"DFT"|"DV"|"RTL"`; the CLI's `--discipline <X>` flag filters by owner.
+  - **AD (4)**: AD_SPEC_EXIT, SCHEMATIC_SIGNOFF (pre-layout specs met), ANALOG_SIGNOFF (post-layout specs met), MODEL_EXIT
+  - **AL (3)**: LAYOUT_EXIT (DRC + LVS clean), PEX_EXIT, ABSTRACT_EXIT (macro released for PD)
+- Each milestone config declares `set milestone_info(discipline) "PD"|"DFT"|"DV"|"RTL"|"AD"|"AL"`; the CLI's `--discipline <X>` flag filters by owner.
 - 182 PD library checks across 9 categories (timing, placement, clock, power, routing, physical, SI, manufacturing, eco_flow). DFT/DV milestones use mandatory_files + per-flow metric checks. RTL flows use violations_final.csv as the structured check carrier.
 - **Phase-aware**: phases are **project-defined** via `set project(phases) {...}` in `global/config/project/<proj>/v1.0.0/<proj>_config.tcl`. Bumblebee uses LC1-LC5; other projects use P0-P3 or any custom scheme. Checks activate progressively as the project's declared phases advance.
 - Check IDs: TMG-001, PLC-001, CLK-001, PWR-001, RTG-001, PHY-001, SI-001, MFG-001
@@ -216,7 +226,7 @@ project_init → project → team → tech → flow → node_common → node_too
 - Scripts: global/utils/validation/v1.0.0/checks/
 - `STA_SIGNOFF` checklist (`global/config/exit/v1.0.0/STA_SIGNOFF_config.tcl`, checks STA_0001…STA_0015 incl. STA_0014 unannotated / STA_0015 partially annotated nets) publishes with every STA run
 - Publish runs the milestone checklist (NA for checks with no data); SmartGrid waives FAIL rows (`waiver_config.tcl`: max 90 days, no BTO/MTO waivers)
-- CLI: `cbflow flow checklist {list, list-checks, generate, status, sign-off, add-check, remove-check, waiver} [--discipline PD|DFT|DV|RTL]`
+- CLI: `cbflow flow checklist {list, list-checks, generate, status, sign-off, add-check, remove-check, waiver} [--discipline PD|DFT|DV|RTL|AD|AL]`
 - Auto-detects milestone/phase/project from run directory
 
 ## CBflow Commands
@@ -234,7 +244,8 @@ Note: workarea path enforced from `project(workarea_path)` in project_config
 cbflow run all                    # Execute complete flow
 cbflow run status --details       # Check progress
 cbflow run summary                # Detailed summary (stages, failures, QoR, checklist, releases) → <design>.summary
-cbflow run retrace --from cts1    # Re-run from stage
+cbflow run monitor                # Live xterm: each node's launch / digest (QoR, errors red, warnings yellow) until the final node, then summary; --here
+cbflow run retrace --from cts1    # Re-run from stage (+ its dependency-graph downstream; bypassed downstream stays bypassed)
 cbflow run add-node --node place2 --type place --dep place1
 cbflow run create-branch --branch timing_fix --from cts1
 cbflow run release --tag PLACE_EXIT
@@ -253,7 +264,10 @@ Layout `<project(release,path)>/<phase>/<block>/<FLOW>/<tag>`; phase = the run's
 `project(phase_exits)`; global order `MILESTONE_ORDER` (release_config.tcl). Gates (no bypass flag):
 release time `::CBFlow::Release::check_exit_order` (earlier exits of the phase need RELEASE_COMPLETE;
 skipped in test mode / signoff flows) and publish time (earlier exits must be on SmartGrid).
-`cbflow run release` flags: `--tag --name --dry-run --from-run --node --clone-from --publish --no-publish --override`;
+`cbflow run release` flags: `--tag --name --dry-run --from-run --node --clone-from --to-phase --publish --no-publish --override`;
+`--from-run <run> --to-phase <P>` releases that run's own release into phase P (new version, RELEASED_FROM, paths into the
+source phase rewritten — other releases it refers to must be promoted first; access / locks / P's exit order apply): runs
+of a phase read only that phase's releases, so e.g. the RTL team promotes P1 SPEC_EXIT / LINT_SIGNOFF to P2 for the P2 backend;
 publishing is opt-in (`--publish`). Signoff flows (STA/PV/LEC) read only their exit's release:
 `<flow>(release,exit_from)` names the exit input, `<flow>(release,exit_exempt_inputs)` (LEC `{netlist_golden}`)
 lists exceptions; from_run / explicit paths / other tags are refused. Doc: `PD/docs/02-user-guide/exit-release-guide.md`.
@@ -360,7 +374,7 @@ cbflow run db-manage --check                                  # Session count vs
   `synth(oss,clock_gating,enable|min_ffs)` with `tech(<trk>,icg_cell|icg_scan_cell)`, `project(vt_flavors)` →
   `oss_vt_dont_use` / `oss_pnr_dont_use`, `synthesis_memory.rpt`; SRAM macros kept (`tech(memory,lib_set_map|
   power_pins|ground_pins)`, `leaf_mem` PDN with met5 pins, LVS black boxes).
-- FP: `fp(oss,fp,die_area|core_utilization)`, `fp(oss,macro,placement)` (""/row/explicit),
+- FP: `fp(oss,fp,die_area|core_utilization)`, `fp(oss,macro,placement)` (""/row/place_macro file — the floorplan writes `outputs/macro_placement.tcl` with `-exact`),
   `fp(oss,pins,constraints)` (per-group port regions), `fp(oss,probe,enable)` (probe1: quick GPL+GRT
   congestion estimate, nothing saved; floorplan skill `.claude/skills/floorplan/`),
   `fp(oss,macro,blockage_sides)` (after tapcell, clipped to rows minus endcaps), `fp(oss,pins,region)`;

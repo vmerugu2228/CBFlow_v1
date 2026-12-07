@@ -1809,7 +1809,7 @@ def _framework_roots() -> list:
     """
     roots = []
     for env_var in ('CBFLOW_ROOT', 'CBFLOW_CORE_DIR', 'CBFLOW_GLOBAL_DIR',
-                    'CBFLOW_DFT_DIR', 'CBFLOW_DV_DIR'):
+                    'CBFLOW_DFT_DIR', 'CBFLOW_DV_DIR', 'CBFLOW_RTL_DIR', 'CBFLOW_AD_DIR', 'CBFLOW_AL_DIR'):
         v = os.environ.get(env_var, '').strip()
         if v:
             try:

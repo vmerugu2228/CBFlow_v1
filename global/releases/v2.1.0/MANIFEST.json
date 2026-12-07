@@ -227,7 +227,8 @@
       "path": "PD/cmds/SYNTH/opensource/yosys",
       "link": "components/cmds_SYNTH_opensource_yosys",
       "hash": "3fc503bf645dc17e",
-      "frozen": true
+      "frozen": false,
+      "was_frozen": true
     },
     "cmds.SYNTH.cadence.genus": {
       "version": "v2.0.0",
@@ -542,7 +543,8 @@
       "path": "DV/cmds/TB_SETUP/opensource/verilator",
       "link": "components/cmds_TB_SETUP_opensource_verilator",
       "hash": "909102ac1285b9a2",
-      "frozen": true
+      "frozen": false,
+      "was_frozen": true
     },
     "cmds.TB_SETUP.generic.review": {
       "version": "v2.0.0",
@@ -626,7 +628,8 @@
       "path": "RTL/cmds/RTL_CDC/opensource/opencdc",
       "link": "components/cmds_RTL_CDC_opensource_opencdc",
       "hash": "35796e41169ec92d",
-      "frozen": true
+      "frozen": false,
+      "was_frozen": true
     },
     "cmds.RTL_CDC.cadence.jaspergold": {
       "version": "v2.0.0",
@@ -661,7 +664,8 @@
       "path": "RTL/cmds/RTL_LINT/opensource/verilator",
       "link": "components/cmds_RTL_LINT_opensource_verilator",
       "hash": "7af50d325b49590c",
-      "frozen": true
+      "frozen": false,
+      "was_frozen": true
     },
     "cmds.RTL_LINT.cadence.jaspergold": {
       "version": "v2.0.0",
@@ -682,7 +686,8 @@
       "path": "RTL/cmds/UPF_CHECK/opensource/rtlcheck",
       "link": "components/cmds_UPF_CHECK_opensource_rtlcheck",
       "hash": "98a383aa3c8e5190",
-      "frozen": true
+      "frozen": false,
+      "was_frozen": true
     },
     "cmds.UPF_CHECK.cadence.conformal_lp": {
       "version": "v2.0.0",
@@ -696,7 +701,8 @@
       "path": "RTL/cmds/RTL_SPEC/opensource/rtlcheck",
       "link": "components/cmds_RTL_SPEC_opensource_rtlcheck",
       "hash": "0b095c8be31dee3b",
-      "frozen": true
+      "frozen": false,
+      "was_frozen": true
     },
     "global.config.flow": {
       "version": "v1.0.0",
@@ -825,5 +831,9 @@
       "frozen": false
     }
   },
-  "frozen_scope": "cmds.RTL_SPEC.opensource.rtlcheck,cmds.RTL_LINT.opensource.verilator,cmds.RTL_CDC.opensource.opencdc,cmds.UPF_CHECK.opensource.rtlcheck,cmds.SYNTH.opensource.yosys,cmds.TB_SETUP.opensource.verilator"
+  "frozen_scope": "cmds.RTL_SPEC.opensource.rtlcheck,cmds.RTL_LINT.opensource.verilator,cmds.RTL_CDC.opensource.opencdc,cmds.UPF_CHECK.opensource.rtlcheck,cmds.SYNTH.opensource.yosys,cmds.TB_SETUP.opensource.verilator",
+  "unfrozen": {
+    "date": "2026-12-03",
+    "reason": "freezing switched off by the owner (flow(release,freeze) false)"
+  }
 }

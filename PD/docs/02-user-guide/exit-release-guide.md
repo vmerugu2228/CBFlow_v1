@@ -284,6 +284,7 @@ cbflow run release --from-run <run_dir> --clone-from BTO --tag MTO [--publish]
 | `--from-run <run_dir>` | Use the release a run already made (open-source flows release themselves in `release_data`); no repackaging |
 | `--node <release_node>` | With `--from-run`: which release node (default the flow's `release_data` node) |
 | `--clone-from <exit>` | With `--from-run` and `--tag`: copy that exit's release to `--tag` |
+| `--to-phase <P>` | With `--from-run`: release that run's own release into phase `P` as a new version (`RELEASED_FROM`); absolute paths into the source phase are rewritten, references to other source-phase releases map to their promoted copies (promote those first, else refused); access, locks and `P`'s exit order apply. Runs of a phase read only that phase's releases. |
 | `--publish` | Publish to SmartGrid. Starts the daemon if needed and fails on a publish error |
 | `--no-publish` | Skip publishing |
 | `--override` | Replace an existing SmartGrid entry for (project, block, phase, milestone) |

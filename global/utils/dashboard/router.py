@@ -21,6 +21,22 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import race_dashboard
+
+
+def _smartsoc_logo(height=34):
+    """SmartSoC logo <img> (core/branding.py, flow(brand,logo_web)); '' if unavailable"""
+    try:
+        import sys as _s
+        _u = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if _u not in _s.path:
+            _s.path.insert(0, _u)
+        from core import branding
+        # on the coloured banner: a white tile keeps the logo's dark text readable
+        return ('<span style="display:inline-flex;align-items:center;background:#fff;border-radius:8px;'
+                'padding:3px 10px;margin-right:12px;box-shadow:0 1px 3px rgba(0,0,0,.15)">'
+                + branding.logo_img(height) + '</span>')
+    except Exception:
+        return ''
 import registry
 import state_paths
 import run_dash_config
@@ -1252,7 +1268,7 @@ def _render_index(runs, discipline=None, project=''):
 <header class="banner">
   <div class="banner-left">
     <div class="logo-row">
-      <div class="logo">CBflow<span class="lite">Dashboard</span></div>
+      {_smartsoc_logo()}<div class="logo">CBflow<span class="lite">Dashboard</span></div>
       <span class="discipline-pill" title="This dashboard serves the {disc} discipline">{disc_label}</span>
       {project_pill_html}
       <span class="engine-pill" title="Python-native DAG execution engine">RACE engine</span>

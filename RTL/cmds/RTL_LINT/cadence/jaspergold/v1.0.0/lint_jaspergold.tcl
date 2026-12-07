@@ -28,4 +28,4 @@ flow_proc emit_lint_script {
 }
 
 flow_proc lint_run { emit_lint_script }
-lint_run
+flow_exec_all          ;# runs every registered flow_proc (lint_run ...) in order

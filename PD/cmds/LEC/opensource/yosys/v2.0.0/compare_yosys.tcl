@@ -55,6 +55,9 @@ flow_proc load_design {
     set _fh [open $_stub w]
     foreach _c [concat [oss_trk fillers] [oss_trk well_tap]] { puts $_fh "module $_c (); endmodule" }
     close $_fh
+    # analog / ip / io hard macros: black boxes from their models, supply pins
+    # as outputs (oss_hard_macro_lec_stubs; "" when the tag has none)
+    set _hms [oss_hard_macro_lec_stubs "$::WORK_DIR/hard_macro_stubs.v"]
     foreach {_tag _nl} [list gold [lec_netlist golden] gate [lec_netlist revised]] {
         foreach _l $_libs { yosys read_liberty -ignore_miss_func $_l }
         foreach _b $blocks {
@@ -62,6 +65,7 @@ flow_proc load_design {
         }
         # memory macros: blackboxes (interface from their timing lib)
         foreach _l [oss_memory_libs $_ls] { yosys read_liberty -lib $_l }
+        if {$_hms ne ""} { yosys read_verilog -lib $_hms }
         yosys read_verilog -lib $_stub
         yosys read_verilog $_nl
         yosys hierarchy -top $design_name

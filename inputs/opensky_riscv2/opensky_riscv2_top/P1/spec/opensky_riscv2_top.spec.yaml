@@ -1,0 +1,789 @@
+# =============================================================================
+# opensky_riscv2_top — block specification (CBflow spec schema v1), opensky_riscv2 phase P1
+# P1 = P0 + timing changes A (OBI cuts u_icut / u_dcut), B (Ibex BranchTargetALU), D (registered TL-UL
+# socket), approved by vmerugu 2026-12-06; round 2 (2026-12-07): E / F Ibex ALU compare + prefetch increment
+# (ips[u_core].overrides), G socket HRspPass = 0, H third OBI cut u_mcut; cycle costs in uarch.md section 13.
+# Derived from opensky_risc_top P3 (same source document and memory map; core Ibex, A extension dropped), rebuilt from
+# CBflow IP-pool IPs (user decisions 2026-12-03, see opensky_riscv2_top_questions.md).
+# IPs are instantiated and wrapped, never edited (ips[].overrides only with per-file approval).
+# =============================================================================
+spec_version: 1
+block: opensky_riscv2_top
+version: '0.1'
+vendor: smartsocs.com
+library: opensky_riscv2
+description: 'SR-E2: RV32IMC (+Zicsr, Zifencei, Zicntr, Zihpm; optional Zba / Zbb, Smepmp) microcontroller subsystem
+  built from CBflow IP-pool IPs: Ibex core (M / U modes, 8-region PMP, 2 debug triggers), RISC-V debug 0.13.2 (riscv_dbg
+  dm_top + dmi_jtag), OBI crossbar, TL-UL peripheral bus (OpenTitan GPIO, SPI host, I2C, AON watchdog on the RC-oscillator
+  clock), APB peripherals (16550 UART, PULP advanced timers with PWM), PULP CLINT, 16-source PLIC and Wishbone ITCM
+  loader (opensky_risc RTL), QSPI flash XIP (EF), 8 KB ITCM + 8 KB DTCM (sky130 1 KB SRAM macros), 4 KB boot ROM,
+  and analog hard IPs: power-on reset, 16 MHz RC oscillator and DLL (optional core clock). Same memory map as opensky_risc.
+  Hardened flat as one macro.'
+clocks:
+- name: clk_core
+  port: clk
+  period_ns: 25.0
+  uncertainty_ns: 0.25
+- name: clk_jtag
+  port: tck
+  period_ns: 100.0
+resets:
+- name: reset
+  port: reset
+  active: high
+  synchronous: true
+ports:
+- name: clk
+  dir: in
+  width: 1
+  desc: core clock (harness wb_clk_i / user_clock2)
+- name: reset
+  dir: in
+  width: 1
+  desc: synchronous active-high reset (harness wb_rst_i); ORed with the power-on reset
+- name: boot_sel
+  dir: in
+  width: 1
+  desc: 'strap: 0 = boot ROM jumps to QSPI XIP, 1 = to ITCM'
+- name: dbg_disable
+  dir: in
+  width: 1
+  desc: 'strap / fuse: 1 disables the JTAG DTM'
+- name: ext_irq
+  dir: in
+  width: 1
+  desc: spare external interrupt (PLIC source 16)
+- name: tck
+  dir: in
+  width: 1
+  desc: JTAG clock
+- name: tms
+  dir: in
+  width: 1
+- name: tdi
+  dir: in
+  width: 1
+- name: tdo
+  dir: out
+  width: 1
+- name: tdo_oe
+  dir: out
+  width: 1
+  desc: TDO driven (Shift-DR / Shift-IR)
+- name: uart_tx
+  dir: out
+  width: 1
+- name: uart_rx
+  dir: in
+  width: 1
+- name: spi_sck
+  dir: out
+  width: 1
+- name: spi_mosi
+  dir: out
+  width: 1
+- name: spi_miso
+  dir: in
+  width: 1
+- name: spi_csn
+  dir: out
+  width: 4
+  desc: 'chip selects, active low: [0] spi_host, [3:1] sysctrl SPI_CS (software)'
+- name: i2c_scl_i
+  dir: in
+  width: 1
+- name: i2c_scl_oe
+  dir: out
+  width: 1
+- name: i2c_sda_i
+  dir: in
+  width: 1
+- name: i2c_sda_oe
+  dir: out
+  width: 1
+- name: gpio_i
+  dir: in
+  width: 16
+- name: gpio_o
+  dir: out
+  width: 16
+- name: gpio_oe
+  dir: out
+  width: 16
+- name: gpio_pu
+  dir: out
+  width: 16
+  desc: pull-up enable per pin
+- name: gpio_pd
+  dir: out
+  width: 16
+  desc: pull-down enable per pin
+- name: qspi_sck
+  dir: out
+  width: 1
+- name: qspi_csn
+  dir: out
+  width: 1
+- name: qspi_io_i
+  dir: in
+  width: 4
+- name: qspi_io_o
+  dir: out
+  width: 4
+- name: qspi_io_oe
+  dir: out
+  width: 4
+- name: wbs_cyc_i
+  dir: in
+  width: 1
+- name: wbs_stb_i
+  dir: in
+  width: 1
+- name: wbs_we_i
+  dir: in
+  width: 1
+- name: wbs_sel_i
+  dir: in
+  width: 4
+- name: wbs_adr_i
+  dir: in
+  width: 32
+- name: wbs_dat_i
+  dir: in
+  width: 32
+- name: wbs_ack_o
+  dir: out
+  width: 1
+- name: wbs_dat_o
+  dir: out
+  width: 32
+interfaces: []
+io_timing:
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+power:
+  upf_version: '2.1'
+  domains:
+  - name: PD_SRE2
+    elements:
+    - .
+    supply:
+      power: VPWR
+      ground: VGND
+    switchable: false
+    states:
+      'ON': 1.8
+  - name: PD_ANA
+    elements:
+    - u_rst/u_por
+    - u_clkgen/u_rcosc
+    supply:
+      power: VDDA
+      ground: VSSA
+    switchable: false
+    states:
+      'ON': 3.3
+    desc: 3.3 V analog supply of the POR (vdd3v3) and the RC oscillator (avdd); their 1.8 V pins on VPWR
+memories:
+- inst: u_tcm.u_itcm_0
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: instruction TCM, words 0..255
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: 'data-side access: core load / store, Wishbone loader, debug system-bus access'
+  - name: p1
+    type: r
+    clock: clk
+    use: instruction fetch (IF)
+  mbist:
+    enable: false
+- inst: u_tcm.u_itcm_1
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: instruction TCM, words 256..511
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: 'data-side access: core load / store, Wishbone loader, debug system-bus access'
+  - name: p1
+    type: r
+    clock: clk
+    use: instruction fetch (IF)
+  mbist:
+    enable: false
+- inst: u_tcm.u_itcm_2
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: instruction TCM, words 512..767
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: 'data-side access: core load / store, Wishbone loader, debug system-bus access'
+  - name: p1
+    type: r
+    clock: clk
+    use: instruction fetch (IF)
+  mbist:
+    enable: false
+- inst: u_tcm.u_itcm_3
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: instruction TCM, words 768..1023
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: 'data-side access: core load / store, Wishbone loader, debug system-bus access'
+  - name: p1
+    type: r
+    clock: clk
+    use: instruction fetch (IF)
+  mbist:
+    enable: false
+- inst: u_tcm.u_itcm_4
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: instruction TCM, words 1024..1279
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: 'data-side access: core load / store, Wishbone loader, debug system-bus access'
+  - name: p1
+    type: r
+    clock: clk
+    use: instruction fetch (IF)
+  mbist:
+    enable: false
+- inst: u_tcm.u_itcm_5
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: instruction TCM, words 1280..1535
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: 'data-side access: core load / store, Wishbone loader, debug system-bus access'
+  - name: p1
+    type: r
+    clock: clk
+    use: instruction fetch (IF)
+  mbist:
+    enable: false
+- inst: u_tcm.u_itcm_6
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: instruction TCM, words 1536..1791
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: 'data-side access: core load / store, Wishbone loader, debug system-bus access'
+  - name: p1
+    type: r
+    clock: clk
+    use: instruction fetch (IF)
+  mbist:
+    enable: false
+- inst: u_tcm.u_itcm_7
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: instruction TCM, words 1792..2047
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: 'data-side access: core load / store, Wishbone loader, debug system-bus access'
+  - name: p1
+    type: r
+    clock: clk
+    use: instruction fetch (IF)
+  mbist:
+    enable: false
+- inst: u_tcm.u_dtcm_0
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: data TCM, words 0..255
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: core load / store (byte write mask), debug system-bus access
+  - name: p1
+    type: r
+    clock: clk
+    use: unused (csb1 tied high)
+  mbist:
+    enable: false
+- inst: u_tcm.u_dtcm_1
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: data TCM, words 256..511
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: core load / store (byte write mask), debug system-bus access
+  - name: p1
+    type: r
+    clock: clk
+    use: unused (csb1 tied high)
+  mbist:
+    enable: false
+- inst: u_tcm.u_dtcm_2
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: data TCM, words 512..767
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: core load / store (byte write mask), debug system-bus access
+  - name: p1
+    type: r
+    clock: clk
+    use: unused (csb1 tied high)
+  mbist:
+    enable: false
+- inst: u_tcm.u_dtcm_3
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: data TCM, words 768..1023
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: core load / store (byte write mask), debug system-bus access
+  - name: p1
+    type: r
+    clock: clk
+    use: unused (csb1 tied high)
+  mbist:
+    enable: false
+- inst: u_tcm.u_dtcm_4
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: data TCM, words 1024..1279
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: core load / store (byte write mask), debug system-bus access
+  - name: p1
+    type: r
+    clock: clk
+    use: unused (csb1 tied high)
+  mbist:
+    enable: false
+- inst: u_tcm.u_dtcm_5
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: data TCM, words 1280..1535
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: core load / store (byte write mask), debug system-bus access
+  - name: p1
+    type: r
+    clock: clk
+    use: unused (csb1 tied high)
+  mbist:
+    enable: false
+- inst: u_tcm.u_dtcm_6
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: data TCM, words 1536..1791
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: core load / store (byte write mask), debug system-bus access
+  - name: p1
+    type: r
+    clock: clk
+    use: unused (csb1 tied high)
+  mbist:
+    enable: false
+- inst: u_tcm.u_dtcm_7
+  macro: sky130_sram_1kbyte_1rw1r_32x256_8
+  desc: data TCM, words 1792..2047
+  depth: 256
+  width: 32
+  ports:
+  - name: p0
+    type: rw
+    clock: clk
+    use: core load / store (byte write mask), debug system-bus access
+  - name: p1
+    type: r
+    clock: clk
+    use: unused (csb1 tied high)
+  mbist:
+    enable: false
+rtl:
+  top: opensky_riscv2_top
+  language: systemverilog
+  sources:
+  - ../rtl/gen/sysctrl_regs_pkg.sv
+  - ../rtl/gen/sr_plic_regs_pkg.sv
+  - ../rtl/gen/sr_wbs_regs_pkg.sv
+  - ../rtl/osr2_pkg.sv
+  - ../rtl/prim_pkg.sv
+  - ../rtl/gen/sysctrl_regs.sv
+  - ../rtl/gen/sr_plic_regs.sv
+  - ../rtl/gen/sr_wbs_regs.sv
+  - ../rtl/prim_and2.sv
+  - ../rtl/prim_buf.sv
+  - ../rtl/prim_clock_buf.sv
+  - ../rtl/prim_clock_div.sv
+  - ../rtl/prim_clock_gating.sv
+  - ../rtl/prim_clock_inv.sv
+  - ../rtl/prim_clock_mux2.sv
+  - ../rtl/prim_flop.sv
+  - ../rtl/prim_flop_2sync.sv
+  - ../rtl/prim_flop_en.sv
+  - ../rtl/prim_xor2.sv
+  - ../rtl/prim_xnor2.sv
+  - ../rtl/prim_ram_1p.sv
+  - ../rtl/prim_ram_2p.sv
+  - ../rtl/prim_ram_1r1w.sv
+  - ../rtl/prim_rom.sv
+  - ../rtl/prim_usb_diff_rx.sv
+  - ../rtl/prim_pad_attr.sv
+  - ../rtl/prim_pad_wrapper.sv
+  - ../rtl/pulp_clock_gating.sv
+  - ../rtl/sysctrl.sv
+  - ../rtl/sr_plic.sv
+  - ../rtl/sr_wbs.sv
+  - ../rtl/sr_wb2apb.sv
+  - ../rtl/sr_bootrom.sv
+  - ../rtl/osr2_obi2apb.sv
+  - ../rtl/osr2_obi2reg.sv
+  - ../rtl/osr2_obi2ahb.sv
+  - ../rtl/osr2_tcm.sv
+  - ../rtl/osr2_periph.sv
+  - ../rtl/osr2_clkgen.sv
+  - ../rtl/osr2_rstctrl.sv
+  - ../rtl/osr2_ibex.sv
+  - ../rtl/opensky_riscv2_top.sv
+  defines:
+    ASSERTS_OFF: ''
+features:
+- id: F1
+  name: RV32I base
+  milestone: M1
+  priority: P1
+  desc: all RV32I instructions; x0 hardwired; forwarding; load-use stall
+  tests:
+  - arch_rv32i
+  - dir_hazards
+- id: F2
+  name: M extension
+  milestone: M1
+  priority: P1
+  desc: 'MUL / MULH* (Ibex RV32MFast: 3-4 cycles) / DIV / DIVU / REM / REMU (long division, 37 cycles), divide by
+    zero, overflow'
+  tests:
+  - arch_rv32m
+  - dir_muldiv
+- id: F4
+  name: C extension
+  milestone: M1
+  priority: P1
+  desc: 16-bit encodings, misaligned 32-bit fetch across the aligner
+  tests:
+  - arch_rv32c
+  - dir_rvc_align
+- id: F5
+  name: CSRs and traps
+  milestone: M1
+  priority: P1
+  desc: Zicsr, Zifencei, M / U modes, exceptions with mcause / mepc / mtval, mtvec vectored (Ibex), mret, misaligned
+    load / store split by the LSU
+  tests:
+  - arch_zicsr
+  - arch_privilege
+  - dir_traps
+- id: F6
+  name: PMP
+  milestone: M2
+  priority: P1
+  desc: 8 regions (Ibex PMPNumRegions = 8), TOR / NA4 / NAPOT, G = 0, lock, fetch + load / store checks, access
+    faults with mtval
+  tests:
+  - arch_pmp
+  - dir_pmp
+- id: F7
+  name: counters
+  milestone: M2
+  priority: P2
+  desc: 'mcycle / minstret 64-bit, 4 HPM counters (MHPMCounterNum = 4, 64-bit) on Ibex events, mcountinhibit; no
+    user-mode counters (Ibex: mcounteren hardwired 0, cycle / instret illegal in U-mode)'
+  tests:
+  - dir_counters
+- id: F8
+  name: memory map and bus
+  milestone: M1
+  priority: P1
+  desc: 'opensky_risc memory map: OBI crossbar (core instr / data, debug SBA, Wishbone loader) to ITCM / DTCM, boot
+    ROM, debug module, CLINT / PLIC / peripherals (register interface, APB) and QSPI XIP (OBI -> AHB-Lite glue);
+    bus error on unmapped addresses'
+  tests:
+  - dir_memmap
+  - sys_boot
+- id: F9
+  name: interrupts
+  milestone: M2
+  priority: P1
+  desc: CLINT msip / mtime / mtimecmp (pulp clint, rtc = clk_core / 2), PLIC 16 sources x 7 priorities (sr_plic),
+    threshold, claim / complete, MEI; watchdog bark also as NMI; latency per Ibex (bound set from the measured value)
+  tests:
+  - dir_clint
+  - dir_plic
+  - dir_irq_latency
+- id: F10
+  name: debug
+  milestone: M3
+  priority: P1
+  desc: 'JTAG DTM (dmi_jtag) + dm_top: halt / resume / step / reset-halt, abstract GPR + CSR access, program buffer,
+    system bus access, 2 triggers (DbgHwBreakNum = 2), ndmreset, dbg_disable'
+  tests:
+  - dir_debug_halt
+  - dir_debug_abstract
+  - dir_debug_sba
+  - dir_debug_trigger
+- id: F11
+  name: QSPI XIP
+  milestone: M2
+  priority: P1
+  desc: 'execute from flash at 0x8000_0000 (EF QSPI XIP controller: quad EBh reads, continuous mode, 16-line x 16-byte
+    cache, no controller registers); stores to the window fault'
+  tests:
+  - dir_qspi_xip
+  - sys_boot
+- id: F12
+  name: UART
+  milestone: M2
+  priority: P2
+  desc: '16550 UART (pulp apb_uart): full 16550 register map, FIFOs, baud divisor, interrupts'
+  tests:
+  - per_uart
+- id: F13
+  name: SPI master
+  milestone: M2
+  priority: P2
+  desc: 'OpenTitan spi_host (1 hardware chip select): modes 0 / 3, command segments (standard / dual / quad), FIFOs;
+    spi_csn[3:1] software chip selects from sysctrl SPI_CS'
+  tests:
+  - per_spi
+- id: F14
+  name: I2C master
+  milestone: M2
+  priority: P2
+  desc: 'OpenTitan i2c host: 100 / 400 kHz, start / stop / ack, clock stretching, FIFOs'
+  tests:
+  - per_i2c
+- id: F15
+  name: GPIO and pin-mux
+  milestone: M2
+  priority: P2
+  desc: '16 pins (OpenTitan gpio, low 16 of 32): direction, edge / level interrupts on every pin; pulls + PWM pin-mux
+    on pins 14 / 15 in sysctrl'
+  tests:
+  - per_gpio
+- id: F16
+  name: timers and PWM
+  milestone: M2
+  priority: P2
+  desc: 'PULP apb_adv_timer: 4 x 16-bit timers, prescaler, compare, 4 PWM channels each (2 routed to gpio 14 / 15)'
+  tests:
+  - per_timer
+- id: F17
+  name: watchdog
+  milestone: M2
+  priority: P2
+  desc: OpenTitan aon_timer watchdog (bark interrupt, bite = subsystem reset) + wake-up timer, clocked by the always-on
+    16 MHz RC oscillator; reset cause in sysctrl
+  tests:
+  - per_wdt
+- id: F18
+  name: Wishbone loader
+  milestone: M2
+  priority: P2
+  desc: 'Wishbone loader (opensky_risc sr_wbs): management SoC holds the core in reset, loads / reads the ITCM,
+    releases the core'
+  tests:
+  - dir_wb_loader
+- id: F19
+  name: optional extensions
+  milestone: M3
+  priority: P3
+  desc: 'Zba / Zbb (Ibex RV32B = RV32BBalanced) and Smepmp (Ibex PMP mseccfg) build parameters (default off): tested
+    in a separate build'
+  tests:
+  - arch_zba_zbb
+  - dir_smepmp
+- id: F20
+  name: power-on reset
+  milestone: M2
+  priority: P1
+  desc: simple_por porb_l ORed (active-high) with the reset port, synchronised; reset cause in sysctrl
+  tests:
+  - dir_por
+- id: F21
+  name: clock sources
+  milestone: M2
+  priority: P2
+  desc: core clock = external clk (default) or DLL output / N via a glitch-free mux (sysctrl); DLL div / trim /
+    enable in sysctrl; RC oscillator always on for the watchdog
+  tests:
+  - dir_clk_switch
+ips:
+- inst: u_core
+  ip: ibex_core
+  version: '>=2.1.0'
+  params:
+    PMPEnable: 1
+    PMPGranularity: 0
+    PMPNumRegions: 8
+    MHPMCounterNum: 4
+    MHPMCounterWidth: 64
+    RV32M: RV32MFast
+    RV32B: RV32BNone
+    DbgTriggerEn: 1
+    DbgHwBreakNum: 2
+    BranchTargetALU: 1
+    DmHaltAddr: 32'h00000800
+    DmExceptionAddr: 32'h00000808
+  overrides:
+  - file: rtl/rtl/ibex_alu.sv
+    with: ../rtl/ip_overrides/ibex/ibex_alu.sv
+    reason: 'P1 timing (uarch 13 change E): branch / SLT comparison without the ripple adder - carry-free
+      equality test and a parallel-prefix carry for the sum MSB; same function (formal equivalence:
+      RTL_LINT run p1_eqv formal1)'
+    approved_by: vmerugu
+    approved_on: '2026-12-07'
+  - file: rtl/rtl/ibex_prefetch_buffer.sv
+    with: ../rtl/ip_overrides/ibex/ibex_prefetch_buffer.sv
+    reason: 'P1 timing (uarch 13 change F): fetch_addr + 4 computed ahead of the branch mux (register-side
+      increment and a log-depth incrementer on addr_i), so the incrementer leaves the branch-redirect
+      path; same function and cycle behaviour (formal equivalence p1_eqv formal1, M1 cycle counts)'
+    approved_by: vmerugu
+    approved_on: '2026-12-07'
+- inst: u_dm
+  ip: dm_top
+  version: '>=0.10.1'
+  params:
+    NrHarts: 1
+    BusWidth: 32
+- inst: u_dtm
+  ip: dmi_jtag
+  version: '>=0.10.1'
+- inst: u_xbar
+  ip: obi_xbar
+  version: '>=0.1.7'
+- inst: u_icut
+  ip: pulp_obi
+  top: obi_cut
+  version: '>=0.1.7'
+  params:
+    BypassReq: 0
+    BypassRsp: 1
+- inst: u_dcut
+  ip: pulp_obi
+  top: obi_cut
+  version: '>=0.1.7'
+  params:
+    BypassReq: 0
+    BypassRsp: 1
+- inst: u_mcut
+  ip: pulp_obi
+  top: obi_cut
+  version: '>=0.1.7'
+  params:
+    BypassReq: 0
+    BypassRsp: 1
+- inst: u_tlhost
+  ip: tlul_adapter_host
+  version: '>=1.0.0'
+- inst: u_tlsock
+  ip: tlul_socket_1n
+  version: '>=1.0.0'
+  params:
+    N: 4
+    HRspPass: 0
+    DReqPass: 4'b0000
+    DRspPass: 4'b0000
+- inst: u_gpio
+  ip: ot_gpio
+  version: '>=1.0.0'
+- inst: u_spi
+  ip: ot_spi_host
+  version: '>=1.0.0'
+  params:
+    NumCS: 4
+- inst: u_i2c
+  ip: ot_i2c
+  version: '>=1.0.0'
+- inst: u_wdt
+  ip: ot_aon_timer
+  version: '>=1.0.0'
+- inst: u_apbdemux
+  ip: apb_demux
+  version: '>=0.2.4'
+- inst: u_uart
+  ip: apb_uart
+  version: '>=0.2.3'
+- inst: u_timer
+  ip: apb_adv_timer
+  version: '>=1.0.4'
+- inst: u_clint
+  ip: clint
+  version: '>=0.3.0'
+- inst: u_qspi
+  ip: ef_qspi_xip_ctrl_ahbl
+  version: '>=1.1.0'
+- inst: u_clkdiv
+  ip: common_cells
+  top: clk_int_div
+  version: '>=1.40'
+  overrides:
+  - family: tech_cells_generic
+    file: rtl/src/rtl/tc_clk.sv
+    with: ../rtl/tc_clk.sv
+    reason: sky130 binding of the generic tech cells (tc_clk_gating -> dlclkp ICG, tc_clk_mux2 -> mux2,
+      CDC pass-through of the ICG); the generic file is the behavioural model a target replaces
+    approved_by: vmerugu
+    approved_on: '2026-12-06'
+- inst: u_clkmux
+  ip: common_cells
+  top: clk_mux_glitch_free
+  version: '>=1.40'
+- inst: u_por
+  ip: simple_por
+- inst: u_rcosc
+  ip: rc_osc_16m
+- inst: u_dll
+  ip: digital_pll

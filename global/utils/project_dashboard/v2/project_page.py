@@ -15,6 +15,11 @@ _RESIZE = ('<script>addEventListener("message",function(e){if(e.origin===locatio
            'e.data.sgv2Height){document.getElementById("sgv2").style.height=e.data.sgv2Height+"px";}});</script>')
 
 
+def _logo():
+    from core import branding
+    return branding.logo_img(30, 'margin-right:10px')
+
+
 def render(project, classic_url):
     db = state_paths.tracker_db(project)
     info = tracker_db.get_project_info(db, project) or {}
@@ -35,7 +40,8 @@ def render(project, classic_url):
         router._SCRIPT_RELOAD_ON_FOCUS,
         '</head><body>',
         '<header class="bar">',
-        router._brand_html(project, 'SmartGrid').replace('</div>', pill + '</div>', 1),
+        router._brand_html(project, 'SmartGrid').replace('<div class="brand">', '<div class="brand">' + _logo(), 1)
+        .replace('</div>', pill + '</div>', 1),
         '  <nav class="crumbs">',
         f'    <strong>{html.escape(project)}</strong>',
         '  </nav>',

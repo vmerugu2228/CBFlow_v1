@@ -115,6 +115,15 @@ def copy_version(base, frm, to):
     return dst
 
 
+def freeze_on():
+    """flow(release,freeze) of flow_registry.tcl: true = released versions are frozen"""
+    reg = os.path.join(ROOT, 'global', 'config', 'flow', 'v1.0.0', 'flow_registry.tcl')
+    m = re.search(r'^set flow\(release,freeze\)\s+(\S+)', open(reg).read(), re.M)
+    if not m:
+        die(f'flow(release,freeze) not set in {reg}')
+    return m.group(1).strip('"') in ('true', '1', 'yes')
+
+
 def cmd_edit(a):
     disk = rc().scan_versioned_components()
     comp, rel_in = a.component, ''
@@ -137,6 +146,11 @@ def cmd_edit(a):
     if (comp, top) not in rel and not locked:
         target = os.path.join(base, top, rel_in)
         print(f'{comp} {top} is not in any release — edit in place: {os.path.relpath(target, ROOT)}')
+        return 0
+    if not freeze_on() and not locked:
+        target = os.path.join(base, top, rel_in)
+        print(f'{comp} {top} is released, but freezing is off (flow(release,freeze) false) — edit in place: '
+              f'{os.path.relpath(target, ROOT)} (shows as drift until the next release)')
         return 0
     nxt = bump(top)
     while os.path.exists(os.path.join(base, nxt)):
@@ -173,7 +187,8 @@ def cmd_cut(a):
         top = newest(base)
         if top != a.version and not os.path.exists(os.path.join(base, a.version)):
             plan.append((name, base, top))
-    print(f'release {a.version}: freeze {len(plan)} component(s) as {a.version} '
+    frz = freeze_on()
+    print(f'release {a.version}: {"freeze" if frz else "copy (freezing off)"} {len(plan)} component(s) as {a.version} '
           f'({a.components}); the rest are captured at their newest version')
     for name, base, top in plan[:8]:
         print(f'  {name:46s} {top} -> {a.version}')
@@ -211,7 +226,7 @@ def cmd_cut(a):
     m = manifest(a.version)
     frozen = []
     for name, c in m['components'].items():
-        c['frozen'] = name in sel and c['version'] == a.version
+        c['frozen'] = frz and name in sel and c['version'] == a.version
         if c['frozen']:
             frozen.append(name)
     m['frozen_scope'] = a.components
@@ -220,7 +235,8 @@ def cmd_cut(a):
     for name in frozen:
         vd = rc().resolve_component_path(m['components'][name]['path']) / a.version
         rc()._lock_version(str(vd), a.version)
-    rc()._lock_version(os.path.join(REL, a.version), a.version)
+    if frz:
+        rc()._lock_version(os.path.join(REL, a.version), a.version)
     print(f'release {a.version}: {len(m["components"])} components; {len(frozen)} frozen read-only at {a.version}; '
           f'{len(m["components"]) - len(frozen)} captured unfrozen. Pin a project: flowm.py pin --project <p> '
           f'--release {a.version} (or kickoff spec cbflow_release).')
@@ -359,7 +375,8 @@ def cmd_watch(a):
     print(f'{a.project} runs {pin} (created {created[:10]}); newer releases: {", ".join(newer) or "none"}')
     for v in newer:
         print(f'  {v}: {manifest(v).get("description", "")}')
-    trees = [d for d in ('PD/cmds', 'PD/config/flow', 'DFT/cmds', 'DV/cmds', 'RTL/cmds', 'global/utils',
+    trees = [d for d in ('PD/cmds', 'PD/config/flow', 'DFT/cmds', 'DV/cmds', 'RTL/cmds', 'AD/cmds', 'AL/cmds',
+                         'AD/config/flow', 'AL/config/flow', 'global/utils',
                          'global/config/flow', 'global/config/exit') if os.path.exists(os.path.join(ROOT, d))]
     r = subprocess.run(['git', 'log', '--oneline', f'--since={created}', '--'] + trees, cwd=ROOT,
                        capture_output=True, text=True)

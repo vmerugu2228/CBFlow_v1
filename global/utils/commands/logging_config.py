@@ -137,9 +137,16 @@ def print_logo():
     """Print CBflow ASCII logo with project context to stderr."""
     import sys
     import os
-    sys.stderr.write(CBFLOW_LOGO)
-
     w = sys.stderr.write
+    if not os.environ.get('CBFLOW_BANNER_SHOWN'):    # the launcher has not shown the SmartSoC banner
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            from core import branding
+            branding.banner(force=True)
+        except Exception:
+            w(CBFLOW_LOGO)
+    w('  ╔═════════════════════════════════════════════════════╗\n')
+    w('  ║  CBflow — SmartSoC CAD                              ║\n')
 
     # Add project context if in a run directory
     env_file = os.path.join(os.getcwd(), '.run.cbflow.env')

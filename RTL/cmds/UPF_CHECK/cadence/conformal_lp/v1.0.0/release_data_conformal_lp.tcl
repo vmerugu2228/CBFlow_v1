@@ -22,4 +22,4 @@ flow_proc release_run {
     handle_info "  Release dir: $release_dir (conformal_lp scaffold — real staging TBD)"
 }
 
-release_run
+flow_exec_all          ;# runs every registered flow_proc (release_run ...) in order

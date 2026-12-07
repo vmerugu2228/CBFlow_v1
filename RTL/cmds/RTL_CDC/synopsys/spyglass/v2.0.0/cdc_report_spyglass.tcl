@@ -40,4 +40,4 @@ flow_proc cdc_report_run {
     emit_cdc_report_script
 }
 
-cdc_report_run
+flow_exec_all          ;# runs every registered flow_proc (cdc_report_run ...) in order

@@ -51,3 +51,5 @@ set discipline_folders(PD)  {}
 set discipline_folders(DFT) {dft_inserted_design icl pdl mbist bscan tsdb spec scan}
 set discipline_folders(DV)  {}
 set discipline_folders(RTL) {clean_rtl validated}
+set discipline_folders(AD) {}
+set discipline_folders(AL) {}

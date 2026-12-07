@@ -347,8 +347,9 @@ def t5_2():
         assert cfg.get('milestone_info', {}).get('name') == ms, f"{ms} name mismatch"
         # Every milestone must declare its owning discipline post-refactor.
         disc = cfg.get('milestone_info', {}).get('discipline', '').upper()
-        assert disc in ('PD', 'DFT', 'DV'), (
-            f"{ms}: milestone_info(discipline) must be PD/DFT/DV, got {disc!r}")
+        from core import registry
+        assert disc in registry.flow_disciplines(), (
+            f"{ms}: milestone_info(discipline) must be one of flow(disciplines), got {disc!r}")
 
 @test("Library checks present (checks/*.tcl)")
 def t5_3():

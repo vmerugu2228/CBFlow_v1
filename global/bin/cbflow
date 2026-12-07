@@ -35,12 +35,10 @@ unset _SCRIPT_HOME _real _dir _HELPER _cand
 # Discipline roots: PD lives at $CBFLOW_CORE_DIR; sibling DFT/ and DV/ (when
 # they exist) host per-discipline cmd handlers, node_configs, and docs. The
 # framework checks each discipline root when resolving cmds/<FLOW>/… paths.
-if [[ -d "$CBFLOW_ROOT/DFT" ]]; then
-    export CBFLOW_DFT_DIR="$CBFLOW_ROOT/DFT"
-fi
-if [[ -d "$CBFLOW_ROOT/DV" ]]; then
-    export CBFLOW_DV_DIR="$CBFLOW_ROOT/DV"
-fi
+for _d in DFT DV RTL AD AL; do
+    [[ -d "$CBFLOW_ROOT/$_d" ]] && export "CBFLOW_${_d}_DIR=$CBFLOW_ROOT/$_d"
+done
+unset _d
 
 # Source environment if available
 [[ -f "$CBFLOW_CORE_DIR/config/cbflow.env" ]] && source "$CBFLOW_CORE_DIR/config/cbflow.env"
@@ -191,6 +189,7 @@ Run Commands (run from within a run directory):
                                               Rewire a node (--reset restores)
   cbflow run interactive --node place1        Interactive tool session on a node
   cbflow run summary                          Detailed run summary (+ <design>.summary)
+  cbflow run monitor                          Live monitor xterm until the final node, then summary
   cbflow run lsf-status                       Show LSF job queue status
   cbflow run clean --confirm                  Delete work + logs
   cbflow run release --tag PLACE_EXIT         Milestone-gated release (from workspace)
@@ -238,7 +237,7 @@ Test Suite (static config validation + end-to-end flow execution):
 
 Run Dashboard Daemon (one daemon per user per discipline; registered runs share it):
   cbflow run dashboard start                  Start PD daemon (background; port 9000+uid%300)
-  cbflow run dashboard start --discipline DFT Discipline daemon (DFT 9300, DV 9600, RTL 9900 +uid%300)
+  cbflow run dashboard start --discipline DFT Discipline daemon (DFT 9300, DV 9600, RTL 9900, AD 10200, AL 10500 +uid%300)
   cbflow run dashboard start --project <p>    Project-scoped daemon (PD port 20000+hash%1000)
   cbflow run dashboard start --foreground     Run in foreground (debug)
   cbflow run dashboard stop|restart|status    Lifecycle
@@ -291,7 +290,7 @@ SmartGenie Server (multi-user enterprise):
 
 Flow Commands (work from any directory):
   cbflow flow types                           List all flow types, grouped by discipline
-  cbflow flow types --domain DFT              Show flows for one discipline (PD | DFT | DV | RTL)
+  cbflow flow types --domain DFT              Show flows for one discipline (PD | DFT | DV | RTL | AD | AL)
   cbflow flow info --flow PNR                 Show PNR tool, stages, vendor
   cbflow flow stages --flow SYNTH             Show SYNTH stage list
   cbflow flow check                           Verify CBFlow installation
@@ -325,6 +324,8 @@ Discipline-specific Launchers (own their subcommands, fall through to cbflow oth
   \$CBFLOW_ROOT/DFT/bin/cbflow-dft  (extension point — no DFT-specific commands yet)
   \$CBFLOW_ROOT/DV/bin/cbflow-dv    (extension point — no DV-specific commands yet)
   \$CBFLOW_ROOT/RTL/bin/cbflow-rtl  (extension point — no RTL-specific commands yet)
+  \$CBFLOW_ROOT/AD/bin/cbflow-ad    (analog design — extension point)
+  \$CBFLOW_ROOT/AL/bin/cbflow-al    (analog layout — extension point)
 
   Typing \`cbflow flow library-manager …\` from anywhere auto-dispatches
   to PD/bin/cbflow-pd. Users can also invoke the discipline launcher
@@ -349,14 +350,16 @@ Environment:
   CBFLOW_ROOT        The umbrella install root — DO EXPORT to kick off flows.
                      Every other CBFLOW_* var below is auto-derived from this.
                      If exported, must contain: global/, PD/, and optionally
-                     DFT/, DV/ and RTL/ as siblings.
+                     DFT/, DV/, RTL/, AD/ and AL/ as siblings.
   CBFLOW_CORE_DIR    Auto: \$CBFLOW_ROOT/PD (physical design discipline)
   CBFLOW_GLOBAL_DIR  Auto: \$CBFLOW_ROOT/global (cross-domain config layer —
                      tech_config, project identity, mmmc, flow_registry).
-                     Sourced FIRST in the cascade; PD/DFT/DV/RTL overlay on top.
+                     Sourced FIRST in the cascade; the discipline overlays on top.
   CBFLOW_DFT_DIR     Auto: \$CBFLOW_ROOT/DFT (design-for-test discipline)
   CBFLOW_DV_DIR      Auto: \$CBFLOW_ROOT/DV  (RTL design verification)
   CBFLOW_RTL_DIR     Auto: \$CBFLOW_ROOT/RTL (RTL design-side quality)
+  CBFLOW_AD_DIR      Auto: \$CBFLOW_ROOT/AD  (analog design)
+  CBFLOW_AL_DIR      Auto: \$CBFLOW_ROOT/AL  (analog layout)
 
   Note: CBFLOW_ROOT is the anchor, not CBFLOW_GLOBAL_DIR.
   global/ is a subordinate of the root, alongside every discipline directory.
@@ -369,6 +372,7 @@ Installation Layout:
   DFT/config/                DFT-specific configs + node_configs
   DV/config/                 DV-specific configs + node_configs
   RTL/config/                RTL-specific configs + node_configs
+  AD/config/, AL/config/     Analog design / layout configs + node_configs
 
 EOF
 }
@@ -382,13 +386,36 @@ show_version() {
     [[ -n "${CBFLOW_DFT_DIR:-}" ]] && echo "  DFT (CBFLOW_DFT_DIR):             $CBFLOW_DFT_DIR"
     [[ -n "${CBFLOW_DV_DIR:-}"  ]] && echo "  DV  (CBFLOW_DV_DIR):              $CBFLOW_DV_DIR"
     [[ -n "${CBFLOW_RTL_DIR:-}" ]] && echo "  RTL (CBFLOW_RTL_DIR):             $CBFLOW_RTL_DIR"
+    [[ -n "${CBFLOW_AD_DIR:-}"  ]] && echo "  AD  (CBFLOW_AD_DIR):              $CBFLOW_AD_DIR"
+    [[ -n "${CBFLOW_AL_DIR:-}"  ]] && echo "  AL  (CBFLOW_AL_DIR):              $CBFLOW_AL_DIR"
     echo ""
 }
 
 # Main command dispatcher
+# SmartSoC branding (core/branding.py): the banner once per command and the
+# splash before a GUI / dashboard opens — only for a person at a terminal
+cbflow_brand() {   # banner | splash "<what>"
+    [ -t 2 ] || return 0
+    PYTHONPATH="$CBFLOW_GLOBAL_DIR/utils${PYTHONPATH:+:$PYTHONPATH}" \
+        python3 -m core.branding "$1" ${2:+--what "$2"} || true
+}
+
 main() {
     local cmd="${1:-help}"
     shift || true
+
+    if [ -z "${CBFLOW_BANNER_SHOWN:-}" ] && [ -z "${CBFLOW_NO_BANNER:-}" ]; then
+        cbflow_brand banner
+        export CBFLOW_BANNER_SHOWN=1
+    fi
+    case "$cmd ${1:-} ${2:-}" in
+        "run gui"*)                                     cbflow_brand splash "the run dashboard" ;;
+        "run dashboard start"*|"run dashboard open"*)   cbflow_brand splash "the run dashboard" ;;
+        "dashboard start"*|"dashboard open"*)           cbflow_brand splash "the run dashboard" ;;
+        "smartgrid start"*|"smartgrid restart"*|"smartgrid open"*|\
+        "project-dashboard start"*|"project-dashboard restart"*|"project-dashboard open"*)
+                                                        cbflow_brand splash "SmartGrid" ;;
+    esac
 
     case "$cmd" in
         # Workspace commands

@@ -19,6 +19,8 @@ def handle(handler, project, path, query):
     if path in ('/v2', '/v2/', '/v2/index.html', '/v2/flow', '/v2/flow/'):
         with open(_PAGE, encoding='utf-8') as fh:
             page = fh.read().replace('__PROJECT__', project)
+        from core import branding
+        page = page.replace('__LOGO__', branding.logo_data_uri())
         handler._send(200, 'text/html; charset=utf-8', page)
         return True
     if path == '/v2/api/state':

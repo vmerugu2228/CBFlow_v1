@@ -92,6 +92,236 @@ proc oss_memory_cells {} {
     }
     return [lsort -unique $_out]
 }
+
+# ── Hard macros (library tag categories memory / analog / ip / io) ──────────
+# Every category's macros are read, placed, merged into the GDS, black-boxed
+# in LVS / LEC and carried by the deliverables the way the memory macros are.
+# Memory keeps its own keys (tech(memory,power_pins|ground_pins|lib_set_map));
+# the other categories connect their supply pins through a per-cell map
+#   tech(<cat>,pin_map,<cell>) {<pin> <class> ...}
+# class power / ground = the design's primary supplies (UPF scope domain),
+# any other class (e.g. power_3v3) = a net of project(pdn,extra_supplies).
+# A category without macros has an empty tech(lef,<cat>) (or none at all):
+# a memory-only tag gives exactly the memory lists.
+proc oss_hard_macro_categories {} { return {memory analog ip io} }
+proc oss_hard_macro_has {cat} {
+    return [expr {[info exists ::tech(lef,$cat)] && [llength $::tech(lef,$cat)] > 0}]
+}
+# tech(<kind>,<cat>) over the categories that have macros (memory first);
+# cats "" = every category
+proc oss_hard_macro_files {kind {cats ""}} {
+    if {$cats eq ""} { set cats [oss_hard_macro_categories] }
+    set _out {}
+    foreach _c $cats {
+        if {$_c eq "memory"} { lappend _out {*}[oss_memory_files $kind]; continue }
+        if {![oss_hard_macro_has $_c]} continue
+        if {![info exists ::tech($kind,$_c)] || [llength $::tech($kind,$_c)] == 0} {
+            error "tech($kind,$_c) empty but the library tag has $_c LEFs — re-run library-manager add --category $_c"
+        }
+        lappend _out {*}$::tech($kind,$_c)
+    }
+    return $_out
+}
+# Macro cell names of a category (MACRO statements of its LEFs)
+proc oss_hard_macro_cells {cat} {
+    if {$cat eq "memory"} { return [oss_memory_cells] }
+    set _out {}
+    foreach _l [oss_hard_macro_files lef $cat] {
+        set _fh [open $_l]; set _t [read $_fh]; close $_fh
+        foreach {_ _m} [regexp -all -inline -line {^\s*MACRO\s+(\S+)} $_t] { lappend _out $_m }
+    }
+    return [lsort -unique $_out]
+}
+# Category of a hard-macro master: the category whose LEFs declare it; a
+# master no category declares (e.g. listed only in tech(<track>,lef)) is a
+# memory macro, as before the categories were generalised.
+proc oss_hard_macro_cat {cell} {
+    global oss_hm_cat
+    if {![info exists oss_hm_cat]} {
+        set oss_hm_cat [dict create]
+        foreach _c [lreverse [oss_hard_macro_categories]] {
+            foreach _m [oss_hard_macro_cells $_c] { dict set oss_hm_cat $_m $_c }
+        }
+    }
+    return [expr {[dict exists $oss_hm_cat $cell] ? [dict get $oss_hm_cat $cell] : "memory"}]
+}
+# Hard-macro instances of the loaded design (block masters that are not
+# hierarchy children) of the given categories ("" = every category — the
+# same set oss_memory_insts returns).
+proc oss_hard_macro_insts {blocks {cats ""}} {
+    set _out {}
+    foreach _i [oss_memory_insts $blocks] {
+        if {$cats eq "" || [oss_hard_macro_cat [[[[ord::get_db_block] findInst $_i] getMaster] getName]] in $cats} {
+            lappend _out $_i
+        }
+    }
+    return $_out
+}
+# Timing libs of the non-memory categories for a lib set: a category with
+# tech(<cat>,lib_set_map) {<lib set> <corner> ...} reads tech(lib,<corner>,
+# timing,<cat>); a category without one has no liberty — its macros are
+# black boxes for OpenSTA / OpenROAD (no timing arcs through them).
+proc oss_hard_macro_libs {lib_set} {
+    set _out {}
+    foreach _c [oss_hard_macro_categories] {
+        if {$_c eq "memory" || ![oss_hard_macro_has $_c] || ![info exists ::tech($_c,lib_set_map)]} continue
+        set _map $::tech($_c,lib_set_map)
+        if {![dict exists $_map $lib_set]} { error "tech($_c,lib_set_map) has no entry for lib set '$lib_set'" }
+        set _k "lib,[dict get $_map $lib_set],timing,$_c"
+        if {![info exists ::tech($_k)] || [llength $::tech($_k)] == 0} { error "tech($_k) empty (tech($_c,lib_set_map): $lib_set)" }
+        lappend _out {*}$::tech($_k)
+    }
+    return $_out
+}
+# Non-memory categories with macros but no timing model (black boxes)
+proc oss_hard_macro_untimed {} {
+    set _out {}
+    foreach _c [oss_hard_macro_categories] {
+        if {$_c ne "memory" && [oss_hard_macro_has $_c] && ![info exists ::tech($_c,lib_set_map)]} { lappend _out $_c }
+    }
+    return $_out
+}
+# project(pdn,extra_supplies) {<net> <class> ...}: supplies beyond the scope
+# domain's primary pair that only hard-macro pins use (e.g. VDDA power_3v3
+# VSSA ground_3v3). Optional: absent or {} = none.
+proc oss_extra_supplies {} {
+    if {![info exists ::project(pdn,extra_supplies)]} { return {} }
+    set _d $::project(pdn,extra_supplies)
+    if {[llength $_d] % 2} { error "project(pdn,extra_supplies) must be {<net> <class> ...}, got '$_d'" }
+    foreach {_n _c} $_d {
+        if {![regexp {^(power|ground)(_\w+)?$} $_c] || $_c in {power ground}} {
+            error "project(pdn,extra_supplies): class '$_c' of $_n must be power_<tag> or ground_<tag> (power / ground are the primary supplies)"
+        }
+    }
+    return $_d
+}
+# Supply-pin connections of every non-memory hard-macro instance:
+# {inst cell pin net POWER|GROUND ...} from tech(<cat>,pin_map,<cell>).
+# Errors: an instantiated cell without a pin map, a LEF POWER / GROUND pin
+# the map leaves out, a class no supply carries.
+proc oss_hm_connections {blocks vdd vss} {
+    set _extra [oss_extra_supplies]
+    set _out {}
+    foreach _i [oss_hard_macro_insts $blocks {analog ip io}] {
+        set _inst [[ord::get_db_block] findInst $_i]
+        set _m [$_inst getMaster]
+        set _cell [$_m getName]
+        set _cat [oss_hard_macro_cat $_cell]
+        set _k "$_cat,pin_map,$_cell"
+        if {![info exists ::tech($_k)]} {
+            error "hard macro $_i ($_cell, category $_cat): no supply pin map tech($_k) {<pin> <class> ...} in the tech config"
+        }
+        set _map $::tech($_k)
+        foreach _mt [$_m getMTerms] {
+            if {[$_mt getSigType] in {POWER GROUND} && ![dict exists $_map [$_mt getName]]} {
+                error "tech($_k) does not map the $_cell supply pin [$_mt getName] (LEF USE [$_mt getSigType])"
+            }
+        }
+        foreach {_p _cls} $_map {
+            if {[$_m findMTerm $_p] eq "NULL"} { error "tech($_k): $_cell has no pin '$_p'" }
+            switch -- $_cls {
+                power   { set _n $vdd; set _t POWER }
+                ground  { set _n $vss; set _t GROUND }
+                default {
+                    set _n ""
+                    foreach {_en _ec} $_extra { if {$_ec eq $_cls} { set _n $_en } }
+                    if {$_n eq ""} {
+                        error "$_i ($_cell) pin $_p is class '$_cls' (tech($_k)) but no net of project(pdn,extra_supplies) {$_extra} carries it — add e.g. {VDDA power_3v3 VSSA ground_3v3}"
+                    }
+                    set _t [expr {[string match power* $_cls] ? "POWER" : "GROUND"}]
+                }
+            }
+            lappend _out $_i $_cell $_p $_n $_t
+        }
+    }
+    return $_out
+}
+# Global connections for those pins (before the generic std-cell rules: the
+# first matching rule wins). A pin the netlist tied to a logical wire (RTL
+# supply wires reach the macro as ordinary nets) is taken off it first, so the
+# supply rule is what connects it. Returns {inst pin net ...} for the report.
+proc oss_hm_global_connect {blocks vdd vss} {
+    set _blk [ord::get_db_block]
+    set _done {}
+    foreach {_i _cell _p _n _t} [oss_hm_connections $blocks $vdd $vss] {
+        set _net [$_blk findNet $_n]
+        if {$_net eq "NULL"} {
+            set _net [odb::dbNet_create $_blk $_n]
+            handle_info "Hard-macro supply net $_n created"
+        }
+        if {![$_net isSpecial]} { $_net setSpecial }
+        $_net setSigType $_t
+        set _it [[$_blk findInst $_i] findITerm $_p]
+        set _old [$_it getNet]
+        if {$_old ne "NULL" && [$_old getName] ne $_n} {
+            $_it disconnect
+            handle_info "  $_i/$_p: off logical net [$_old getName] (supply pin -> $_n)"
+        }
+        add_global_connection -net $_n -inst_pattern "^[string map {. \\. [ \\[ ] \\]} $_i]\$" -pin_pattern "^${_p}\$" [expr {$_t eq "POWER" ? "-power" : "-ground"}]
+        lappend _done $_i $_p $_n
+    }
+    return $_done
+}
+# Black-box stubs of the non-memory hard macros for Yosys (LEC), written to
+# <out>: each cell's ports from its behavioural model (tech(verilog,<cat>);
+# ANSI or non-ANSI declarations, `ifdef'd ports included). Its supply pins
+# (tech(<cat>,pin_map,<cell>)) are declared outputs: the gate netlist leaves
+# POWER / GROUND pins off and the RTL ties them to plain wires, so a supply pin
+# must never become a compare point — as a black-box output it only drives
+# its own wire. Returns <out>, or "" when the tag has no such macros.
+proc oss_hard_macro_lec_stubs {out} {
+    set _cats [lsearch -all -inline -not -exact [oss_hard_macro_categories] memory]
+    set _cells {}
+    foreach _c $_cats { foreach _m [oss_hard_macro_cells $_c] { lappend _cells $_m $_c } }
+    if {![llength $_cells]} { return "" }
+    set _fh [open $out w]
+    puts $_fh "// hard-macro black boxes for LEC (oss_hard_macro_lec_stubs) — supply pins as outputs"
+    foreach {_cell _cat} $_cells {
+        set _src ""
+        foreach _f [oss_hard_macro_files verilog $_cat] {
+            set _h [open $_f]; set _t [read $_h]; close $_h
+            regsub -all {//[^\n]*} $_t "" _t
+            regsub -all {/\*.*?\*/} $_t "" _t
+            regsub -all {`[^\n]*} $_t "" _t
+            regsub -all {\mfunction\M.*?\mendfunction\M} $_t ";" _t
+            regsub -all {\mtask\M.*?\mendtask\M} $_t ";" _t
+            if {[regexp -indices "\\mmodule\[ \t\n\]+$_cell\\M" $_t _ix]} {
+                set _e [string first endmodule $_t [lindex $_ix 1]]
+                if {$_e < 0} { set _e [string length $_t] }
+                set _src [string range $_t [expr {[lindex $_ix 1] + 1}] [expr {$_e - 1}]]
+                break
+            }
+        }
+        if {$_src eq ""} { close $_fh; error "hard macro $_cell: no 'module $_cell' in tech(verilog,$_cat) — LEC needs its interface" }
+        set _map [expr {[info exists ::tech($_cat,pin_map,$_cell)] ? $::tech($_cat,pin_map,$_cell) : {}}]
+        set _ports {}
+        set _dir ""; set _rng ""
+        foreach _tok [regexp -all -inline {[^,;()]+|[,;()]} $_src] {
+            if {$_tok eq ";"} { set _dir ""; continue }
+            if {$_tok in {, ( )}} continue
+            set _t [string trim $_tok]
+            if {$_t eq ""} continue
+            if {[regexp {^(input|output|inout)\M\s*(.*)$} $_t -> _d _rest]} {
+                set _dir $_d; set _rng ""
+                regexp {\[[^\]]*\]} $_rest _rng
+                regsub -all {\[[^\]]*\]} $_rest " " _rest
+                set _n [lindex [regexp -all -inline {\w+} $_rest] end]
+            } elseif {$_dir ne "" && [regexp {^\w+$} $_t]} {
+                set _n $_t
+            } else {
+                set _dir ""; continue
+            }
+            if {$_n eq "" || [dict exists $_ports $_n]} continue
+            dict set _ports $_n [list [expr {[dict exists $_map $_n] ? "output" : $_dir}] $_rng]
+        }
+        if {![dict size $_ports]} { close $_fh; error "hard macro $_cell: no ports parsed from its model (tech(verilog,$_cat))" }
+        puts $_fh "(* blackbox *)\nmodule $_cell ([join [dict keys $_ports] {, }]);"
+        dict for {_n _v} $_ports { puts $_fh "  [lindex $_v 0] [lindex $_v 1] $_n;" }
+        puts $_fh "endmodule"
+    }
+    close $_fh
+    return $out
+}
 # OpenRCX extraction of one RC corner (after define_process_corner): the
 # corner's deck tech(rcx,<rc>,openrcx), then its scaling
 # tech(rcx,<rc>,openrcx_adjust) {res <f> cc <f> gndc <f>} when declared.
@@ -158,11 +388,12 @@ proc oss_node_lib_sets {node} {
 }
 
 # ── Physical views (OpenROAD) ───────────────────────────────────────────────
-# Cell LEFs: the track's, then the memory macros' — each file once (a library
-# tag's combined tech(<track>,lef) may already list the macros).
+# Cell LEFs: the track's, then the hard macros' (memory, analog, ip, io) —
+# each file once (a library tag's combined tech(<track>,lef) may already list
+# the macros).
 proc oss_cell_lefs {} {
     set _out {}
-    foreach _l [concat [oss_trk lef] [oss_memory_files lef]] {
+    foreach _l [concat [oss_trk lef] [oss_hard_macro_files lef]] {
         if {[lsearch -exact $_out $_l] < 0} { lappend _out $_l }
     }
     return $_out
@@ -182,9 +413,14 @@ proc oss_read_corners {node {blocks {}}} {
         set _ls [oss_view_attr $_v lib_set_ref]
         foreach _lib [oss_lib_set_files $_ls] { read_liberty -corner $_v $_lib }
         foreach _lib [oss_memory_libs $_ls] { read_liberty -corner $_v $_lib }
+        foreach _lib [oss_hard_macro_libs $_ls] { read_liberty -corner $_v $_lib }
         foreach _b $blocks {
             read_liberty -corner $_v [hier_block_lib [hier_block_views $_b] $_b $_ls]
         }
+    }
+    set _bb [oss_hard_macro_untimed]
+    if {[llength $_bb]} {
+        handle_info "hard macros without liberty (categories $_bb): black boxes — no timing arcs through them"
     }
     return $_views
 }
@@ -304,11 +540,14 @@ proc oss_pdn {design blocks} {
         }
     }
     # Memory macros: via-only grid from the horizontal straps onto their pins
-    foreach _inst $_mems {
+    # (the other hard-macro categories get dedicated straps after pdngen:
+    # oss_pdn_hard_macros)
+    foreach _inst [oss_hard_macro_insts $blocks memory] {
         define_pdn_grid -macro -instances $_inst -name "mem_$_inst" -halo [list $_halo $_halo $_halo $_halo]
         add_pdn_connect -grid "mem_$_inst" -layers [list $_lv $_lh]
     }
-    if {[llength $_mems] > 0} { handle_info "PDN: [llength $_mems] memory macro(s) hooked from $_lh" }
+    set _nmem [llength [oss_hard_macro_insts $blocks memory]]
+    if {$_nmem > 0} { handle_info "PDN: $_nmem memory macro(s) hooked from $_lh" }
     pdngen
     # A feedthrough rail nothing in this block connects to gets no shapes from
     # pdngen; drop it (and its shapeless terminal) instead of exporting an
@@ -453,6 +692,618 @@ proc oss_bridge_rails {primary macros} {
     if {$_i > 0} { handle_info "PDN: rail ties on $_lvn for $_i switched rail(s)" }
 }
 
+# ── Non-memory hard macros (analog / ip / io): keep-out + supply straps ────
+# Runs after pdngen (oss_fp_power). Memory macros keep their pdngen macro grid.
+#  1. Keep-out = macro bbox + <flow>(oss,macro,halo): every special-net shape
+#     pdngen drew inside it is removed (straps cut — slivers narrower than the
+#     strap dropped —, vias inside removed). The macro's own geometry stays.
+#  2. Every supply pin of tech(<cat>,pin_map,<cell>) gets a dedicated strap:
+#     a stub on the pin's layer from the pin across the macro edge to the
+#     middle of the halo (a side whose corridor is clear of the macro's own
+#     obstructions / other pins on that layer), a via stack there, then a
+#     strap on the PDN strap layer of that direction (left / right:
+#     pdn_strap_h, bottom / top: pdn_strap_v; the strap's width):
+#       primary supply (class power / ground): to the nearest same-net core
+#         strap of the other strap layer beyond the keep-out, via onto it;
+#       extra supply (project(pdn,extra_supplies)): to the die edge
+#         <flow>(oss,pdn,extra_supply_edge) left|right|bottom|top|nearest
+#         (nearest = the die edge nearest the macro), with a block pin there
+#         — the supply's top-level port (special net, LVS port).
+#     The strap takes the free track nearest the pin (other nets' special
+#     shapes / IO pins on that layer + spacing; never across another macro's
+#     keep-out), joined to the stub by a jog on the other strap layer inside
+#     the halo when it is off the pin's span. One strap per pin (a pin's LEF
+#     PORTs are connected inside the macro); single-cut vias.
+#  Report: reports/hard_macro_power.rpt.
+proc oss_rect_overlap {a b} {
+    lassign $a ax0 ay0 ax1 ay1
+    lassign $b bx0 by0 bx1 by1
+    return [expr {$ax0 < $bx1 && $bx0 < $ax1 && $ay0 < $by1 && $by0 < $ay1}]
+}
+proc oss_rect_bloat {r d} {
+    lassign $r x0 y0 x1 y1
+    return [list [expr {$x0 - $d}] [expr {$y0 - $d}] [expr {$x1 + $d}] [expr {$y1 + $d}]]
+}
+# a minus b: up to four rectangles (left / right full height, bottom / top between)
+proc oss_rect_subtract {a b} {
+    if {![oss_rect_overlap $a $b]} { return [list $a] }
+    lassign $a ax0 ay0 ax1 ay1
+    lassign $b bx0 by0 bx1 by1
+    set _out {}
+    if {$ax0 < $bx0} { lappend _out [list $ax0 $ay0 $bx0 $ay1] }
+    if {$ax1 > $bx1} { lappend _out [list $bx1 $ay0 $ax1 $ay1] }
+    set _mx0 [expr {max($ax0, $bx0)}]; set _mx1 [expr {min($ax1, $bx1)}]
+    if {$ay0 < $by0} { lappend _out [list $_mx0 $ay0 $_mx1 $by0] }
+    if {$ay1 > $by1} { lappend _out [list $_mx0 $by1 $_mx1 $ay1] }
+    return $_out
+}
+# Master rectangle -> placed rectangle (R0 / MX / MY / R180)
+proc oss_hm_xform {inst r} {
+    set _bb [$inst getBBox]
+    set _m [$inst getMaster]
+    set W [$_m getWidth]; set H [$_m getHeight]
+    lassign $r a b c d
+    set x0 [$_bb xMin]; set y0 [$_bb yMin]
+    switch -- [$inst getOrient] {
+        R0   { return [list [expr {$x0+$a}] [expr {$y0+$b}] [expr {$x0+$c}] [expr {$y0+$d}]] }
+        MX   { return [list [expr {$x0+$a}] [expr {$y0+$H-$d}] [expr {$x0+$c}] [expr {$y0+$H-$b}]] }
+        MY   { return [list [expr {$x0+$W-$c}] [expr {$y0+$b}] [expr {$x0+$W-$a}] [expr {$y0+$d}]] }
+        R180 { return [list [expr {$x0+$W-$c}] [expr {$y0+$H-$d}] [expr {$x0+$W-$a}] [expr {$y0+$H-$b}]] }
+        default { error "hard macro [$inst getName]: orientation [$inst getOrient] not supported by the supply straps (R0 MX MY R180)" }
+    }
+}
+# Single-cut via stack between two routing layers at (x, y) on swire sw
+proc oss_hm_via_stack {sw la lb x y} {
+    global oss_hm_vias
+    set _tech [ord::get_db_tech]
+    set _a [[$_tech findLayer $la] getRoutingLevel]
+    set _b [[$_tech findLayer $lb] getRoutingLevel]
+    set _out {}
+    for {set _l [expr {min($_a, $_b)}]} {$_l < max($_a, $_b)} {incr _l} {
+        if {![info exists oss_hm_vias($_l)]} {
+            set _bot [$_tech findRoutingLayer $_l]; set _top [$_tech findRoutingLayer [expr {$_l + 1}]]
+            foreach _v [$_tech getVias] {
+                if {[$_v getBottomLayer] eq $_bot && [$_v getTopLayer] eq $_top} { set oss_hm_vias($_l) $_v; break }
+            }
+            if {![info exists oss_hm_vias($_l)]} { error "no [$_bot getName] -> [$_top getName] via in the tech LEF" }
+        }
+        lappend _out [odb::dbSBox_create $sw $oss_hm_vias($_l) $x $y "STRIPE"]
+    }
+    return $_out
+}
+proc oss_pdn_hard_macros {blocks} {
+    global oss_upf
+    set _insts [oss_hard_macro_insts $blocks {analog ip io}]
+    if {[llength $_insts] == 0} return
+    set _blk  [ord::get_db_block]
+    set _tech [ord::get_db_tech]
+    set _dbu  [$_tech getDbUnitsPerMicron]
+    set _arr  [oss_flow_arr]
+    set _td   $oss_upf(top_domain)
+    set _vdd  $oss_upf(power,$_td)
+    set _vss  $oss_upf(ground,$_td)
+    set _halo [expr {round([oss_get $_arr oss,macro,halo] * $_dbu)}]
+    lassign [oss_ms pdn_strap_v] _lvn _wv _pv
+    lassign [oss_ms pdn_strap_h] _lhn _wh _ph
+    set _wv [expr {round($_wv * $_dbu)}]; set _wh [expr {round($_wh * $_dbu)}]
+    set _sp($_lvn) [[$_tech findLayer $_lvn] getSpacing]
+    set _sp($_lhn) [[$_tech findLayer $_lhn] getSpacing]
+    set _wmax [expr {max($_wv, $_wh)}]
+    set _smax [expr {max($_sp($_lvn), $_sp($_lhn))}]
+    set _h2 [expr {$_halo / 2}]
+    if {$_h2 < $_wmax / 2 + $_smax || $_halo - $_h2 < $_wmax / 2 + $_smax} {
+        error "${_arr}(oss,macro,halo) [oss_get $_arr oss,macro,halo] um too small for the hard-macro supply straps (needs >= [expr {($_wmax + 2 * $_smax) / double($_dbu)}] um)"
+    }
+    set _die [$_blk getDieArea]
+    set _D [list [$_die xMin] [$_die yMin] [$_die xMax] [$_die yMax]]
+    set _extra [oss_extra_supplies]
+    set _edge ""
+    if {[llength $_extra]} {
+        set _edge [oss_fp_opt oss,pdn,extra_supply_edge]
+        if {$_edge ni {left right bottom top nearest}} {
+            error "${_arr}(oss,pdn,extra_supply_edge) must be left|right|bottom|top|nearest with project(pdn,extra_supplies) {$_extra}, got '$_edge'"
+        }
+    }
+
+    # 1. keep-outs; clear pdngen's shapes inside the non-memory ones
+    set _ko [dict create]
+    foreach _i [$_blk getInsts] {
+        if {![[$_i getMaster] isBlock]} continue
+        set _b [$_i getBBox]
+        dict set _ko [$_i getName] [oss_rect_bloat [list [$_b xMin] [$_b yMin] [$_b xMax] [$_b yMax]] $_halo]
+    }
+    set _clr [lmap _i $_insts {dict get $_ko $_i}]
+    set _ncut 0
+    foreach _n [$_blk getNets] {
+        if {![$_n isSpecial]} continue
+        foreach _sw [$_n getSWires] {
+            foreach _sb [$_sw getWires] {
+                set _r [list [$_sb xMin] [$_sb yMin] [$_sb xMax] [$_sb yMax]]
+                # vias: also within a strap width of the keep-out (a strap
+                # straddling its edge is dropped as a sliver; its vias with it)
+                # (pdngen's via-stack fill — DRCFILL pads — goes the same way)
+                if {[$_sb isVia] || [$_sb getWireShapeType] ni {STRIPE FOLLOWPIN RING}} {
+                    foreach _k $_clr {
+                        if {[oss_rect_overlap $_r [oss_rect_bloat $_k $_wmax]]} { odb::dbSBox_destroy $_sb; incr _ncut; break }
+                    }
+                    continue
+                }
+                set _hit [lmap _k $_clr {expr {[oss_rect_overlap $_r $_k] ? $_k : [continue]}}]
+                if {![llength $_hit]} continue
+                incr _ncut
+                set _layer [$_sb getTechLayer]
+                set _type  [$_sb getWireShapeType]
+                set _w [expr {min([lindex $_r 2] - [lindex $_r 0], [lindex $_r 3] - [lindex $_r 1])}]
+                set _pieces [list $_r]
+                foreach _k $_hit {
+                    set _np {}
+                    foreach _p $_pieces { lappend _np {*}[oss_rect_subtract $_p $_k] }
+                    set _pieces $_np
+                }
+                odb::dbSBox_destroy $_sb
+                foreach _p $_pieces {
+                    lassign $_p _x0 _y0 _x1 _y1
+                    if {min($_x1 - $_x0, $_y1 - $_y0) < $_w} continue
+                    odb::dbSBox_create $_sw $_layer $_x0 $_y0 $_x1 $_y1 $_type
+                }
+            }
+        }
+    }
+    # pdngen's block pins are whole strap shapes (-pins): clip them the same way
+    foreach _bt [$_blk getBTerms] {
+        if {[$_bt getSigType] ni {POWER GROUND}} continue
+        foreach _bp [$_bt getBPins] {
+            set _boxes {}; set _hitp 0
+            foreach _bx [$_bp getBoxes] {
+                set _r [list [$_bx xMin] [$_bx yMin] [$_bx xMax] [$_bx yMax]]
+                set _w [expr {min([lindex $_r 2] - [lindex $_r 0], [lindex $_r 3] - [lindex $_r 1])}]
+                set _pieces [list $_r]
+                foreach _k $_clr {
+                    if {![oss_rect_overlap $_r $_k]} continue
+                    set _hitp 1
+                    set _np {}
+                    foreach _p $_pieces { lappend _np {*}[oss_rect_subtract $_p $_k] }
+                    set _pieces $_np
+                }
+                foreach _p $_pieces {
+                    if {min([lindex $_p 2] - [lindex $_p 0], [lindex $_p 3] - [lindex $_p 1]) >= $_w} { lappend _boxes [list [$_bx getTechLayer] {*}$_p] }
+                }
+            }
+            if {!$_hitp} continue
+            set _st [$_bp getPlacementStatus]
+            odb::dbBPin_destroy $_bp
+            incr _ncut
+            if {![llength $_boxes]} continue
+            set _nbp [odb::dbBPin_create $_bt]
+            $_nbp setPlacementStatus $_st
+            foreach _b $_boxes { odb::dbBox_create $_nbp {*}$_b }
+        }
+    }
+    handle_info "Hard macros: [llength $_insts] keep-out(s) cleared of the core grid ($_ncut shape(s) / pin(s) cut or removed)"
+
+    # 2. occupancy per layer: {net kind x0 y0 x1 y1} (kind wire | via | pin)
+    array set _occ {}
+    foreach _n [$_blk getNets] {
+        if {![$_n isSpecial]} continue
+        set _nm [$_n getName]
+        foreach _sw [$_n getSWires] {
+            foreach _sb [$_sw getWires] {
+                set _r [list [$_sb xMin] [$_sb yMin] [$_sb xMax] [$_sb yMax]]
+                if {[$_sb isVia]} {
+                    set _v [$_sb getTechVia]
+                    if {$_v eq "NULL"} { set _v [$_sb getBlockVia] }
+                    foreach _l [list [$_v getBottomLayer] [$_v getTopLayer]] { lappend _occ([$_l getName]) [list $_nm via {*}$_r] }
+                } else {
+                    lappend _occ([[$_sb getTechLayer] getName]) [list $_nm wire {*}$_r]
+                }
+            }
+        }
+    }
+    foreach _bt [$_blk getBTerms] {
+        set _nm [[$_bt getNet] getName]
+        foreach _bp [$_bt getBPins] {
+            foreach _bx [$_bp getBoxes] {
+                lappend _occ([[$_bx getTechLayer] getName]) [list $_nm pin [$_bx xMin] [$_bx yMin] [$_bx xMax] [$_bx yMax]]
+            }
+        }
+    }
+
+    set _rpt {}
+    set _npins 0
+    set _edge_straps [dict create]
+    # extra supplies first: they run to the die edge and have one escape side
+    set _conns {}; set _late {}
+    foreach {_iname _cell _pin _net _type} [oss_hm_connections $blocks $_vdd $_vss] {
+        if {$_net in [dict keys $_extra]} { lappend _conns $_iname $_cell $_pin $_net $_type } else { lappend _late $_iname $_cell $_pin $_net $_type }
+    }
+    foreach {_iname _cell _pin _net _type} [concat $_conns $_late] {
+        set _inst [$_blk findInst $_iname]
+        set _m    [$_inst getMaster]
+        set _bb   [$_inst getBBox]
+        set _B    [list [$_bb xMin] [$_bb yMin] [$_bb xMax] [$_bb yMax]]
+        set _K    [dict get $_ko $_iname]
+        set _isx  [expr {[lsearch -exact [dict keys $_extra] $_net] >= 0}]
+        # pin shapes and the macro's other geometry, placed, per layer
+        set _shapes {}
+        array unset _mobs
+        foreach _mt [$_m getMTerms] {
+            foreach _mp [$_mt getMPins] {
+                foreach _g [$_mp getGeometry] {
+                    if {[$_g getTechLayer] eq "NULL"} continue
+                    set _r [oss_hm_xform $_inst [list [$_g xMin] [$_g yMin] [$_g xMax] [$_g yMax]]]
+                    set _ln [[$_g getTechLayer] getName]
+                    if {[$_mt getName] eq $_pin} { lappend _shapes [list $_ln $_r] } else { lappend _mobs($_ln) $_r }
+                }
+            }
+        }
+        foreach _o [$_m getObstructions] {
+            if {[$_o getTechLayer] eq "NULL"} continue
+            lappend _mobs([[$_o getTechLayer] getName]) [oss_hm_xform $_inst [list [$_o xMin] [$_o yMin] [$_o xMax] [$_o yMax]]]
+        }
+        # candidate escapes {dist shape side}
+        set _cands {}
+        foreach _s $_shapes {
+            lassign [lindex $_s 1] _rx0 _ry0 _rx1 _ry1
+            lassign $_B _bx0 _by0 _bx1 _by1
+            foreach _side {left right bottom top} _d [list [expr {$_rx0 - $_bx0}] [expr {$_bx1 - $_rx1}] [expr {$_ry0 - $_by0}] [expr {$_by1 - $_ry1}]] {
+                if {$_isx} {
+                    set _want $_edge
+                    if {$_want eq "nearest"} {
+                        lassign $_D _dx0 _dy0 _dx1 _dy1
+                        set _dd [list left [expr {$_bx0 - $_dx0}] right [expr {$_dx1 - $_bx1}] bottom [expr {$_by0 - $_dy0}] top [expr {$_dy1 - $_by1}]]
+                        set _want [lindex [lsort -stride 2 -index 1 -integer $_dd] 0]
+                    }
+                    if {$_side ne $_want} continue
+                }
+                lappend _cands [list [expr {max($_d, 0)}] $_s $_side]
+            }
+        }
+        set _done 0
+        set _why {}
+        foreach _c [lsort -integer -index 0 $_cands] {
+            lassign $_c _ _s _side
+            lassign $_s _lp _r
+            lassign $_r _rx0 _ry0 _rx1 _ry1
+            lassign $_B _bx0 _by0 _bx1 _by1
+            set _hor [expr {$_side in {left right}}]
+            set _lr [expr {$_hor ? $_lhn : $_lvn}]          ;# strap layer
+            set _lj [expr {$_hor ? $_lvn : $_lhn}]          ;# jog / target layer
+            set _w  [expr {$_hor ? $_wh : $_wv}]
+            set _wj [expr {$_hor ? $_wv : $_wh}]
+            set _lpl [$_tech findLayer $_lp]
+            set _spl [$_lpl getSpacing]
+            set _minw [$_lpl getWidth]
+            # stack point P (middle of the halo) and the stub on the pin layer
+            switch $_side {
+                left   { set _px [expr {$_bx0 - $_h2}]; set _stub [list [expr {$_px - $_wmax / 2}] $_ry0 $_rx1 $_ry1]; set _ext [list [expr {$_px - $_wmax / 2}] $_ry0 $_rx0 $_ry1] }
+                right  { set _px [expr {$_bx1 + $_h2}]; set _stub [list $_rx0 $_ry0 [expr {$_px + $_wmax / 2}] $_ry1]; set _ext [list $_rx1 $_ry0 [expr {$_px + $_wmax / 2}] $_ry1] }
+                bottom { set _py [expr {$_by0 - $_h2}]; set _stub [list $_rx0 [expr {$_py - $_wmax / 2}] $_rx1 $_ry1]; set _ext [list $_rx0 [expr {$_py - $_wmax / 2}] $_rx1 $_ry0] }
+                top    { set _py [expr {$_by1 + $_h2}]; set _stub [list $_rx0 $_ry0 $_rx1 [expr {$_py + $_wmax / 2}]]; set _ext [list $_rx0 $_ry1 $_rx1 [expr {$_py + $_wmax / 2}]] }
+            }
+            # pin narrower than the layer's width across the escape: widen the stub
+            if {$_hor && $_ry1 - $_ry0 < $_minw} {
+                set _g [expr {($_minw - ($_ry1 - $_ry0) + 1) / 2}]
+                lset _stub 1 [expr {$_ry0 - $_g}]; lset _stub 3 [expr {$_ry1 + $_g}]; lset _ext 1 [lindex $_stub 1]; lset _ext 3 [lindex $_stub 3]
+            } elseif {!$_hor && $_rx1 - $_rx0 < $_minw} {
+                set _g [expr {($_minw - ($_rx1 - $_rx0) + 1) / 2}]
+                lset _stub 0 [expr {$_rx0 - $_g}]; lset _stub 2 [expr {$_rx1 + $_g}]; lset _ext 0 [lindex $_stub 0]; lset _ext 2 [lindex $_stub 2]
+            }
+            # corridor clear of the macro's own geometry on the pin layer
+            set _blocked 0
+            if {[info exists _mobs($_lp)]} {
+                # geometry crossing the corridor blocks it; geometry only within
+                # spacing of it blocks unless it already sits next to the pin
+                # itself (the macro's own surroundings of the pin)
+                set _eb [oss_rect_bloat $_ext $_spl]
+                set _pb [oss_rect_bloat $_r $_spl]
+                foreach _o $_mobs($_lp) {
+                    if {[oss_rect_overlap $_ext $_o] || ([oss_rect_overlap $_eb $_o] && ![oss_rect_overlap $_pb $_o])} { set _blocked 1; break }
+                }
+            }
+            if {$_blocked} { lappend _why "$_side on $_lp: corridor blocked by the macro's own geometry"; continue }
+            set _clash 0
+            if {[info exists _occ($_lp)]} {
+                set _sb2 [oss_rect_bloat $_stub $_spl]
+                foreach _o $_occ($_lp) { if {[lindex $_o 0] ne $_net && [oss_rect_overlap $_sb2 [lrange $_o 2 5]]} { set _clash 1; break } }
+            }
+            if {$_clash} { lappend _why "$_side on $_lp: stub clashes with another net's strap"; continue }
+            # strap span along the route axis: P -> die edge (extra supply) or
+            # P -> keep-out edge + 3 strap pitches (primary supply; the target
+            # is searched there)
+            set _pt [expr {round(($_hor ? $_pv : $_ph) * $_dbu)}]
+            lassign $_D _dx0 _dy0 _dx1 _dy1
+            lassign $_K _kx0 _ky0 _kx1 _ky1
+            switch $_side {
+                left   { set _a0 [expr {$_isx ? $_dx0 : max($_dx0, $_kx0 - 3 * $_pt)}]; set _a1 [expr {$_px + $_wj / 2}] }
+                right  { set _a0 [expr {$_px - $_wj / 2}]; set _a1 [expr {$_isx ? $_dx1 : min($_dx1, $_kx1 + 3 * $_pt)}] }
+                bottom { set _a0 [expr {$_isx ? $_dy0 : max($_dy0, $_ky0 - 3 * $_pt)}]; set _a1 [expr {$_py + $_wj / 2}] }
+                top    { set _a0 [expr {$_py - $_wj / 2}]; set _a1 [expr {$_isx ? $_dy1 : min($_dy1, $_ky1 + 3 * $_pt)}] }
+            }
+            # obstacles of the strap within that span: {band lo, band hi, along lo, along hi}
+            # — other nets' shapes on the strap layer (+ spacing), other macros' keep-outs
+            set _obst {}
+            set _s_lr $_sp($_lr)
+            if {[info exists _occ($_lr)]} {
+                foreach _o $_occ($_lr) {
+                    if {[lindex $_o 0] eq $_net} continue
+                    lassign [lrange $_o 2 5] _ox0 _oy0 _ox1 _oy1
+                    if {$_hor} {
+                        if {$_ox1 + $_s_lr <= $_a0 || $_ox0 - $_s_lr >= $_a1} continue
+                        lappend _obst [list [expr {$_oy0 - $_s_lr - $_w / 2}] [expr {$_oy1 + $_s_lr + $_w / 2}] [expr {$_ox0 - $_s_lr}] [expr {$_ox1 + $_s_lr}]]
+                    } else {
+                        if {$_oy1 + $_s_lr <= $_a0 || $_oy0 - $_s_lr >= $_a1} continue
+                        lappend _obst [list [expr {$_ox0 - $_s_lr - $_w / 2}] [expr {$_ox1 + $_s_lr + $_w / 2}] [expr {$_oy0 - $_s_lr}] [expr {$_oy1 + $_s_lr}]]
+                    }
+                }
+            }
+            dict for {_on _ok} $_ko {
+                if {$_on eq $_iname} continue
+                lassign $_ok _ox0 _oy0 _ox1 _oy1
+                if {$_hor} {
+                    if {$_ox1 <= $_a0 || $_ox0 >= $_a1} continue
+                    lappend _obst [list [expr {$_oy0 - $_w / 2}] [expr {$_oy1 + $_w / 2}] $_ox0 $_ox1]
+                } else {
+                    if {$_oy1 <= $_a0 || $_oy0 >= $_a1} continue
+                    lappend _obst [list [expr {$_ox0 - $_w / 2}] [expr {$_ox1 + $_w / 2}] $_oy0 $_oy1]
+                }
+            }
+            # same-net core straps of the jog layer beyond the keep-out, in the span
+            set _tc {}
+            if {!$_isx && [info exists _occ($_lj)]} {
+                foreach _o $_occ($_lj) {
+                    if {[lindex $_o 0] ne $_net || [lindex $_o 1] ne "wire"} continue
+                    lassign [lrange $_o 2 5] _ox0 _oy0 _ox1 _oy1
+                    switch $_side {
+                        left   { if {$_ox1 > $_kx0 || $_ox0 < $_a0} continue; set _dist [expr {$_kx0 - $_ox1}] }
+                        right  { if {$_ox0 < $_kx1 || $_ox1 > $_a1} continue; set _dist [expr {$_ox0 - $_kx1}] }
+                        bottom { if {$_oy1 > $_ky0 || $_oy0 < $_a0} continue; set _dist [expr {$_ky0 - $_oy1}] }
+                        top    { if {$_oy0 < $_ky1 || $_oy1 > $_a1} continue; set _dist [expr {$_oy0 - $_ky1}] }
+                    }
+                    lappend _tc [list $_dist $_ox0 $_oy0 $_ox1 $_oy1]
+                }
+                set _tc [lsort -integer -index 0 $_tc]
+            }
+            # via-stack pads on every layer the stack crosses: other nets' shapes
+            set _lvl_p [$_lpl getRoutingLevel]
+            set _lvl_r [[$_tech findLayer $_lr] getRoutingLevel]
+            set _lvl_j [[$_tech findLayer $_lj] getRoutingLevel]
+            set _padocc {}
+            for {set _l [expr {min($_lvl_p, $_lvl_r, $_lvl_j)}]} {$_l <= max($_lvl_p, $_lvl_r, $_lvl_j)} {incr _l} {
+                set _ll [$_tech findRoutingLayer $_l]
+                set _ln [$_ll getName]
+                if {![info exists _occ($_ln)]} continue
+                # pad half-size (<= half the strap width) + this layer's spacing
+                set _ph2 [expr {$_wmax / 2 + [$_ll getSpacing]}]
+                # stack points lie inside this keep-out: only shapes there matter
+                foreach _o $_occ($_ln) {
+                    if {[lindex $_o 0] ne $_net && [oss_rect_overlap [lrange $_o 2 5] [oss_rect_bloat $_K $_ph2]]} { lappend _padocc [list $_ph2 {*}[lrange $_o 2 5]] }
+                }
+            }
+            # band centres: inside this keep-out (the jog stays in the halo),
+            # nearest the pin centre first, in steps of 10 manufacturing grids
+            set _mg [expr {max(1, round([oss_get tech manufacturing_grid] * $_dbu))}]
+            set _step [expr {10 * $_mg}]
+            if {$_hor} {
+                set _c0 [expr {($_ry0 + $_ry1) / 2}]; set _lo [expr {$_ky0 + $_w / 2 + $_s_lr}]; set _hi [expr {$_ky1 - $_w / 2 - $_s_lr}]
+                set _in0 [lindex $_stub 1]; set _in1 [lindex $_stub 3]; set _pp $_px
+            } else {
+                set _c0 [expr {($_rx0 + $_rx1) / 2}]; set _lo [expr {$_kx0 + $_w / 2 + $_s_lr}]; set _hi [expr {$_kx1 - $_w / 2 - $_s_lr}]
+                set _in0 [lindex $_stub 0]; set _in1 [lindex $_stub 2]; set _pp $_py
+            }
+            set _cm [expr {($_in0 + $_in1) / 2}]
+            set _c0 [expr {($_c0 / $_mg) * $_mg}]
+            set _found ""
+            set _nblk 0; set _ntgt 0; set _npad 0; set _njog 0; set _blk1 ""
+            for {set _k 0} {$_k <= ($_hi - $_lo) / $_step + 1 && $_found eq ""} {incr _k} {
+                foreach _c [lsort -unique [list [expr {$_c0 + $_k * $_step}] [expr {$_c0 - $_k * $_step}]]] {
+                    if {$_c < $_lo || $_c > $_hi} continue
+                    # target: nearest same-net core strap of the jog layer crossing the band
+                    set _tgt ""
+                    if {!$_isx} {
+                        foreach _t $_tc {
+                            lassign [lrange $_t 1 4] _ox0 _oy0 _ox1 _oy1
+                            if {$_hor ? ($_oy0 <= $_c - $_w / 2 && $_oy1 >= $_c + $_w / 2) : ($_ox0 <= $_c - $_w / 2 && $_ox1 >= $_c + $_w / 2)} {
+                                set _tgt [lrange $_t 1 4]; break
+                            }
+                        }
+                        if {$_tgt eq ""} { incr _ntgt; continue }
+                    }
+                    # exact span of the strap: P -> the target's far side / the die edge
+                    switch $_side {
+                        left   { set _r0 [expr {$_isx ? $_dx0 : [lindex $_tgt 0]}]; set _r1 [expr {$_px + $_wj / 2}] }
+                        right  { set _r0 [expr {$_px - $_wj / 2}]; set _r1 [expr {$_isx ? $_dx1 : [lindex $_tgt 2]}] }
+                        bottom { set _r0 [expr {$_isx ? $_dy0 : [lindex $_tgt 1]}]; set _r1 [expr {$_py + $_wj / 2}] }
+                        top    { set _r0 [expr {$_py - $_wj / 2}]; set _r1 [expr {$_isx ? $_dy1 : [lindex $_tgt 3]}] }
+                    }
+                    set _free 1
+                    foreach _o $_obst {
+                        lassign $_o _bl0 _bl1 _al0 _al1
+                        if {$_c > $_bl0 && $_c < $_bl1 && $_al1 > $_r0 && $_al0 < $_r1} { set _free 0; if {$_blk1 eq ""} { set _blk1 [list $_c {*}$_o] }; break }
+                    }
+                    if {!$_free} { incr _nblk; continue }
+                    # jog (on the jog layer, in the halo) unless the band sits on the
+                    # stub: inside its span, or centred on a stub narrower than the band
+                    if {$_in1 - $_in0 >= $_w} {
+                        set _jog [expr {$_c - $_w / 2 < $_in0 || $_c + $_w / 2 > $_in1}]
+                    } else {
+                        set _jog [expr {abs($_c - $_cm) > $_mg}]
+                    }
+                    # stack points: (P, stub centre) and, with a jog, (P, band)
+                    set _pts [list $_c]
+                    if {$_jog} { lappend _pts $_cm }
+                    set _pc 0
+                    foreach _q $_pts {
+                        set _qx [expr {$_hor ? $_pp : $_q}]; set _qy [expr {$_hor ? $_q : $_pp}]
+                        foreach _o $_padocc {
+                            set _h [lindex $_o 0]
+                            if {[oss_rect_overlap [list [expr {$_qx - $_h}] [expr {$_qy - $_h}] [expr {$_qx + $_h}] [expr {$_qy + $_h}]] [lrange $_o 1 4]]} { set _pc 1; break }
+                        }
+                        if {$_pc} break
+                    }
+                    if {$_pc} { incr _npad; continue }
+                    if {$_jog && [info exists _occ($_lj)]} {
+                        if {$_hor} {
+                            set _jr [list [expr {$_px - $_wj / 2}] [expr {min($_cm, $_c) - $_wj / 2}] [expr {$_px + $_wj / 2}] [expr {max($_cm, $_c) + $_wj / 2}]]
+                        } else {
+                            set _jr [list [expr {min($_cm, $_c) - $_wj / 2}] [expr {$_py - $_wj / 2}] [expr {max($_cm, $_c) + $_wj / 2}] [expr {$_py + $_wj / 2}]]
+                        }
+                        set _jb [oss_rect_bloat $_jr $_sp($_lj)]
+                        set _jc 0
+                        foreach _o $_occ($_lj) { if {[lindex $_o 0] ne $_net && [oss_rect_overlap $_jb [lrange $_o 2 5]]} { set _jc 1; break } }
+                        if {$_jc} { incr _njog; continue }
+                    }
+                    set _found [list $_c $_tgt $_jog]
+                    break
+                }
+            }
+            if {$_found eq ""} {
+                lappend _why [format "%s: no free %s track to %s (band centres %.2f..%.2f: %d blocked on %s%s, %d no target, %d via-pad clash, %d jog clash)" \
+                    $_side $_lr [expr {$_isx ? "the die edge" : "a $_net strap"}] [expr {$_lo / double($_dbu)}] [expr {$_hi / double($_dbu)}] \
+                    $_nblk $_lr [expr {$_blk1 eq "" ? "" : " e.g. c [lindex $_blk1 0] by {[lrange $_blk1 1 end]}"}] $_ntgt $_npad $_njog]
+                continue
+            }
+            lassign $_found _c _tgt _jog
+
+            # ── build: stub, stack, (jog), strap, target via / edge pin
+            set _nobj [$_blk findNet $_net]
+            set _sw [odb::dbSWire_create $_nobj "ROUTED"]
+            set _new {}
+            odb::dbSBox_create $_sw $_lpl {*}$_stub "STRIPE"
+            lappend _new [list $_lp wire {*}$_stub]
+            set _cm [expr {$_hor ? ([lindex $_stub 1] + [lindex $_stub 3]) / 2 : ([lindex $_stub 0] + [lindex $_stub 2]) / 2}]
+            if {$_jog} {
+                if {$_hor} { set _sx $_px; set _sy $_cm; set _bx $_px; set _by $_c } else { set _sx $_cm; set _sy $_py; set _bx $_c; set _by $_py }
+                set _vs [oss_hm_via_stack $_sw $_lp $_lj $_sx $_sy]
+                if {$_hor} {
+                    set _jr [list [expr {$_px - $_wj / 2}] [expr {min($_cm, $_c) - $_wj / 2}] [expr {$_px + $_wj / 2}] [expr {max($_cm, $_c) + $_wj / 2}]]
+                } else {
+                    set _jr [list [expr {min($_cm, $_c) - $_wj / 2}] [expr {$_py - $_wj / 2}] [expr {max($_cm, $_c) + $_wj / 2}] [expr {$_py + $_wj / 2}]]
+                }
+                odb::dbSBox_create $_sw [$_tech findLayer $_lj] {*}$_jr "STRIPE"
+                lappend _new [list $_lj wire {*}$_jr]
+                lappend _vs {*}[oss_hm_via_stack $_sw $_lj $_lr $_bx $_by]
+            } else {
+                if {$_hor} { set _bx $_px; set _by $_c } else { set _bx $_c; set _by $_py }
+                set _vs [oss_hm_via_stack $_sw $_lp $_lr $_bx $_by]
+            }
+            foreach _v $_vs {
+                set _vv [$_v getTechVia]
+                foreach _l [list [$_vv getBottomLayer] [$_vv getTopLayer]] { lappend _new [list [$_l getName] via [$_v xMin] [$_v yMin] [$_v xMax] [$_v yMax]] }
+            }
+            # strap: from P to the target strap's far side / the die edge
+            if {$_isx} {
+                set _end [dict get {left 0 right 2 bottom 1 top 3} $_side]
+                set _end [lindex $_D $_end]
+            } else {
+                set _end [dict get [list left [lindex $_tgt 0] right [lindex $_tgt 2] bottom [lindex $_tgt 1] top [lindex $_tgt 3]] $_side]
+            }
+            if {$_hor} {
+                set _sr [list [expr {min($_end, $_px - $_wj / 2)}] [expr {$_c - $_w / 2}] [expr {max($_end, $_px + $_wj / 2)}] [expr {$_c + $_w / 2}]]
+            } else {
+                set _sr [list [expr {$_c - $_w / 2}] [expr {min($_end, $_py - $_wj / 2)}] [expr {$_c + $_w / 2}] [expr {max($_end, $_py + $_wj / 2)}]]
+            }
+            odb::dbSBox_create $_sw [$_tech findLayer $_lr] {*}$_sr "STRIPE"
+            lappend _new [list $_lr wire {*}$_sr]
+            if {$_isx} {
+                set _bt [$_blk findBTerm $_net]
+                if {$_bt eq "NULL"} {
+                    set _bt [odb::dbBTerm_create $_nobj $_net]
+                    $_bt setSigType $_type
+                    $_bt setIoType INOUT
+                    $_bt setSpecial
+                }
+                set _pl [expr {round(2.0 * $_dbu)}]
+                lassign $_sr _sx0 _sy0 _sx1 _sy1
+                switch $_side {
+                    left   { set _pr [list $_sx0 $_sy0 [expr {$_sx0 + $_pl}] $_sy1] }
+                    right  { set _pr [list [expr {$_sx1 - $_pl}] $_sy0 $_sx1 $_sy1] }
+                    bottom { set _pr [list $_sx0 $_sy0 $_sx1 [expr {$_sy0 + $_pl}]] }
+                    top    { set _pr [list $_sx0 [expr {$_sy1 - $_pl}] $_sx1 $_sy1] }
+                }
+                set _bp [odb::dbBPin_create $_bt]
+                $_bp setPlacementStatus FIRM
+                odb::dbBox_create $_bp [$_tech findLayer $_lr] {*}$_pr
+                dict lappend _edge_straps $_net [list $_side $_sr]
+                lappend _new [list $_lr pin {*}$_pr]
+                set _to [format "die %s edge pin %s (%.2f %.2f %.2f %.2f)" $_side $_net {*}[lmap _v $_pr {expr {$_v / double($_dbu)}}]]
+            } else {
+                if {$_hor} { set _tx [expr {([lindex $_tgt 0] + [lindex $_tgt 2]) / 2}]; set _ty $_c } else { set _tx $_c; set _ty [expr {([lindex $_tgt 1] + [lindex $_tgt 3]) / 2}] }
+                foreach _v [oss_hm_via_stack $_sw $_lr $_lj $_tx $_ty] {
+                    lappend _new [list $_lr via [$_v xMin] [$_v yMin] [$_v xMax] [$_v yMax]]
+                }
+                set _to [format "%s strap %s (%.2f %.2f %.2f %.2f)" $_net $_lj {*}[lmap _v $_tgt {expr {$_v / double($_dbu)}}]]
+            }
+            foreach _e $_new { lappend _occ([lindex $_e 0]) [linsert [lrange $_e 1 end] 0 $_net] }
+            lappend _rpt [format "%-18s %-26s %-7s -> %-6s %-6s pin %-5s %s strap %s (%.2f %.2f %.2f %.2f)%s -> %s" \
+                $_iname $_cell $_pin $_net $_side $_lp [expr {$_jog ? "jog $_lj," : ""}] $_lr \
+                {*}[lmap _v $_sr {expr {$_v / double($_dbu)}}] "" $_to]
+            incr _npins
+            set _done 1
+            break
+        }
+        if {!$_done} {
+            error "hard macro $_iname ($_cell): no strap for supply pin $_pin -> $_net — [join $_why {; }] (move / re-orient the macro, widen ${_arr}(oss,macro,halo)[expr {$_isx ? ", or ${_arr}(oss,pdn,extra_supply_edge)" : ""}])"
+        }
+    }
+    # Edge tie per extra supply: its straps reach the die edge one per pin;
+    # a tie on the other strap layer in the die margin joins them (one
+    # network, any of its pins a source), vias onto each strap.
+    set _ties {}
+    set _k 0
+    dict for {_net _sl} $_edge_straps {
+        if {[llength $_sl] < 2} { incr _k; continue }
+        set _side [lindex $_sl 0 0]
+        set _hor [expr {$_side in {left right}}]
+        set _lt [expr {$_hor ? $_lvn : $_lhn}]
+        set _lr [expr {$_hor ? $_lhn : $_lvn}]
+        set _wt [expr {$_hor ? $_wv : $_wh}]
+        set _st $_sp($_lt)
+        set _off [expr {round(2.0 * $_dbu) + $_smax + $_wt / 2 + $_k * ($_wt + 2 * $_st)}]
+        lassign $_D _dx0 _dy0 _dx1 _dy1
+        set _xc [dict get [list left [expr {$_dx0 + $_off}] right [expr {$_dx1 - $_off}] bottom [expr {$_dy0 + $_off}] top [expr {$_dy1 - $_off}]] $_side]
+        set _lo ""; set _hi ""
+        foreach _e $_sl {
+            lassign [lindex $_e 1] _x0 _y0 _x1 _y1
+            set _a [expr {$_hor ? $_y0 : $_x0}]; set _b [expr {$_hor ? $_y1 : $_x1}]
+            if {$_lo eq "" || $_a < $_lo} { set _lo $_a }
+            if {$_hi eq "" || $_b > $_hi} { set _hi $_b }
+        }
+        set _tr [expr {$_hor ? [list [expr {$_xc - $_wt / 2}] $_lo [expr {$_xc + $_wt / 2}] $_hi] : [list $_lo [expr {$_xc - $_wt / 2}] $_hi [expr {$_xc + $_wt / 2}]]}]
+        set _core [$_blk getCoreArea]
+        if {[oss_rect_overlap $_tr [list [$_core xMin] [$_core yMin] [$_core xMax] [$_core yMax]]]} {
+            error "extra supply $_net: no room for its edge tie in the die margin — increase ${_arr}(oss,fp,core_margin)"
+        }
+        if {[info exists _occ($_lt)]} {
+            set _tb [oss_rect_bloat $_tr $_st]
+            foreach _o $_occ($_lt) {
+                if {[lindex $_o 0] ne $_net && [oss_rect_overlap $_tb [lrange $_o 2 5]]} { error "extra supply $_net: its edge tie on $_lt clashes with [lindex $_o 0] at {[lrange $_o 2 5]}" }
+            }
+        }
+        set _sw [odb::dbSWire_create [$_blk findNet $_net] "ROUTED"]
+        odb::dbSBox_create $_sw [$_tech findLayer $_lt] {*}$_tr "STRIPE"
+        lappend _occ($_lt) [list $_net wire {*}$_tr]
+        foreach _e $_sl {
+            lassign [lindex $_e 1] _x0 _y0 _x1 _y1
+            if {$_hor} { oss_hm_via_stack $_sw $_lt $_lr $_xc [expr {($_y0 + $_y1) / 2}] } else { oss_hm_via_stack $_sw $_lt $_lr [expr {($_x0 + $_x1) / 2}] $_xc }
+        }
+        lappend _ties [format "edge tie %s %s (%.2f %.2f %.2f %.2f), %d strap(s)" $_net $_lt {*}[lmap _v $_tr {expr {$_v / double($_dbu)}}] [llength $_sl]]
+        incr _k
+    }
+    set _fh [open "$::REPORTS_DIR/hard_macro_power.rpt" w]
+    puts $_fh "Hard-macro supply straps (tech(<cat>,pin_map,<cell>); extra supplies project(pdn,extra_supplies) {$_extra}, edge [expr {$_edge eq "" ? "-" : $_edge}])"
+    puts $_fh "keep-out = bbox + halo [oss_get $_arr oss,macro,halo] um: $_ncut core-grid shape(s) cut / removed"
+    puts $_fh "instance           cell                       pin        net    side   escape / strap / target"
+    foreach _l $_rpt { puts $_fh $_l }
+    foreach _l $_ties { puts $_fh $_l }
+    foreach _i $_insts {
+        set _ii [$_blk findInst $_i]; set _b [$_ii getBBox]
+        puts $_fh [format "placed %-18s %-26s %s (%.2f %.2f %.2f %.2f)" $_i [[$_ii getMaster] getName] [$_ii getOrient] \
+            [expr {[$_b xMin] / double($_dbu)}] [expr {[$_b yMin] / double($_dbu)}] [expr {[$_b xMax] / double($_dbu)}] [expr {[$_b yMax] / double($_dbu)}]]
+    }
+    close $_fh
+    handle_info "Hard macros: $_npins supply pin(s) strapped on [llength $_insts] macro(s) — $::REPORTS_DIR/hard_macro_power.rpt"
+}
+
 # Instance names of a child block's master in the linked design.
 proc oss_block_insts {block} {
     set _out {}
@@ -503,7 +1354,7 @@ proc oss_check_power {} {
     global oss_upf
     if {![oss_pdn_enabled]} { handle_info "PDN off (project(pdn,enable)) — power grid check skipped"; return }
     set _bad {}
-    foreach _n [lsort -unique [concat $oss_upf(nets) [oss_get project power,rail_nets]]] {
+    foreach _n [lsort -unique [concat $oss_upf(nets) [oss_get project power,rail_nets] [dict keys [oss_extra_supplies]]]] {
         set _net [[ord::get_db_block] findNet $_n]
         if {$_net eq "NULL"} continue
         if {[llength [$_net getITerms]] == 0} { continue }    ;# feedthrough rail
@@ -661,9 +1512,82 @@ proc oss_fp_floorplan {} {
     oss_make_tracks
 }
 
-# Child hard blocks: explicit oss,macro,placement {inst x y orient ...} or
-# rtl_macro_placer; DL2 children snapped to the rail pitch. Report:
-# oss_fp_macro_report.
+# oss,macro,placement as a flat {inst x y orient flags ...} list (flags: "" or
+# -exact / -allow_overlap). The value is a macro placement file (user
+# 2026-12-07: hundreds of macros do not belong in a config value): a Tcl file
+# of OpenROAD place_macro commands, one per macro —
+#   place_macro -macro_name <inst> -location {<x> <y>} -orientation <R0|MX|MY|R180> [-exact]
+# Without -exact place_macro snaps the macro so its pins sit on tracks; the
+# floorplan writes the placed result with -exact to outputs/macro_placement.tcl,
+# so a placed floorplan is reusable as is. Relative paths resolve against the
+# block's workarea dir (the run dir's parent). The file is parsed, not sourced:
+# any other command is an error. A value that is not one path is the legacy
+# inline {inst x y orient ...} list.
+proc oss_macro_placement {value} {
+    if {[llength $value] != 1} {
+        return [concat {*}[lmap {_i _x _y _o} $value { list $_i $_x $_y $_o {} }]]
+    }
+    set _f [lindex $value 0]
+    if {[file pathtype $_f] ne "absolute"} {
+        set _f [file normalize [file join [file dirname $::env(CBFLOW_RUN_DIR)] $_f]]
+    }
+    if {![file isfile $_f]} {
+        error "oss,macro,placement: macro placement file $_f not found"
+    }
+    set _fh [open $_f]; set _txt [read $_fh]; close $_fh
+    set _out {}; set _n 0
+    foreach _line [split $_txt "\n"] {
+        incr _n
+        set _line [string trim $_line]
+        if {$_line eq "" || [string index $_line 0] eq "#"} continue
+        if {[lindex $_line 0] ne "place_macro"} {
+            error "$_f:$_n: expected 'place_macro -macro_name <inst> -location {x y} -orientation <o> \[-exact\]', got: $_line"
+        }
+        set _o [dict create]; set _flags {}
+        set _args [lrange $_line 1 end]
+        for {set _k 0} {$_k < [llength $_args]} {incr _k} {
+            set _a [lindex $_args $_k]
+            if {$_a in {-exact -allow_overlap}} { lappend _flags $_a; continue }
+            if {$_a ni {-macro_name -location -orientation} || $_k + 1 >= [llength $_args]} {
+                error "$_f:$_n: unexpected place_macro argument '$_a'"
+            }
+            dict set _o $_a [lindex $_args [incr _k]]
+        }
+        foreach _k {-macro_name -location -orientation} {
+            if {![dict exists $_o $_k]} { error "$_f:$_n: place_macro without $_k" }
+        }
+        set _loc [dict get $_o -location]
+        if {[llength $_loc] != 2 || ![string is double -strict [lindex $_loc 0]] || ![string is double -strict [lindex $_loc 1]]} {
+            error "$_f:$_n: -location must be {x y} in um, got {$_loc}"
+        }
+        lappend _out [dict get $_o -macro_name] {*}$_loc [dict get $_o -orientation] $_flags
+    }
+    if {[llength $_out] == 0} { error "oss,macro,placement: $_f places no macro" }
+    catch { handle_info "Macro placement file: $_f ([expr {[llength $_out] / 5}] macros)" }
+    return $_out
+}
+
+# Write the hard-macro placement as place_macro commands (oss_macro_placement format).
+proc oss_write_macro_placement {file} {
+    set _dbu [[ord::get_db_tech] getDbUnitsPerMicron]
+    set _fh [open $file w]
+    # no clock format: the container's Tcl has no timezone data
+    puts $_fh "# [oss_get flow design_name] hard-macro placement (CBflow FP $::env(CBFLOW_RUN_DIR))"
+    foreach _i [[ord::get_db_block] getInsts] {
+        if {![[$_i getMaster] isBlock]} continue
+        # place_macro -location = the bounding box's lower-left corner, exact in dbu
+        set _bb [$_i getBBox]
+        set _xy [lmap _v [list [$_bb xMin] [$_bb yMin]] {
+            string trimright [string trimright [format %.6f [expr {$_v / double($_dbu)}]] 0] .
+        }]
+        puts $_fh "place_macro -macro_name [$_i getName] -location {$_xy} -orientation [$_i getOrient] -exact"
+    }
+    close $_fh
+}
+
+# Child hard blocks: oss,macro,placement file / explicit list, row, or
+# rtl_macro_placer; DL2 children snapped to the rail pitch. The final
+# placement goes to outputs/macro_placement.tcl. Report: oss_fp_macro_report.
 proc oss_fp_place_macros {blocks} {
     # every hard macro: child blocks and memory macros
     if {[llength $blocks] == 0 && [llength [oss_memory_insts $blocks]] == 0} return
@@ -682,8 +1606,11 @@ proc oss_fp_place_macros {blocks} {
             set _x [expr {$_x + [[$_i getMaster] getWidth] / double($_dbu) + $_chan}]
         }
     } elseif {$_pl ne ""} {
-        foreach {_inst _x _y _o} $_pl {
-            place_macro -macro_name $_inst -location [list $_x $_y] -orientation $_o
+        foreach {_inst _x _y _o _flags} [oss_macro_placement $_pl] {
+            if {[[ord::get_db_block] findInst $_inst] eq "NULL"} {
+                error "oss,macro,placement: no instance $_inst in the design"
+            }
+            place_macro -macro_name $_inst -location [list $_x $_y] -orientation $_o {*}$_flags
         }
     } else {
         # min channel between macros = the halo (the -halo_width/-halo_height
@@ -707,47 +1634,171 @@ proc oss_fp_place_macros {blocks} {
             }
         }
     }
+    oss_write_macro_placement [oss_stage_out macro_placement.tcl]
 }
 
-# <flow>(oss,macro,blockage_sides) {left right bottom}: hard placement
+# <flow>(oss,macro,blockage_sides) {left right bottom top}: hard placement
 # blockages from each child macro out to the core edge on those sides (side
 # strips run from the core bottom to the macro top + halo), so standard cells
 # sit only where the floorplan leaves room — e.g. above a macro in the bottom
 # corner. Runs after tapcell: each region is clipped to the rows that remain,
 # leaving the endcap sites at every row end outside it (detailed placement
 # rejects fixed cells under a blockage). Written to the DEF (BLOCKAGES).
+#   edge (alone): macros within oss,fp,macro_channel of each other (in x and y)
+#   form a cluster; a SOFT blockage over the cluster's envelope (every gap
+#   between its macros and every junction where gaps meet: global placement
+#   keeps logic out, repair / timing buffers may still go there) and a hard
+#   blockage from each macro of the cluster to each core edge the cluster sits
+#   within oss,fp,macro_channel of (no cells between macros and the die edge;
+#   well taps under hard blockages removed). Same rule as the v1.0.0 command file.
+#   <flow>(oss,macro,open_channels) {stacked} (optional, edge only): the channel
+#   between two vertically stacked macros of a cluster (overlapping in x, gap <=
+#   macro_channel) gets no soft blockage — cells (e.g. the macros' readout logic next
+#   to pins that face each other) may go there; column gaps, junctions and the edge
+#   strips stay blocked. "" (unset) blocks every gap.
+proc oss_rect_minus_holes {rect holes} {
+    # rect minus every hole (oss_rect_subtract per hole) -> list of rects
+    set _out [list $rect]
+    foreach _h $holes {
+        set _nx {}
+        foreach _r $_out { lappend _nx {*}[oss_rect_subtract $_r $_h] }
+        set _out $_nx
+    }
+    return $_out
+}
 proc oss_fp_macro_blockages {} {
     set _arr [oss_flow_arr]
     if {![info exists ::${_arr}(oss,macro,blockage_sides)]} { error "${_arr}(oss,macro,blockage_sides) is not set" }
     set _sides [set ::${_arr}(oss,macro,blockage_sides)]
-    if {[llength $_sides] == 0} return
-    foreach _s $_sides {
-        if {$_s ni {left right bottom top}} { error "${_arr}(oss,macro,blockage_sides): unknown side '$_s' (left right bottom top)" }
-    }
-    set _blk  [ord::get_db_block]
-    set _dbu  [[ord::get_db_tech] getDbUnitsPerMicron]
-    set _halo [expr {round([oss_get $_arr oss,macro,halo] * $_dbu)}]
-    set _c    [$_blk getCoreArea]
-    lassign [list [$_c xMin] [$_c yMin] [$_c xMax] [$_c yMax]] _cx0 _cy0 _cx1 _cy1
-    set _ecm  [[ord::get_db] findMaster [oss_trk endcap]]
-    if {$_ecm eq "NULL"} { error "endcap master [oss_trk endcap] not in the LEFs" }
-    set _ecw  [$_ecm getWidth]
-    foreach _i [$_blk getInsts] {
-        if {![[$_i getMaster] isBlock]} continue
-        set _b [$_i getBBox]
-        lassign [list [$_b xMin] [$_b yMin] [$_b xMax] [$_b yMax]] _x0 _y0 _x1 _y1
-        set _rects {}
+    if {[llength $_sides] > 0} {
         foreach _s $_sides {
-            switch $_s {
-                left   { lappend _rects $_s $_cx0 $_cy0 $_x0 [expr {$_y1 + $_halo}] }
-                right  { lappend _rects $_s $_x1 $_cy0 $_cx1 [expr {$_y1 + $_halo}] }
-                bottom { lappend _rects $_s $_x0 $_cy0 $_x1 $_y0 }
-                top    { lappend _rects $_s $_x0 $_y1 $_x1 $_cy1 }
+            if {$_s ni {left right bottom top edge}} { error "${_arr}(oss,macro,blockage_sides): unknown side '$_s' (left right bottom top, or edge)" }
+        }
+        if {"edge" in $_sides && [llength $_sides] > 1} { error "${_arr}(oss,macro,blockage_sides): edge is used alone" }
+        set _blk  [ord::get_db_block]
+        set _dbu  [[ord::get_db_tech] getDbUnitsPerMicron]
+        set _halo [expr {round([oss_get $_arr oss,macro,halo] * $_dbu)}]
+        set _c    [$_blk getCoreArea]
+        lassign [list [$_c xMin] [$_c yMin] [$_c xMax] [$_c yMax]] _cx0 _cy0 _cx1 _cy1
+        set _ecm  [[ord::get_db] findMaster [oss_trk endcap]]
+        if {$_ecm eq "NULL"} { error "endcap master [oss_trk endcap] not in the LEFs" }
+        set _ecw  [$_ecm getWidth]
+        set _macros {}
+        foreach _i [$_blk getInsts] {
+            if {[[$_i getMaster] isBlock]} { lappend _macros $_i }
+        }
+        # regions: {label side x0 y0 x1 y1}; holes: open stacked channels (edge only)
+        set _regions {}
+        set _holes {}
+        if {$_sides eq "edge"} {
+            set _ch [expr {round([oss_get $_arr oss,fp,macro_channel] * $_dbu)}]
+            # Clusters: macros whose boxes are within macro_channel in x and y (gap
+            # neighbours and diagonal neighbours across a junction) belong together
+            set _nm [llength $_macros]
+            for {set _p 0} {$_p < $_nm} {incr _p} { set _cl($_p) $_p }
+            for {set _p 0} {$_p < $_nm} {incr _p} {
+                set _A [[lindex $_macros $_p] getBBox]
+                for {set _q [expr {$_p + 1}]} {$_q < $_nm} {incr _q} {
+                    set _B [[lindex $_macros $_q] getBBox]
+                    set _gx [expr {max([$_B xMin] - [$_A xMax], [$_A xMin] - [$_B xMax])}]
+                    set _gy [expr {max([$_B yMin] - [$_A yMax], [$_A yMin] - [$_B yMax])}]
+                    if {$_gx <= $_ch && $_gy <= $_ch} {
+                        set _ra $_cl($_p); while {$_cl($_ra) != $_ra} { set _ra $_cl($_ra) }
+                        set _rb $_cl($_q); while {$_cl($_rb) != $_rb} { set _rb $_cl($_rb) }
+                        set _cl($_rb) $_ra
+                    }
+                }
+            }
+            # open stacked channels: x-overlapping macro pairs, vertical gap <= macro_channel
+            set _open [oss_fp_opt oss,macro,open_channels]
+            foreach _o $_open {
+                if {$_o ni {stacked}} { error "${_arr}(oss,macro,open_channels): unknown '$_o' (stacked)" }
+            }
+            if {"stacked" in $_open} {
+                for {set _p 0} {$_p < $_nm} {incr _p} {
+                    set _A [[lindex $_macros $_p] getBBox]
+                    for {set _q [expr {$_p + 1}]} {$_q < $_nm} {incr _q} {
+                        set _B [[lindex $_macros $_q] getBBox]
+                        set _ox0 [expr {max([$_A xMin], [$_B xMin])}]; set _ox1 [expr {min([$_A xMax], [$_B xMax])}]
+                        if {$_ox1 <= $_ox0} continue
+                        if {[$_B yMin] >= [$_A yMax]} { set _hy0 [$_A yMax]; set _hy1 [$_B yMin] } \
+                        elseif {[$_A yMin] >= [$_B yMax]} { set _hy0 [$_B yMax]; set _hy1 [$_A yMin] } else continue
+                        if {$_hy1 - $_hy0 > $_ch || $_hy1 <= $_hy0} continue
+                        # only facing neighbours: no third macro inside the channel
+                        set _between 0
+                        foreach _k $_macros {
+                            if {$_k eq [lindex $_macros $_p] || $_k eq [lindex $_macros $_q]} continue
+                            set _K [$_k getBBox]
+                            if {[$_K xMax] > $_ox0 && [$_K xMin] < $_ox1 && [$_K yMax] > $_hy0 && [$_K yMin] < $_hy1} { set _between 1; break }
+                        }
+                        if {$_between} continue
+                        lappend _holes [list $_ox0 $_hy0 $_ox1 $_hy1]
+                        handle_info [format "  open channel %s / %s (%.2f %.2f %.2f %.2f): no soft blockage" \
+                            [[lindex $_macros $_p] getName] [[lindex $_macros $_q] getName] \
+                            [expr {$_ox0 / double($_dbu)}] [expr {$_hy0 / double($_dbu)}] [expr {$_ox1 / double($_dbu)}] [expr {$_hy1 / double($_dbu)}]]
+                    }
+                }
+            }
+            set _cbox [dict create]
+            set _cnam [dict create]
+            for {set _p 0} {$_p < $_nm} {incr _p} {
+                set _r $_p; while {$_cl($_r) != $_r} { set _r $_cl($_r) }
+                set _b [[lindex $_macros $_p] getBBox]
+                set _bb [list [$_b xMin] [$_b yMin] [$_b xMax] [$_b yMax]]
+                if {[dict exists $_cbox $_r]} {
+                    lassign [dict get $_cbox $_r] _a0 _b0 _a1 _b1
+                    set _bb [list [expr {min($_a0, [lindex $_bb 0])}] [expr {min($_b0, [lindex $_bb 1])}] \
+                                  [expr {max($_a1, [lindex $_bb 2])}] [expr {max($_b1, [lindex $_bb 3])}]]
+                }
+                dict set _cbox $_r $_bb
+                dict lappend _cnam $_r [[lindex $_macros $_p] getName]
+            }
+            dict for {_r _bb} $_cbox {
+                lassign $_bb _x0 _y0 _x1 _y1
+                set _ns [dict get $_cnam $_r]
+                set _n [expr {[llength $_ns] == 1 ? [lindex $_ns 0] : "[lindex $_ns 0]+[expr {[llength $_ns] - 1}]"}]
+                set _nl [expr {$_x0 - $_cx0 <= $_ch}]; set _nr [expr {$_cx1 - $_x1 <= $_ch}]
+                set _nb [expr {$_y0 - $_cy0 <= $_ch}]; set _nt [expr {$_cy1 - $_y1 <= $_ch}]
+                # every free row inside the cluster envelope — gaps between macros, the
+                # junctions where gaps meet, and the gap ends / corners out to each core edge
+                # the cluster sits within macro_channel of — soft (buffers only, no logic).
+                # Soft, not hard: those rows carry well taps, and detailed placement rejects
+                # fixed cells under a hard blockage.
+                if {[llength $_ns] > 1} {
+                    lappend _regions $_n gap [expr {$_nl ? $_cx0 : $_x0}] [expr {$_nb ? $_cy0 : $_y0}] \
+                                             [expr {$_nr ? $_cx1 : $_x1}] [expr {$_nt ? $_cy1 : $_y1}]
+                }
+                # hard from each macro of the cluster to each core edge the cluster sits within
+                # macro_channel of, over the macro's own span (no cells between macro and edge)
+                foreach _i $_macros {
+                    if {[$_i getName] ni $_ns} continue
+                    set _b [$_i getBBox]
+                    lassign [list [$_b xMin] [$_b yMin] [$_b xMax] [$_b yMax]] _mx0 _my0 _mx1 _my1
+                    set _mn [$_i getName]
+                    if {$_nl && $_mx0 - $_cx0 <= $_ch} { lappend _regions $_mn left   $_cx0 $_my0 $_mx0 $_my1 }
+                    if {$_nr && $_cx1 - $_mx1 <= $_ch} { lappend _regions $_mn right  $_mx1 $_my0 $_cx1 $_my1 }
+                    if {$_nb && $_my0 - $_cy0 <= $_ch} { lappend _regions $_mn bottom $_mx0 $_cy0 $_mx1 $_my0 }
+                    if {$_nt && $_cy1 - $_my1 <= $_ch} { lappend _regions $_mn top    $_mx0 $_my1 $_mx1 $_cy1 }
+                }
+            }
+        } else {
+            foreach _i $_macros {
+                set _b [$_i getBBox]
+                lassign [list [$_b xMin] [$_b yMin] [$_b xMax] [$_b yMax]] _x0 _y0 _x1 _y1
+                foreach _s $_sides {
+                    switch $_s {
+                        left   { lappend _regions [$_i getName] $_s $_cx0 $_cy0 $_x0 [expr {$_y1 + $_halo}] }
+                        right  { lappend _regions [$_i getName] $_s $_x1 $_cy0 $_cx1 [expr {$_y1 + $_halo}] }
+                        bottom { lappend _regions [$_i getName] $_s $_x0 $_cy0 $_x1 $_y0 }
+                        top    { lappend _regions [$_i getName] $_s $_x0 $_y1 $_x1 $_cy1 }
+                    }
+                }
             }
         }
-        foreach {_s _a _bb _cc _d} $_rects {
+        foreach {_lab _s _a _bb _cc _d} $_regions {
             set _a [expr {max($_a, $_cx0)}]; set _bb [expr {max($_bb, $_cy0)}]
             set _cc [expr {min($_cc, $_cx1)}]; set _d [expr {min($_d, $_cy1)}]
+            if {$_cc <= $_a || $_d <= $_bb} continue
             # rows inside the region, minus their endcap sites; rows with the
             # same x span merge into one blockage
             set _spans [dict create]
@@ -766,14 +1817,39 @@ proc oss_fp_macro_blockages {} {
                 }
             }
             if {[dict size $_spans] == 0} {
-                handle_info "  [$_i getName] $_s: no rows between macro and core edge — no blockage"
+                handle_info "  $_lab $_s: no rows in the region — no blockage"
                 continue
             }
+            set _rects {}
             dict for {_k _y} $_spans {
                 lassign $_k _sx0 _sx1
                 lassign $_y _sy0 _sy1
-                odb::dbBlockage_create $_blk $_sx0 $_sy0 $_sx1 $_sy1
-                handle_info [format "  placement blockage [$_i getName] %-6s (%.2f %.2f %.2f %.2f)" $_s \
+                if {$_s eq "gap"} {
+                    set _rects [concat $_rects [oss_rect_minus_holes [list $_sx0 $_sy0 $_sx1 $_sy1] $_holes]]
+                } else {
+                    lappend _rects [list $_sx0 $_sy0 $_sx1 $_sy1]
+                }
+            }
+            foreach _rc $_rects {
+                lassign $_rc _sx0 _sy0 _sx1 _sy1
+                set _bk [odb::dbBlockage_create $_blk $_sx0 $_sy0 $_sx1 $_sy1]
+                # channels between macros: soft (buffers only); everything else hard
+                if {$_s eq "gap"} { $_bk setSoft }
+                # no cell can go under a hard blockage, so its well taps serve nothing — and
+                # detailed placement rejects fixed cells there (DPL-0004): remove them
+                if {$_s ne "gap"} {
+                    set _nt 0
+                    foreach _i [$_blk getInsts] {
+                        if {[[$_i getMaster] getName] ne [oss_trk well_tap]} continue
+                        set _ib [$_i getBBox]
+                        if {[$_ib xMin] >= $_sx0 && [$_ib xMax] <= $_sx1 && [$_ib yMin] >= $_sy0 && [$_ib yMax] <= $_sy1} {
+                            odb::dbInst_destroy $_i; incr _nt
+                        }
+                    }
+                    if {$_nt} { handle_info "  $_lab $_s: $_nt well taps under the blockage removed" }
+                }
+                handle_info [format "  placement blockage %s %-6s %s (%.2f %.2f %.2f %.2f)" $_lab $_s \
+                    [expr {$_s eq "gap" ? "soft" : "hard"}] \
                     [expr {$_sx0 / double($_dbu)}] [expr {$_sy0 / double($_dbu)}] [expr {$_sx1 / double($_dbu)}] [expr {$_sy1 / double($_dbu)}]]
             }
         }
@@ -876,6 +1952,7 @@ proc oss_fp_power {design blocks} {
     }
     set _p [oss_pdn $design $blocks]
     handle_info "PDN: [dict get $_p position] pins=[dict get $_p pins] rails=[dict get $_p rails]"
+    oss_pdn_hard_macros $blocks
     oss_check_power
 }
 
@@ -918,7 +1995,7 @@ proc oss_node_output {node file} {
 # (+ final.scandef when the database holds scan chains — read from the
 # SYNTH scandef by PNR init_design with project(dft,enable))
 proc oss_deliverable_cmds {outdir blocks} {
-    set _cdl [list [oss_trk cdl_stdcell] {*}[oss_memory_files cdl]]
+    set _cdl [list [oss_trk cdl_stdcell] {*}[oss_hard_macro_files cdl]]
     foreach _b $blocks { lappend _cdl [oss_get tech block,$_b,cdl] }
     return [list \
         [list write_def $outdir/final.def] \
@@ -936,7 +2013,7 @@ proc oss_deliverable_cmds {outdir blocks} {
 proc oss_export_views {blocks} {
     set _lefs [list [oss_ms "[oss_track],lef_tech"] {*}[oss_cell_lefs]]
     set _gds [list [oss_trk gds_stdcell]]
-    lappend _gds  {*}[oss_memory_files gds]
+    lappend _gds  {*}[oss_hard_macro_files gds]
     foreach _b $blocks {
         set _v [hier_block_views $_b]
         lappend _lefs [dict get $_v lef]
@@ -1275,7 +2352,7 @@ proc oss_def2gds {def out min_area klayout_cmd} {
     set _design [oss_get flow design_name]
     set _lefs [list [oss_ms "[oss_track],lef_tech"] {*}[oss_cell_lefs]]
     set _gds [list [oss_trk gds_stdcell]]
-    lappend _gds  {*}[oss_memory_files gds]
+    lappend _gds  {*}[oss_hard_macro_files gds]
     foreach _b $blocks {
         set _v [hier_block_views $_b]
         lappend _lefs [dict get $_v lef]
@@ -1775,6 +2852,8 @@ proc oss_apply_upf {design} {
         set _kind [expr {[lsearch -exact $_grounds $_net] >= 0 ? "-ground" : "-power"}]
         add_global_connection -net $_net -inst_pattern "^[string map {[ \\[ ] \\]} $_inst]\$" -pin_pattern "^${_pin}\$" $_kind
     }
+    # Non-memory hard macros (analog / ip / io): per-cell supply pin maps
+    set _hm [oss_hm_global_connect [hier_children $design] $_vdd $_vss]
     foreach _p [oss_trk power_pins]  { add_global_connection -net $_vdd -pin_pattern "^${_p}\$" -power }
     foreach _p [oss_trk ground_pins] { add_global_connection -net $_vss -pin_pattern "^${_p}\$" -ground }
     if {[oss_has_memories]} {
@@ -1794,6 +2873,10 @@ proc oss_apply_upf {design} {
     foreach _d $oss_upf(dropped_opts) { puts $_fh "  $_d" }
     puts $_fh "\nSupply connections → add_global_connection:"
     foreach {_net _inst _pin} $oss_upf(conn) { puts $_fh "  $_inst/$_pin -> $_net" }
+    if {[llength $_hm]} {
+        puts $_fh "\nHard-macro supply pins (tech(<cat>,pin_map,<cell>), project(pdn,extra_supplies)):"
+        foreach {_inst _pin _net} $_hm { puts $_fh "  $_inst/$_pin -> $_net" }
+    }
     puts $_fh "\nNot implemented by OpenROAD — documented intent only ([llength $oss_upf(skipped)]):"
     foreach _c $oss_upf(skipped) { puts $_fh "  $_c" }
     close $_fh
@@ -1838,16 +2921,18 @@ source "$::env(FLOW_DIR)/global/utils/utilities/$::env(UTILITIES_VERSION)/oss_ch
 
 # ── RTL filelists with include directories / defines (CBflow IP pool) ──
 # One entry per line: a source path, +incdir+<d>[+<d>], +define+<K>[=<V>], -I<d>, -D<K>[=<V>],
-# comments # / //; the comment `// cbflow: single_unit` = one compilation unit (slang /
+# comments # / //; `// cbflow: blackbox <path>` = <path> (also listed) is a hard macro's behavioural model:
+# simulation reads it, synthesis reads only its interface; the comment `// cbflow: single_unit` = one compilation unit (slang /
 # yosys-slang --single-unit; other tools ignore it). A plain filelist (paths only) reads as before.
 # oss_filelist_read <f> -> dict {files {...} incdirs {...} defines {K V ...}}
 proc oss_filelist_read {f} {
     set _fh [open $f]; set _t [read $_fh]; close $_fh
     set _base [file dirname [file normalize $f]]
-    set _files {}; set _inc {}; set _def [dict create]; set _su 0
+    set _files {}; set _inc {}; set _def [dict create]; set _su 0; set _bb {}
     foreach _l [split $_t \n] {
         set _l [string trim $_l]
         if {[regexp {^//\s*cbflow:\s*single_unit\s*$} $_l]} { set _su 1; continue }
+        if {[regexp {^//\s*cbflow:\s*blackbox\s+(\S+)\s*$} $_l -> _p]} { lappend _bb [file join $_base $_p]; continue }
         if {$_l eq "" || [string match "#*" $_l] || [string match "//*" $_l]} continue
         foreach _tok [regexp -all -inline {\S+} $_l] {
             if {[string match "+incdir+*" $_tok]} {
@@ -1874,12 +2959,13 @@ proc oss_filelist_read {f} {
             }
         }
     }
-    return [dict create files $_files incdirs $_inc defines $_def single_unit $_su]
+    return [dict create files $_files incdirs $_inc defines $_def single_unit $_su blackbox $_bb]
 }
 
 proc oss_filelist_write {f fl} {
     set _lines {}
     if {[dict exists $fl single_unit] && [dict get $fl single_unit]} { lappend _lines "// cbflow: single_unit" }
+    if {[dict exists $fl blackbox]} { foreach _b [dict get $fl blackbox] { lappend _lines "// cbflow: blackbox $_b" } }
     if {[llength [dict get $fl incdirs]]} { lappend _lines "+incdir+[join [dict get $fl incdirs] +]" }
     dict for {_k _v} [dict get $fl defines] { lappend _lines [expr {$_v eq "" ? "+define+$_k" : "+define+$_k=$_v"}] }
     oss_write_file $f "[join [concat $_lines [dict get $fl files]] \n]\n"
@@ -1919,9 +3005,28 @@ proc oss_release_rtl_relpath {f} {
 
 # Copy the sources of a filelist dict into the release (rtl/...) and write <out_f> at the
 # released paths; pool IPs also bring their licence files (ip/<family>/<version>/LICENSE*).
+# oss_model_stub <model.v> <stub> — the ANSI header of every module of a behavioural model
+# (a hard macro: analog / layout IP, `// cbflow: blackbox` in a filelist) as an empty
+# (* blackbox *) module: comments stripped, parameters and ports kept, the body dropped.
+proc oss_model_stub {model stub} {
+    set _fh [open $model]; set _t [read $_fh]; close $_fh
+    regsub -all {/\*.*?\*/} $_t { } _t
+    regsub -all {//[^\n]*} $_t {} _t
+    set _out {}
+    foreach {_ _hdr} [regexp -all -inline {(module\s+\w+\s*(?:#\s*\([^;]*?\))?\s*\([^;]*?\)\s*;)} $_t] {
+        lappend _out "(* blackbox *) $_hdr\nendmodule"
+    }
+    if {![llength $_out]} { error "oss_model_stub: no ANSI module header in $model" }
+    set _fh [open $stub w]; puts $_fh [join $_out \n]; close $_fh
+}
+
 proc oss_release_rtl {fl rel_dir out_f} {
     set _rel_files {}; set _done [dict create]
-    foreach _f [dict get $fl files] {
+    # black-boxed hard macro models are released and listed as sources (simulation reads
+    # them; synthesis / lint / CDC see the blackbox marker and use stubs) even when the
+    # input source list left them out
+    set _bbox [expr {[dict exists $fl blackbox] ? [dict get $fl blackbox] : {}}]
+    foreach _f [concat [dict get $fl files] [lmap _b $_bbox { expr {$_b in [dict get $fl files] ? [continue] : $_b} }]] {
         set _r [oss_release_rtl_relpath $_f]
         ::CBFlow::Release::copy_file $_f "rtl/[file dirname $_r]" [file tail $_r]
         lappend _rel_files "$rel_dir/rtl/$_r"
@@ -1949,6 +3054,9 @@ proc oss_release_rtl {fl rel_dir out_f} {
     set _rel_inc [lmap _d [dict get $fl incdirs] {
         expr {[regexp {/ip_pool/} $_d] || [regexp {/rtl/ip/} $_d] ? "$rel_dir/rtl/[oss_release_rtl_relpath $_d]" : $_d}
     }]
+    set _rel_bb [lmap _b [expr {[dict exists $fl blackbox] ? [dict get $fl blackbox] : {}}] {
+        string cat "$rel_dir/rtl/" [oss_release_rtl_relpath $_b]
+    }]
     oss_filelist_write $out_f [dict create files $_rel_files incdirs $_rel_inc defines [dict get $fl defines] \
-        single_unit [expr {[dict exists $fl single_unit] && [dict get $fl single_unit]}]]
+        single_unit [expr {[dict exists $fl single_unit] && [dict get $fl single_unit]}] blackbox $_rel_bb]
 }

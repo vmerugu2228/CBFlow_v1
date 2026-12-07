@@ -28,4 +28,4 @@ flow_proc emit_init_script {
 }
 
 flow_proc init_run { emit_init_script }
-init_run
+flow_exec_all          ;# runs every registered flow_proc (init_run ...) in order

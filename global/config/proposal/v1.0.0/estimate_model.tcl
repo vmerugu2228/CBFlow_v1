@@ -19,6 +19,10 @@
 #                                      of the phases the discipline is active in;
 #                                      the only rule implemented)
 #   model,<DISC>,role_mix              {role fraction role fraction …}, sums to 1
+#   model,fte_step                     staffing granularity: each role's FTE per month is a
+#                                      multiple of this (e.g. 0.5 — no fraction of a person below it)
+#   model,fte_rounding                 up   (round each allocation up to the step; the staffed
+#                                      person-months — not the model effort — are priced)
 #
 # Licences (seats per month of a tool)
 #     = ceil( engineers of the discipline using the tool * model,seats_per_engineer,<tool> )
@@ -38,6 +42,8 @@
 #                                      <= med_max medium, else high
 # =============================================================================
 
+set proposal(model,fte_step)        "0.5"   ;# owner rule (vmerugu 2026-12-07): resources in multiples of 0.5
+set proposal(model,fte_rounding)    "up"
 # set proposal(model,weeks_per_month) ""
 # set proposal(model,spread)          ""
 # set proposal(model,RTL,drivers)     {}

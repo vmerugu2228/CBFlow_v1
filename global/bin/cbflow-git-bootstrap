@@ -94,6 +94,18 @@ case "$disc" in
         patterns=(DV global bin inputs workarea docs)
         disc_upper="DV"
         ;;
+    rtl|RTL)
+        patterns=(RTL global bin inputs workarea docs)
+        disc_upper="RTL"
+        ;;
+    ad|AD)
+        patterns=(AD global bin inputs workarea docs)
+        disc_upper="AD"
+        ;;
+    al|AL)
+        patterns=(AL global bin inputs workarea docs)
+        disc_upper="AL"
+        ;;
     all|ALL|integrator)
         if [[ -n "$project" ]]; then
             echo "error: --project is meaningless with 'all' — integrator view ignores" \
@@ -106,7 +118,7 @@ case "$disc" in
         exit 0
         ;;
     *)
-        echo "error: unknown discipline '$disc' (expected pd|dft|dv|all)" >&2
+        echo "error: unknown discipline '$disc' (expected pd|dft|dv|rtl|ad|al|all)" >&2
         usage 2
         ;;
 esac

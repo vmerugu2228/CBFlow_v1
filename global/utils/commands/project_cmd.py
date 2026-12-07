@@ -539,11 +539,13 @@ def cmd_create_interactive(projects: dict, project_list: dict) -> int:
     frontend_owner = get_input("    Frontend Owner", required=True)
     backend_owner = get_input("    Backend Owner", required=True)
     verification_owner = get_input("    Verification Owner", required=True)
+    analog_owner = get_input("    Analog Owner (AD / AL)", default="NA", required=False)
 
     flow_owners = {
         "frontend": frontend_owner,
         "backend": backend_owner,
-        "verification": verification_owner
+        "verification": verification_owner,
+        "analog": analog_owner
     }
 
     # Technology Selection
@@ -617,6 +619,7 @@ def cmd_create_interactive(projects: dict, project_list: dict) -> int:
     logger.info(f"    Frontend:      {flow_owners['frontend']}")
     logger.info(f"    Backend:       {flow_owners['backend']}")
     logger.info(f"    Verification:  {flow_owners['verification']}")
+    logger.info(f"    Analog:        {flow_owners['analog']}")
     logger.info(f"  Technology:    {technology}")
     logger.info(f"  Status:        active")
     logger.info(f"  Phases:        {', '.join(phases)}")

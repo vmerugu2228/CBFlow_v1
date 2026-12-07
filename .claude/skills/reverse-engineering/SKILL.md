@@ -5,6 +5,15 @@ description: Recover the specification, architecture and micro-architecture of a
 
 # Reverse engineering (design → CBflow spec)
 
+> **Run rule (highest priority, user 2026-12-06).** Every tool run — timing, synthesis, lint,
+> CDC, simulation, floorplan, signoff, including temporary / scratch / exploratory / "quick
+> result" runs — is a CBflow run in the project workarea (`<project(workarea_path)>/<block>`):
+> its own `uc_<FLOW>_*.tcl` + `bin/cbflow workspace create --config …` + `bin/cbflow run all|stage`
+> (`run retrace` to rerun), xterms on. Skill scripts only plan, write user configs, read reports
+> and decide; they never launch a tool themselves (no `cbflow-oss exec`, no direct yosys /
+> OpenROAD / OpenSTA / verilator / magic / opencdc calls). If a needed analysis has no flow or
+> node yet, stop and propose adding it to the flow (cmd-manager / flow-manager, user approval).
+
 The inverse of spec2rtl: **tools extract, you interpret, gates prove.** `scripts/rev.py` does
 everything mechanical; you read the RTL (only the modules you need) and write what tools cannot:
 interfaces and their cycle contracts, registers, the micro-architecture, features. Nothing you write
@@ -29,8 +38,22 @@ Variables:
 (or `--rtl-dir D`; `tb/`, `test/`, `sim/` dirs are skipped). Writes `<W>/ctx.json` + `ctx.md`:
 sources (packages first), hashes, the library tag's memory macros.
 
+> **Run rule in this skill:** `rev.py` refuses to launch EDA tools (yosys / slang / verilator …).
+> The elaboration of R1, the regeneration check and the register read-back sim of R3 need CBflow
+> runs (RTL_LINT / RTL_SPEC compile, TB_SETUP / M1) in the workarea; where no flow node produces
+> what a step needs (e.g. the R1 facts JSON), stop and propose the node to the user.
+> **Register read-back sim (R3) = the RTL_LINT `tbsim1` node** on the ORIGINAL RTL: `$R regtb`
+> writes the testbench (`<W>/rev_regtb.sv`, top `rev_regtb`), then a run in `<WA>` whose user
+> config points RTL_LINT at the original filelist and adds the node:
+> `set rtl_lint(tool,name) "verilator"`, `set rtl_lint(input,rtl) <original .f>`,
+> `set rtl_lint(oss,top) <top>`, `lappend rtl_lint(stages) tbsim1`,
+> `set rtl_lint(oss,tbsim,tb) <W>/rev_regtb.sv`, distinct `flow(run_name)` / `project(release,tag)`;
+> `cbflow workspace create` + `cbflow run all`; the verdict is
+> `work/RTL_LINT/tbsim1/reports/tbsim.rpt` (`Status : PASS|FAIL`, first `FAIL` lines). The lint
+> nodes of the same run report the original RTL's findings (not gated here).
+
 ## R1 Extract (deterministic)
-`$R extract --work <W>` — yosys + slang elaboration → `facts.md` / `facts.json`: ports, module tree
+`$R extract --work <W>` — elaboration → `facts.md` / `facts.json`: ports, module tree
 with flop counts, flop clock nets (edge) and reset nets (sync / async, polarity), memory macros with
 the block clock on each macro pin, inferred memories, FSM candidates (enum state registers), bus
 interface candidates (APB4 / AXI4 / AXI4-Lite / AHB-Lite / valid-ready), the SDC (clocks, IO delays,

@@ -51,7 +51,7 @@ flow_proc load_design {
 # wide enough for the macros side by side (sum of widths + halos) and as tall
 # as the tallest — so a parent block is not inflated by its children's area
 # and its children fit in one row from the core corner.
-# Child hard blocks: explicit oss,macro,placement {inst x y orient ...}, row,
+# Child hard blocks: oss,macro,placement file (place_macro commands), row,
 # or rtl_macro_placer; DL2 children snapped to the rail pitch.
 flow_proc floorplan {
     global blocks
@@ -134,8 +134,9 @@ flow_proc floorplan {
                 set _x [expr {$_x + [[$_i getMaster] getWidth] / double($_dbu) + $_chan}]
             }
         } elseif {$_pl ne ""} {
-            foreach {_inst _x _y _o} $_pl {
-                place_macro -macro_name $_inst -location [list $_x $_y] -orientation $_o
+            # a place_macro file (or the legacy inline list): oss_macro_placement
+            foreach {_inst _x _y _o _flags} [oss_macro_placement $_pl] {
+                place_macro -macro_name $_inst -location [list $_x $_y] -orientation $_o {*}$_flags
             }
         } else {
             # min channel between macros = the halo (the -halo_width/-halo_height

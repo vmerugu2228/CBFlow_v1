@@ -178,68 +178,73 @@ class KnowledgeEngine:
             print(f"  SKIP (fetch error): {url}: {e}")
             return 0
 
-    def ingest_cbflow_docs(self):
-        """Ingest all CBflow documentation."""
-        print("\n  Ingesting CBflow documentation...")
-        docs_dir = os.path.join(CBFLOW_ROOT, 'PD', 'docs')
-        feature_doc = os.path.join(CBFLOW_ROOT, 'docs', 'CBflow_v2.0.0_Feature_Document.md')
+    def _disciplines(self):
+        """flow(disciplines) of global/config/flow/v1.0.0/flow_registry.tcl (PD DFT DV RTL AD AL)"""
+        import re
+        reg = os.path.join(CBFLOW_ROOT, 'global', 'config', 'flow', 'v1.0.0', 'flow_registry.tcl')
+        m = re.search(r'^set flow\(disciplines\)\s+\{([^}]*)\}', open(reg).read(), re.M)
+        if not m:
+            raise RuntimeError(f'flow(disciplines) not set in {reg}')
+        return m.group(1).split()
+
+    def _ingest_globs(self, root, patterns, collection, meta):
         count = 0
+        for pat in patterns:
+            for f in sorted(Path(root).glob(pat)):
+                if f.is_file() and '/backup/' not in str(f) and '__pycache__' not in str(f):
+                    count += self.ingest_file(str(f), collection, meta)
+        return count
 
-        # All markdown docs
-        for md in Path(docs_dir).rglob('*.md'):
-            n = self.ingest_file(str(md), 'cbflow_docs', {"type": "documentation"})
-            if n: print(f"    {md.relative_to(CBFLOW_ROOT)}: {n} chunks")
+    def ingest_cbflow_docs(self):
+        """Ingest all CBflow documentation: every discipline's docs, CLAUDE.md, the skills
+        (SKILL.md + reference.md) and the IP pool README."""
+        print("\n  Ingesting CBflow documentation...")
+        count = 0
+        for d in self._disciplines():
+            n = self._ingest_globs(os.path.join(CBFLOW_ROOT, d, 'docs'), ['**/*.md'], 'cbflow_docs',
+                                   {"type": "documentation", "discipline": d})
+            if n: print(f"    {d}/docs: {n} chunks")
             count += n
-
-        # Feature document
-        if os.path.exists(feature_doc):
-            n = self.ingest_file(feature_doc, 'cbflow_docs', {"type": "feature_doc"})
-            if n: print(f"    docs/Feature_Document: {n} chunks")
-            count += n
-
-        # CLAUDE.md
-        claude_md = os.path.join(CBFLOW_ROOT, 'CLAUDE.md')
-        if os.path.exists(claude_md):
-            n = self.ingest_file(claude_md, 'cbflow_docs', {"type": "agent_context"})
-            count += n
-
+        for rel, meta in (('docs/CBflow_v2.0.0_Feature_Document.md', 'feature_doc'), ('CLAUDE.md', 'agent_context'),
+                          ('ip_pool/README.md', 'ip_pool')):
+            f = os.path.join(CBFLOW_ROOT, rel)
+            if os.path.exists(f):
+                count += self.ingest_file(f, 'cbflow_docs', {"type": meta})
+        n = self._ingest_globs(os.path.join(CBFLOW_ROOT, '.claude', 'skills'), ['*/SKILL.md', '*/reference.md'],
+                               'cbflow_docs', {"type": "skill"})
+        if n: print(f"    .claude/skills: {n} chunks")
+        count += n
         print(f"  Total docs: {count} chunks")
         return count
 
     def ingest_cbflow_code(self):
-        """Ingest CBflow command files, configs, and handlers."""
+        """Ingest CBflow configs, handlers, command files and utilities of every discipline +
+        the global layer (flow registry, exit configs, Python commands, Tcl utilities)."""
         print("\n  Ingesting CBflow code...")
         count = 0
-
-        # Config files
-        config_dir = os.path.join(CBFLOW_CORE, 'config', 'flow', 'v1.0.0')
-        for tcl in Path(config_dir).rglob('*.tcl'):
-            n = self.ingest_file(str(tcl), 'cbflow_code', {"type": "config"})
-            if n: count += n
-
-        # Command files (representative *_fc.tcl from each flow)
-        cmds_dir = os.path.join(CBFLOW_CORE, 'cmds')
-        for fc in Path(cmds_dir).rglob('*_fc.tcl'):
-            n = self.ingest_file(str(fc), 'cbflow_code', {"type": "cmd_file"})
+        for d in self._disciplines():
+            root = os.path.join(CBFLOW_ROOT, d)
+            n = self._ingest_globs(root, ['config/flow/v1.0.0/**/*.tcl'], 'cbflow_code',
+                                   {"type": "config", "discipline": d})
+            n += self._ingest_globs(root, ['cmds/**/*_subnode_handler.tcl'], 'cbflow_code',
+                                    {"type": "handler", "discipline": d})
+            # command files: the open-source (working) flows in full, one vendor example per flow otherwise
+            n += self._ingest_globs(root, ['cmds/*/opensource/*/v1.0.0/*.tcl'], 'cbflow_code',
+                                    {"type": "cmd_file", "discipline": d})
+            n += self._ingest_globs(root, ['cmds/**/*_fc.tcl'], 'cbflow_code', {"type": "cmd_file", "discipline": d})
+            n += self._ingest_globs(root, ['utils/commands/*.py', 'utils/oss/*.py', 'utils/utilities/v1.0.0/*.tcl'],
+                                    'cbflow_code', {"type": "utility", "discipline": d})
+            if n: print(f"    {d}: {n} chunks")
             count += n
-
-        # Subnode handlers (representative)
-        for handler in Path(cmds_dir).rglob('*_subnode_handler.tcl'):
-            n = self.ingest_file(str(handler), 'cbflow_code', {"type": "handler"})
-            count += n
-
-        # Python commands
-        py_dir = os.path.join(CBFLOW_CORE, 'utils', 'commands')
-        for py in Path(py_dir).glob('*.py'):
-            n = self.ingest_file(str(py), 'cbflow_code', {"type": "python_cmd"})
-            count += n
-
-        # Utilities
-        util_dir = os.path.join(CBFLOW_CORE, 'utils', 'utilities', 'v1.0.0')
-        for tcl in Path(util_dir).glob('*.tcl'):
-            n = self.ingest_file(str(tcl), 'cbflow_code', {"type": "utility"})
-            count += n
-
+        g = os.path.join(CBFLOW_ROOT, 'global')
+        n = self._ingest_globs(g, ['config/flow/v1.0.0/*.tcl', 'config/exit/v1.0.0/*.tcl', 'utils/commands/*.py',
+                                   'utils/core/*.py', 'utils/utilities/v1.0.0/*.tcl'], 'cbflow_code', {"type": "global"})
+        n += self._ingest_globs(os.path.join(CBFLOW_ROOT, '.claude', 'skills'), ['*/scripts/*.py'], 'cbflow_code',
+                                {"type": "skill_script"})
+        n += self._ingest_globs(os.path.join(CBFLOW_ROOT, 'ip_pool'), ['recipes/*.yaml', 'policy.yaml'], 'cbflow_code',
+                                {"type": "ip_pool"})
+        print(f"    global + skills + ip_pool: {n} chunks")
+        count += n
         print(f"  Total code: {count} chunks")
         return count
 

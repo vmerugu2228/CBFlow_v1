@@ -1,0 +1,106 @@
+# sr_plic — block specification (CBflow spec schema v1), SR-E1 peripheral
+spec_version: 1
+block: sr_plic
+version: "1.0"
+vendor: smartsocs.com
+library: opensky_risc
+description: >
+  Platform-level interrupt controller (RISC-V PLIC register layout): 16 level
+  sources (1..16, source 0 does not exist), 3-bit priority per source (0 =
+  never interrupts), one context (machine mode of hart 0) behind an APB4 slave.
+  Level gateways: a source becomes pending when its input is high and it is not
+  in service (claimed and not yet completed); the pending bit then stays set
+  until claimed. A read of the claim register returns the id of the
+  highest-priority pending and enabled source with priority > 0 (lowest id wins
+  ties, 0 if none), clears its pending bit and marks it in service, exactly
+  once per APB read. A write of id n to the same register completes source n
+  (ignored if n is not in service or not enabled). irq_mei is the registered
+  "some pending and enabled source has priority > threshold". Unmapped offsets
+  read 0, ignore writes, never raise pslverr.
+
+clocks:
+  - name: clk_core
+    port: clk
+    period_ns: 20.0
+    uncertainty_ns: 0.25
+
+resets:
+  - name: rst
+    port: rst
+    active: high
+    synchronous: true
+
+ports:
+  - {name: clk,           dir: in,  width: 1,  desc: "50 MHz system clock"}
+  - {name: rst,           dir: in,  width: 1,  desc: "synchronous active-high reset"}
+  - {name: s_apb_psel,    dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_penable, dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pwrite,  dir: in,  width: 1,  interface: csr}
+  - {name: s_apb_pprot,   dir: in,  width: 3,  interface: csr}
+  - {name: s_apb_paddr,   dir: in,  width: 22, interface: csr, desc: "byte address inside the block"}
+  - {name: s_apb_pwdata,  dir: in,  width: 32, interface: csr}
+  - {name: s_apb_pstrb,   dir: in,  width: 4,  interface: csr}
+  - {name: s_apb_pready,  dir: out, width: 1,  interface: csr}
+  - {name: s_apb_prdata,  dir: out, width: 32, interface: csr}
+  - {name: s_apb_pslverr, dir: out, width: 1,  interface: csr}
+  - {name: src,           dir: in,  width: 16, lsb: 1, desc: "interrupt sources 16..1, level, active high, synchronous to clk"}
+  - {name: irq_mei,       dir: out, width: 1,  desc: "machine external interrupt (registered)"}
+
+interfaces:
+  - name: csr
+    protocol: apb4
+    mode: slave
+    prefix: s_apb_
+    registers: sr_plic_regs.rdl
+    base_address: 0x0
+
+io_timing:
+  input_delay_pct: 40
+  output_delay_pct: 40
+  output_load_pf: 0.033
+
+power:
+  upf_version: "2.1"
+  domains:
+    - name: PD_SR_PLIC
+      elements: [.]
+      supply: {power: VPWR, ground: VGND}
+      switchable: false
+      states: {ON: 1.80}
+
+rtl:
+  top: sr_plic
+  language: systemverilog
+  sources: [../../../rtl/sr_plic.sv]
+
+features:
+  - id: F1
+    name: register access
+    desc: "APB read / write of priority[1..16] (3 bits), enable (bits 16:1), threshold (3 bits); pending read-only; reset values all 0; reserved bits and offset 0x000000 (source 0) read 0; unmapped offsets read 0, ignore writes, no pslverr"
+    priority: P1
+    milestone: M2
+    tests: [sr_plic_reg_reset_test, sr_plic_reg_access_test, sr_plic_unmapped_test]
+  - id: F2
+    name: gateway and pending
+    desc: "pending bit n sets on a clock edge at which src[n] is high and source n is not in service, independent of enable, priority and threshold; stays set after src[n] falls until claimed; register bit 0 always 0; writes to pending ignored; pending and in-service are cleared by reset"
+    priority: P1
+    milestone: M2
+    tests: [sr_plic_pending_test, sr_plic_pending_sticky_test]
+  - id: F3
+    name: claim
+    desc: "a claim read returns the highest-priority pending + enabled source with priority > 0, lowest id on ties, 0 if none (threshold does not affect the claim); clears that pending bit and marks the source in service on the clock edge ending the read, once per APB read however long penable is held; a claim of 0 has no side effect; nested claims are allowed (no claim blocks another)"
+    priority: P1
+    milestone: M2
+    tests: [sr_plic_claim_priority_test, sr_plic_claim_tie_test, sr_plic_claim_none_test]
+  - id: F4
+    name: complete
+    desc: "a source in service does not become pending again, whatever its input does, until a write of its id to the complete register; the write is ignored if the id is 0, > 16, not in service or not enabled (bytes not strobed count as 0); in-service clears on the clock edge ending the write, the pending bit sets on the next edge if the input is still high and irq_mei one edge later"
+    priority: P1
+    milestone: M2
+    tests: [sr_plic_complete_test, sr_plic_complete_ignored_test, sr_plic_masked_until_complete_test]
+  - id: F5
+    name: interrupt output
+    desc: "irq_mei = registered OR over sources of pending & enable & (priority > threshold); threshold 7 masks everything; priority 0 never interrupts; falls after the last qualifying source is claimed"
+    priority: P1
+    milestone: M2
+    tests: [sr_plic_mei_test, sr_plic_threshold_test, sr_plic_enable_mask_test]

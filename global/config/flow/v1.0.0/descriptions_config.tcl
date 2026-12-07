@@ -43,6 +43,16 @@ array set flow_descriptions {
     RTL_CDC    "Clock-domain-crossing signoff"
     RTL_RDC    "Reset-domain-crossing signoff"
     UPF_CHECK  "Power-intent (UPF) check against the RTL"
+    AD_SPEC      "Analog block spec (pins, supplies, specs min / typ / max, PVT) -> CACE datasheet"
+    AD_SCHEMATIC "Schematic -> simulation and LVS netlists, symbol vs spec pins, ERC"
+    AD_SIM       "Pre-layout characterisation: PVT corners + Monte Carlo against the spec (CACE)"
+    AD_PEX_SIM   "Post-layout re-simulation of the extracted netlist against the spec (CACE)"
+    AD_MODEL     "Behavioural Verilog / Verilog-A model + model-vs-SPICE check for RTL / DV / PD"
+    AL_GEN       "Parameterised analog layout generation (glayout / ALIGN / gdsfactory)"
+    AL_LAYOUT    "Custom layout check-in (Magic / KLayout) -> GDS"
+    AL_PV        "Analog physical verification: DRC (KLayout + Magic) and LVS against the schematic"
+    AL_PEX       "Parasitic (RC) extraction -> netlist for post-layout simulation"
+    AL_ABSTRACT  "Macro abstract (LEF) + GDS + CDL + model release for PD / library tag"
 }
 
 # ── Run Type Descriptions ──

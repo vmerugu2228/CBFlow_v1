@@ -50,7 +50,9 @@ flow_proc check_ports {
     set _sc "[cbflow_node_dir [oss_chain_node spec_check]]/outputs/spec.json"
     # sources + include dirs / defines of pool IPs (oss_filelist_read)
     set _fl [oss_filelist_read [oss_stage_out design.f]]
-    set _files [dict get $_fl files]
+    # hard macros' behavioural models (`// cbflow: blackbox`): interface stubs only
+    set _bbox [expr {[dict exists $_fl blackbox] ? [dict get $_fl blackbox] : {}}]
+    set _files [lmap _s [dict get $_fl files] { expr {$_s in $_bbox ? [continue] : $_s} }]
     set _sv2v [lmap _x [oss_fl_args $_fl yosys_verilog] {string map {-I --incdir= -D --define=} $_x}]
     set _fh [open $_sc]; set _sj [read $_fh]; close $_fh
     if {![regexp {"top":\s*"([^"]+)"} $_sj -> _top]} { error "rtl.top missing in $_sc" }
@@ -58,10 +60,19 @@ flow_proc check_ports {
     set _cmds {}
     foreach _m [oss_memory_files verilog] { lappend _cmds "read_verilog -lib $_m" }
     foreach _b [hier_children $design_name] { lappend _cmds "read_verilog -lib [dict get [hier_block_views $_b] netlist]" }
+    # standard cells the RTL instantiates directly (e.g. a clock-gate binding): blackboxes
+    # from the track's liberty (one corner: only pin directions matter here)
+    set _corner [lindex [oss_get tech corners] 0]
+    foreach _l [oss_trk lib,$_corner,timing] { lappend _cmds "read_liberty -lib $_l" }
+    foreach _m $_bbox {
+        set _stub "$::WORK_DIR/run/[file rootname [file tail $_m]].bb.v"
+        oss_model_stub $_m $_stub
+        lappend _cmds "read_verilog -lib -sv $_stub"
+    }
     if {[lsearch -glob $_files */ip_pool/*] >= 0} {
         # pool IPs (full SystemVerilog, e.g. time literals): the slang front end, as SYNTH
         lappend _cmds "plugin -i slang" \
-            "read_slang --top $_top [join [oss_fl_args $_fl yosys_slang]] [join $_files]"
+            "read_slang --ignore-initial --top $_top [join [oss_fl_args $_fl yosys_slang]] [join $_files]"
     } else {
         set _v "$::WORK_DIR/run/design_sv2v.v"
         oss_run "$::REPORTS_DIR/sv2v.log" sh -c "sv2v [join $_sv2v] [join $_files] > $_v"

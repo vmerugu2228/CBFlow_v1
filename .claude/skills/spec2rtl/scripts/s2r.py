@@ -488,6 +488,10 @@ def first_lines(txt, pat, n=12):
 
 
 def cmd_gate(a):
+    # run rule (user, 2026-12-06): every tool run is a CBflow run; lint / synth / ports are the
+    # RTL_LINT / SYNTH / RTL_SPEC runs, sim / formal wait for a flow node (SKILL.md)
+    die('s2r gate is disabled: run RTL_SPEC / RTL_LINT / SYNTH (and TB_SETUP / M1) as CBflow runs '
+        'in the workarea; sim / formal need a flow node first (SKILL.md, CBflow runs)')
     s = load_spec(a.spec)
     os.makedirs(a.work, exist_ok=True)
     # the spec JSON and the register block the gates need (as ctx makes them)

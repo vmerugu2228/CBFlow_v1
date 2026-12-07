@@ -338,6 +338,13 @@ namespace eval ::CBFlow::InputResolve {
         set filename [string map [list \${design_name} $design_name] $src_pattern]
         set fpath [file join [_release_tag_dir $release_base $tag $design_name [lindex $hval 0] \
                                   [file join $src_category $filename]] $src_category $filename]
+        # a synthesis release names its netlist <design>.v (no .pt.v): the timing step accepts either
+        if {![file exists $fpath] && [string match "*.pt.v" $filename]} {
+            set _af [string range $filename 0 end-5].v
+            set _alt [file join [_release_tag_dir $release_base $tag $design_name [lindex $hval 0] \
+                                     [file join $src_category $_af]] $src_category $_af]
+            if {[file exists $_alt]} { set fpath $_alt }
+        }
 
         if {[file exists $fpath]} {
             set ::${arr}(input,${input_type}) $fpath
@@ -432,6 +439,13 @@ namespace eval ::CBFlow::InputResolve {
                 set filename [string map [list \${design_name} $design_name] $src_pattern]
                 set fpath [file join [_release_tag_dir $release_base $tag $design_name [lindex $_hval 0] \
                                           [file join $src_category $filename]] $src_category $filename]
+                # a synthesis release names its netlist <design>.v (no .pt.v): the timing step accepts either
+                if {![file exists $fpath] && [string match "*.pt.v" $filename]} {
+                    set _af [string range $filename 0 end-5].v
+                    set _alt [file join [_release_tag_dir $release_base $tag $design_name [lindex $_hval 0] \
+                                             [file join $src_category $_af]] $src_category $_af]
+                    if {[file exists $_alt]} { set fpath $_alt }
+                }
 
                 if {[file exists $fpath]} {
                     if {![info exists ::${arr}(input,${hinput})] || [set ::${arr}(input,${hinput})] eq ""} {

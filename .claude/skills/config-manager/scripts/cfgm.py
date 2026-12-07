@@ -37,8 +37,19 @@ import subprocess
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
-DISCS = ('PD', 'DFT', 'DV', 'RTL')
-OWNER_FIELD = {'PD': 'backend', 'DFT': 'backend', 'RTL': 'frontend', 'DV': 'verification'}
+def _registry_disciplines():
+    """flow(disciplines) of global/config/flow/v1.0.0/flow_registry.tcl"""
+    reg = os.path.join(ROOT, 'global', 'config', 'flow', 'v1.0.0', 'flow_registry.tcl')
+    m = re.search(r'^set flow\(disciplines\)\s+\{([^}]*)\}', open(reg).read(), re.M)
+    if not m:
+        sys.exit(f'ERROR: flow(disciplines) not set in {reg}')
+    return tuple(m.group(1).split())
+
+
+DISCS = _registry_disciplines()
+# master_projects flow_owners field that owns each discipline's project configs
+OWNER_FIELD = {'PD': 'backend', 'DFT': 'backend', 'RTL': 'frontend', 'DV': 'verification',
+               'AD': 'analog', 'AL': 'analog'}
 
 
 def die(msg):

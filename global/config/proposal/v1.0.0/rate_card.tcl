@@ -25,7 +25,7 @@
 # tool stack names (lsf(tool_shell,<tool>) names: fc pt innovus tempus …).
 # =============================================================================
 
-# set proposal(root)            ""
+set proposal(root)            "/Users/vmerugu/proposals"   ;# set by vmerugu 2026-12-07
 # set proposal(currency)        ""
 # set proposal(price_mode)      ""
 # set proposal(margin_pct)      ""

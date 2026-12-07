@@ -28,4 +28,4 @@ flow_proc emit_report_script {
 }
 
 flow_proc report_run { emit_report_script }
-report_run
+flow_exec_all          ;# runs every registered flow_proc (report_run ...) in order

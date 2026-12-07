@@ -12,10 +12,10 @@
 proc dv_tool {log args} { oss_py $log "$::env(CBFLOW_DV_DIR)/utils/oss/dv_tool.py" {*}$args }
 proc uvmgen  {log args} { oss_py $log "$::env(CBFLOW_DV_DIR)/utils/oss/uvmgen.py" {*}$args }
 
-# The testbench directory of a compile list (its +incdir+ line).
+# The testbench directory of a compile list (first dir of its +incdir+ line; IP incdirs may follow, '+'-joined).
 proc dv_tb_dir {tbf} {
     set _fh [open $tbf]; set _t [read $_fh]; close $_fh
-    if {![regexp -line {^\+incdir\+(\S+)} $_t -> _d]} { error "$tbf: no +incdir+ line (uvmgen compile list expected)" }
+    if {![regexp -line {^\+incdir\+([^+\s]+)} $_t -> _d]} { error "$tbf: no +incdir+ line (uvmgen compile list expected)" }
     return $_d
 }
 

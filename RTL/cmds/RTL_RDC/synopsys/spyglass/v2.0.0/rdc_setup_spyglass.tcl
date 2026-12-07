@@ -40,4 +40,4 @@ flow_proc rdc_setup_run {
     emit_rdc_setup_script
 }
 
-rdc_setup_run
+flow_exec_all          ;# runs every registered flow_proc (rdc_setup_run ...) in order

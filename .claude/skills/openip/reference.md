@@ -12,7 +12,7 @@
 | modules, packages | every unit the filelist defines (collision checks) |
 | silicon {tier, evidence [{chip, process, year, url, note}]} | proven / gray / fpga / none |
 | status | candidate / qualified / deprecated / rejected |
-| qualification {date, functions {<name>: {lint, synth {area_um2, fmax_mhz, cells}, test}}} | |
+| qualification {date, method, functions {<name>: {top, block, params, lint, synth {area_um2, cells, fmax_mhz, fmax_scenario, setup_wns_ns}, test, cbflow_runs {<FLOW>: {run_dir, result}}, recorded}}} | written by `record` from the ippool CBflow runs |
 
 ## Recipe (`ip_pool/recipes/<family>.yaml`; schema `recipe.schema.json`)
 `family, category, vendor, upstream, ref (tag | sha | latest-tag | head), tag_pattern, subdir,
@@ -27,13 +27,30 @@ struct ports), `params` (-G overrides), `wrapper` (file in recipes/<family>/), `
 OpenSTA Fmax), `test {kind: smoke|upstream, cmd, pass}` — cmd placeholders `{filelist}` (the
 closure, with +incdir / +define), `{recipes}`, `{work}`, `{ip}`; `pass` = regex on the output.
 
-## Qualification gates (`ip_pool.py qualify`, tool container)
-1. **lint**: `slang --top` 0 errors; `verilator --lint-only -Wall` 0 errors (warnings counted).
-2. **synth**: yosys + yosys-slang `synth -flatten`, `dfflibmap` / `abc` on
-   `OSS5 stdcell/lib/hd/svt_ss_1p60v_100c` (sky130 hd, slow corner, CBflow dont-use list),
-   area from `stat -liberty`; OpenSTA Fmax at a 10 ns clock on `qual.clock` (in/out delay 0).
-3. **test**: the function's smoke / upstream test passes.
-Every function of a family must pass all three for `qualified`.
+## Qualification gates (CBflow runs in the `ippool` project — `ip_pool.py qualify` / `record`)
+Code: `RTL/utils/oss/ip_pool_qual.py`. Per function: block `ipq_<family>_<function>` (a DL2
+child of `ippool_top` in `project(design_hierarchy)`; a new block needs that config edit, which
+`qualify` prints before stopping), run name `q_<version>`, state
+`<workarea>/<block>/logs/ipq_<run>.json`, launch logs `logs/ipq_<FLOW>_<run>.log`.
+Inputs (generated, `inputs/ippool/<block>/P0/`): `rtl/<block>.sv` (flat ports of `qual.top`,
+parsed from the RTL header — macros / `ifdef / package constants resolved; struct or interface
+ports need a `qual.wrapper`), `spec/<block>.spec.yaml` (`ips:` the function at the exact version,
+`allow_candidate` for a candidate), `<block>.f` (resolve closure + qual wrapper + block wrapper),
+`<block>.func.sdc` (`--period-ns`, default 10, on every clock port; IO delay `qual.io_delay_pct`;
+async clock groups; reset false paths), `<block>.upf`; an existing `rtl/<block>_rtl_waivers.yaml`
+is used by RTL_LINT.
+1. **lint**: RTL_SPEC (rtlcheck; spec / IP integrity / RTL ports vs spec) -> RTL_LINT (verilator:
+   slang compile + Verilator `-Wall` + Verible; pool-IP findings reported as excluded) — pass =
+   sign-off PASS and no error-severity finding inside the IP (`ip_errors`).
+2. **synth**: SYNTH (yosys, flatten, the project's synthesis scenario and dont-use list), area /
+   cells from `synthesis_stat.rpt`; STA (opensta) on the SYNTH release netlist
+   (`sta(oss,allow_no_spef) true`, extraction1 bypassed, `sta(oss,sta,ideal_buffering)` when the
+   flow has it): Fmax = 1000 / (period - worst setup WNS) over the STA scenarios (scenario recorded;
+   `qual.io_delay_pct` scales the port paths as before). No clock port: no Fmax.
+3. **test**: the recipe's smoke testbench on a CBflow sim node (`TEST_GATES`); none yet ->
+   `pending` (does not promote or demote the status).
+Every function of a family must pass all three for `qualified`. A qualified version's `ip.yaml`
+is re-recorded only with `--force` (user approval).
 
 ## Hard (analog / mixed-signal) IP — `kind: hard`, category `analog` (`ip_pool_hard.py`)
 Recipe: `tech: sky130A`, `views: {gds, lef, mag, spice, cdl, verilog, lib, xschem, doc: [globs]}`
@@ -42,14 +59,16 @@ Recipe: `tech: sky130A`, `views: {gds, lef, mag, spice, cdl, verilog, lib, xsche
 `.subckt` / model module, `supplies: [{pin, volts}]`, `specs: {...}`; `qual: {skip_drc|skip_lvs:
 "<reason>", drc_waive: [rule substrings], test: {cmd, pass}}` (`{pdk}` `{ip}` `{work}` `{recipes}`).
 Import vendors only the views to `views/<kind>/` (GDS .gz unpacked; up to `max_file_bytes_hard`).
-Gates per cell:
-1. **views**: GDS holds the cell, SPICE / CDL has `.subckt <cell>`, a Verilog model defines it
-   (LEF / Liberty optional: reported; a missing LEF is generated with Magic `lef write -hide`
-   into `generated/lef/`, size recorded).
-2. **drc**: KLayout `sky130A_mr.drc` (PV options) **and** Magic `drc(full)`: both 0 open.
-3. **lvs**: Magic extraction vs the SPICE netlist, Netgen sky130A setup: "Circuits match uniquely"
-   (reference copy normalises PDK diode `D` elements to Magic's `X` form).
-4. **model**: the behavioural model compiles (iverilog -g2012, else verilator); optional test.
+Gates per cell (block `ipq_<family>_<function>`, one AL_PV run with `al_pv(input,gds|netlist_lvs)`
+from the views and `al_pv(oss,top)` = the cell):
+1. **views** (files, no tool): GDS holds the cell, SPICE / CDL has `.subckt <cell>`, a Verilog
+   model defines it; LEF size recorded when upstream has one.
+2. **drc**: AL_PV KLayout `sky130A_mr.drc` **and** Magic `drc(full)`: 0 open (`qual.drc_waive`
+   -> the run's waiver YAML; `qual.skip_drc` bypasses drc1 / drc_full1).
+3. **lvs**: AL_PV Magic extraction vs the SPICE netlist (Netgen): "Circuits match uniquely"
+   (`qual.lvs_refs` / extra SPICE files -> `al_pv(oss,lvs,extra_netlists)`; `qual.skip_lvs`
+   bypasses lvs1).
+4. **model**: pending node (AD_MODEL needs an AD_SCHEMATIC release); recorded `pending`.
 Library: `library-manager add --tag <T> --category analog --path ip_pool/analog/<f>/<v>/views`.
 
 ## Interface / feature -> IP (first choice first; tiers as of 2026-12)

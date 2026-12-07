@@ -39,9 +39,26 @@ proc rtl_thirdparty_globs {} { return {*/ip_pool/* */rtl/ip/*} }
 # Blackbox stubs (ports only) of the memories of the library tag and the
 # child blocks — the RTL instantiates them; lint / CDC tools need their
 # interfaces. Verilator warnings inside the stubs are switched off.
-proc rtl_write_stubs {out log} {
+proc rtl_write_stubs {out log {models {}}} {
     set _cmds {}
     foreach _m [oss_memory_files verilog] { lappend _cmds "read_verilog -lib $_m" }
+    # standard cells the RTL instantiates directly (only those): stubs from the track's liberty
+    set _used {}
+    foreach _f [rtl_sources] {
+        set _fh [open $_f]; set _t [read $_fh]; close $_fh
+        foreach _c [regexp -all -inline {\msky130_fd_sc_\w+} $_t] { if {$_c ni $_used} { lappend _used $_c } }
+    }
+    if {[llength $_used]} {
+        set _corner [lindex [oss_get tech corners] 0]
+        foreach _l [oss_trk lib,$_corner,timing] { lappend _cmds "read_liberty -lib $_l" }
+    }
+    # hard macro models -> interface stubs
+    set _mi 0
+    foreach _m $models {
+        set _stub "[file rootname $out]_model[incr _mi].v"
+        oss_model_stub $_m $_stub
+        lappend _cmds "read_verilog -lib -sv $_stub"
+    }
     foreach _b [hier_children $::design_name] {
         lappend _cmds "read_verilog -lib [dict get [hier_block_views $_b] netlist]"
     }
@@ -49,18 +66,30 @@ proc rtl_write_stubs {out log} {
     if {[llength $_cmds]} {
         lappend _cmds "write_verilog -blackboxes -noattr $_raw"
         oss_run $log yosys -q -p [join $_cmds "; "]
-        set _fh [open $_raw]; set _body [read $_fh]; close $_fh
+        set _fh [open $_raw]; set _all [read $_fh]; close $_fh
+        # keep memories / blocks / models and only the standard cells the RTL instantiates
+        set _body ""
+        foreach _mod [regexp -all -inline {module\s+\S+.*?endmodule\n?} $_all] {
+            regexp {module\s+\\?(\S+)} $_mod -> _name
+            if {[string match sky130_fd_sc_* $_name] && $_name ni $_used} continue
+            append _body $_mod "\n"
+        }
     } else {
         set _body ""
     }
-    oss_write_file $out "/* verilator lint_off */\n// CBflow: blackbox stubs (memories / child blocks)\n$_body/* verilator lint_on */\n"
+    oss_write_file $out "/* verilator lint_off */\n// CBflow: blackbox stubs (memories / child blocks / hard macro models / standard cells)\n$_body/* verilator lint_on */\n"
 }
 
 # Common init stage: the sources (sources.f) and the stubs (stubs.v).
 proc rtl_init {} {
     set _src [rtl_sources]
-    oss_filelist_write [oss_stage_out sources.f] [rtl_filelist]
-    rtl_write_stubs [oss_stage_out stubs.v] "$::REPORTS_DIR/stubs.log"
+    # hard macros' behavioural models (`// cbflow: blackbox`) leave the source list:
+    # their interface comes from stubs.v, like the memories
+    set _fl [rtl_filelist]
+    set _bbox [expr {[dict exists $_fl blackbox] ? [dict get $_fl blackbox] : {}}]
+    dict set _fl files [lmap _s [dict get $_fl files] { expr {$_s in $_bbox ? [continue] : $_s} }]
+    oss_filelist_write [oss_stage_out sources.f] $_fl
+    rtl_write_stubs [oss_stage_out stubs.v] "$::REPORTS_DIR/stubs.log" $_bbox
     handle_info "[llength $_src] RTL source(s), top [rtl_top]"
 }
 

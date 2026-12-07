@@ -313,6 +313,12 @@ class SmartGenieHandler(http.server.BaseHTTPRequestHandler):
 
     def _html_dashboard(self):
         stats = knowledge.stats() if knowledge else {}
+        try:                                     # SmartSoC logo (core/branding.py)
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'global', 'utils'))
+            from core import branding
+            _logo = branding.logo_img(40)
+        except Exception:
+            _logo = ''
         html = f"""<!DOCTYPE html>
 <html><head><title>CBflow SmartGenie Server</title>
 <style>body{{font-family:monospace;max-width:800px;margin:40px auto;padding:0 20px}}
@@ -320,7 +326,7 @@ h1{{color:#1565c0}}table{{border-collapse:collapse;width:100%}}
 td,th{{border:1px solid #ddd;padding:8px;text-align:left}}
 th{{background:#f5f5f5}}.ok{{color:green}}</style></head>
 <body>
-<h1>CBflow SmartGenie Server</h1>
+{_logo}<h1>CBflow SmartGenie Server</h1>
 <p>Model: <b>{MODEL}</b> | Ollama: {OLLAMA_URL}</p>
 <h2>Knowledge Base</h2>
 <table><tr><th>Collection</th><th>Chunks</th><th>Type</th></tr>

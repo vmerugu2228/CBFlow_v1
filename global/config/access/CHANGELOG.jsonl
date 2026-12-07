@@ -1,1 +1,4 @@
 {"op": "seed", "at": "2026-11-28T15:18:36", "by": "vmerugu", "reason": "seed from master_projects.json"}
+{"op": "grant", "role": "discipline_lead", "user": "vmerugu", "project": "ippool", "disc": "AD", "block": "", "at": "2026-12-02T21:13:49", "by": "vmerugu", "reason": "AD/AL disciplines (approved 2026-12-02): ippool pilot"}
+{"op": "grant", "role": "discipline_lead", "user": "vmerugu", "project": "ippool", "disc": "AL", "block": "", "at": "2026-12-02T21:13:49", "by": "vmerugu", "reason": "AD/AL disciplines (approved 2026-12-02): ippool pilot"}
+{"op": "grant", "role": "chip_lead", "user": "vmerugu", "project": "ippool", "disc": "", "block": "", "at": "2026-12-02T21:13:59", "by": "vmerugu", "reason": "ippool chip lead (project kickoff 2026-12-02)"}

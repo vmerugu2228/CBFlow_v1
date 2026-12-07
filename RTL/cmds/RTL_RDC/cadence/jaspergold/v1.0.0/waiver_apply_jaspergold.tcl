@@ -28,4 +28,4 @@ flow_proc emit_waiver_apply_script {
 }
 
 flow_proc waiver_apply_run { emit_waiver_apply_script }
-waiver_apply_run
+flow_exec_all          ;# runs every registered flow_proc (waiver_apply_run ...) in order

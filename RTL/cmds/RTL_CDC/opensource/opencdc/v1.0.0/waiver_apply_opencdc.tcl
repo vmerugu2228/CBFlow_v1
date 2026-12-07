@@ -27,7 +27,24 @@ if {![namespace exists ::flow]} { namespace eval ::flow { variable exec_mode "au
 set ::flow::exec_mode "auto"
 
 flow_proc waive {
-    rtl_waive "[cbflow_node_dir [oss_chain_node cdc_report]]/outputs/violations.csv"
+    set _v "[cbflow_node_dir [oss_chain_node cdc_report]]/outputs/violations.csv"
+    # structural completeness (cdc_complete node, when the chain has one): its uncovered
+    # crossings (CDC-STRUCT rows) join the opencdc findings before the waivers
+    if {![catch {oss_chain_node cdc_complete} _cc]} {
+        if {[cbflow_node_bypassed $_cc]} {
+            handle_warning "$_cc bypassed — CDC completeness not checked (no CDC-STRUCT rows)"
+        } else {
+            set _merged [oss_stage_out violations_merged.csv]
+            set _out [open $_merged w]
+            foreach _f [list $_v "[cbflow_node_dir $_cc]/outputs/completeness_violations.csv"] _skip {0 1} {
+                set _fh [open $_f]; set _lines [split [string trimright [read $_fh] \n] \n]; close $_fh
+                foreach _l [lrange $_lines $_skip end] { puts $_out $_l }
+            }
+            close $_out
+            set _v $_merged
+        }
+    }
+    rtl_waive $_v
 }
 
 oss_exec_all

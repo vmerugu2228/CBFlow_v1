@@ -29,6 +29,7 @@ shortlisted candidates gives the real global-route overflow.
 """
 import argparse
 import json
+import os
 import math
 import sys
 
@@ -179,7 +180,7 @@ def candidate(d, util, ar, arrangement, a):
             'io': {'port_bits': pbits, 'edge_needed_um': round(io_need), 'perimeter_um': round(io_have)},
             'verdict': verdict, 'notes': notes,
             'uc': {'fp(oss,fp,die_area)': '{%s}' % ' '.join(f'{v:g}' for v in die),
-                   'fp(oss,macro,placement)': '{%s}' % ' '.join(f'{i} {x:g} {y:g} {o}' for i, x, y, o in place) if place else '',
+                   'fp(oss,macro,placement)': '<macro_placement_<n>.tcl>' if place else '',
                    'fp(oss,macro,blockage_sides)': '{%s}' % ' '.join(sides_block) if insts else '{}'}}
 
 
@@ -202,6 +203,17 @@ def main():
     cands.sort(key=lambda c: (order[c['verdict']], pin_bad(c), c['die_area_um2']))
     doc = {'block': d['block'], 'phase': d['phase'], 'model': {'k': a.k, 'min_band_rows': a.min_band_rows},
            'candidates': cands}
+    # Macro placement goes to a file per candidate (never coordinates in the variable, user
+    # 2026-12-07): <output dir>/macro_placement_<n>.tcl, place_macro lines (pin-snapped by the flow).
+    pdir = os.path.dirname(os.path.abspath(a.output)) if a.output else os.getcwd()
+    for n, c in enumerate(cands):
+        if c['macro_placement']:
+            pf = os.path.join(pdir, f'macro_placement_{n}.tcl')
+            with open(pf, 'w') as f:
+                f.write(f"# {d['block']} {d['phase']} fp_estimate candidate {n}: {c['arrangement']} util {c['util_target']:g} aspect {c['aspect']:g}\n")
+                f.writelines(f'place_macro -macro_name {i} -location {{{x:g} {y:g}}} -orientation {o}\n'
+                             for i, x, y, o in c['macro_placement'])
+            c['uc']['fp(oss,macro,placement)'] = pf
     out = json.dumps(doc, indent=1)
     if a.output:
         with open(a.output, 'w') as f:

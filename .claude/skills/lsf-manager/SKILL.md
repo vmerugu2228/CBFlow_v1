@@ -5,6 +5,15 @@ description: Track and watch CBflow compute — stuck runs (orphaned / stalled /
 
 # LSF manager (compute tracking and right-sizing)
 
+> **Run rule (highest priority, user 2026-12-06).** Every tool run — timing, synthesis, lint,
+> CDC, simulation, floorplan, signoff, including temporary / scratch / exploratory / "quick
+> result" runs — is a CBflow run in the project workarea (`<project(workarea_path)>/<block>`):
+> its own `uc_<FLOW>_*.tcl` + `bin/cbflow workspace create --config …` + `bin/cbflow run all|stage`
+> (`run retrace` to rerun), xterms on. Skill scripts only plan, write user configs, read reports
+> and decide; they never launch a tool themselves (no `cbflow-oss exec`, no direct yosys /
+> OpenROAD / OpenSTA / verilator / magic / opencdc calls). If a needed analysis has no flow or
+> node yet, stop and propose adding it to the flow (cmd-manager / flow-manager, user approval).
+
 Helper: `L=.claude/skills/lsf-manager/scripts/lsfm.py` (executable; run it from the
 repo root). See [reference.md](reference.md) for where the data comes from, the
 metrics and the config keys.

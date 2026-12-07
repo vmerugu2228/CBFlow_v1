@@ -5,6 +5,15 @@ description: Take a CBflow project's blocks from RTL to signed-off, released GDS
 
 # RTL to GDS (backend orchestration)
 
+> **Run rule (highest priority, user 2026-12-06).** Every tool run — timing, synthesis, lint,
+> CDC, simulation, floorplan, signoff, including temporary / scratch / exploratory / "quick
+> result" runs — is a CBflow run in the project workarea (`<project(workarea_path)>/<block>`):
+> its own `uc_<FLOW>_*.tcl` + `bin/cbflow workspace create --config …` + `bin/cbflow run all|stage`
+> (`run retrace` to rerun), xterms on. Skill scripts only plan, write user configs, read reports
+> and decide; they never launch a tool themselves (no `cbflow-oss exec`, no direct yosys /
+> OpenROAD / OpenSTA / verilator / magic / opencdc calls). If a needed analysis has no flow or
+> node yet, stop and propose adding it to the flow (cmd-manager / flow-manager, user approval).
+
 You ask for **the release tag**; the rest is derived. `scripts/r2g.py` plans,
 launches and tracks the runs. You run the preflight, watch the run, diagnose
 failures (with the right skill) and report. Read [reference.md](reference.md)

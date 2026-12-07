@@ -27,7 +27,16 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
 CB = os.path.join(ROOT, 'bin', 'cbflow')
-DISCS = ('PD', 'DFT', 'DV', 'RTL')
+def _registry_disciplines():
+    """flow(disciplines) of global/config/flow/v1.0.0/flow_registry.tcl"""
+    reg = os.path.join(ROOT, 'global', 'config', 'flow', 'v1.0.0', 'flow_registry.tcl')
+    m = re.search(r'^set flow\(disciplines\)\s+\{([^}]*)\}', open(reg).read(), re.M)
+    if not m:
+        sys.exit(f'ERROR: flow(disciplines) not set in {reg}')
+    return tuple(m.group(1).split())
+
+
+DISCS = _registry_disciplines()
 ASK = 'ASK'
 
 
@@ -95,7 +104,7 @@ def read_reference(ref):
     f = proj_files(ref)
     if not os.path.exists(f['global']):
         die(f'reference project {ref}: no {f["global"]}')
-    srcs = ' '.join('{%s}' % f[k] for k in ['global', 'PD', 'DFT', 'DV', 'RTL', 'mmmc'] if os.path.exists(f[k]))
+    srcs = ' '.join('{%s}' % f[k] for k in ['global', *DISCS, 'mmmc'] if os.path.exists(f[k]))
     keys = ['phases', 'current_phase', 'technology', 'vt_flavors', 'track_variant', 'metal_stack', 'top_module',
             'sdc_modes', 'default_sdc_mode', 'power,vdd_net', 'power,vss_net', 'power,vdd_pin', 'power,vss_pin',
             'power,rail_nets', 'pdn,enable', 'dft,enable', 'dft,max_chain_length', 'dft,clock_mixing',
@@ -461,8 +470,11 @@ def gen_project(spec, ref):
         for m, d in spec['dv_targets'].items():
             t = replace_stmt(t, f'project(dv,targets,{m})', '{' + ' '.join(f'{k} {v}' for k, v in d.items()) + '}')
         out[f'DV/config/project/{name}/v1.0.0/{name}_dv_config.tcl'] = t
-    if os.path.exists(f['RTL']):
-        out[f'RTL/config/project/{name}/v1.0.0/{name}_rtl_config.tcl'] = substitute_ref(open(f['RTL']).read(), ref, name)
+    # other discipline overlays (RTL, AD, AL, ...): copied when the reference has one
+    for d in DISCS:
+        if d not in ('PD', 'DFT', 'DV') and os.path.exists(f[d]):
+            out[f'{d}/config/project/{name}/v1.0.0/{name}_{d.lower()}_config.tcl'] = \
+                substitute_ref(open(f[d]).read(), ref, name)
     # MMMC config
     m = spec['mmmc']
     t = substitute_ref(open(f['mmmc']).read(), ref, name)
@@ -723,7 +735,7 @@ def cmd_validate(a):
     def res(name, ok, detail=''):
         results.append((name, ok, detail))
         print(f'[{"PASS" if ok else "FAIL"}] {name}' + (f' — {detail}' if detail else ''))
-    srcs = ' '.join('{%s}' % f[k] for k in ['global', 'PD', 'DFT', 'DV', 'RTL', 'mmmc', 'node_scen'] if os.path.exists(f[k]))
+    srcs = ' '.join('{%s}' % f[k] for k in ['global', *DISCS, 'mmmc', 'node_scen'] if os.path.exists(f[k]))
     r = subprocess.run(['tclsh'], input=f'foreach f {{{srcs}}} {{ source $f }}\n'
                        'puts "$project(name) [llength [dict keys $project(design_hierarchy)]] blocks '
                        '[llength [array names analysis_views]] views"\n', capture_output=True, text=True)

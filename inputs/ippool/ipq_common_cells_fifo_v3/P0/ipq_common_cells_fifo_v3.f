@@ -1,3 +1,4 @@
+# ipq_common_cells_fifo_v3 — common_cells v1.40.0 :: fifo_v3: ip_pool resolve closure + qual wrapper + block wrapper (ip_pool.py qualify)
 +incdir+/Users/vmerugu/projects/CBflow_clone/ip_pool/common/common_cells/v1.40.0/rtl/include
 /Users/vmerugu/projects/CBflow_clone/ip_pool/common/tech_cells_generic/v0.2.14/rtl/src/rtl/tc_sram.sv
 /Users/vmerugu/projects/CBflow_clone/ip_pool/common/tech_cells_generic/v0.2.14/rtl/src/rtl/tc_sram_impl.sv

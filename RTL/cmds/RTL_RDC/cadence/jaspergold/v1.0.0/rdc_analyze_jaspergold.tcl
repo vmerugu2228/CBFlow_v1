@@ -28,4 +28,4 @@ flow_proc emit_rdc_analyze_script {
 }
 
 flow_proc rdc_analyze_run { emit_rdc_analyze_script }
-rdc_analyze_run
+flow_exec_all          ;# runs every registered flow_proc (rdc_analyze_run ...) in order

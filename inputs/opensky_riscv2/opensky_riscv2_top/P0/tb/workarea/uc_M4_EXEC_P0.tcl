@@ -1,0 +1,19 @@
+# opensky_riscv2_top M4_EXEC P0 — from opensky_risc uc_M4_EXEC_P3.tcl
+# regression of the TB_SETUP testbench (tests of the vPlan milestone M4). Copy to the workarea.
+set project(name)              "opensky_riscv2"
+set flow(design_name)          "opensky_riscv2_top"
+set flow(test_mode)            "false"
+set flow(use_lsf)              "false"
+set flow(use_xterm)            "true"
+set project(phase)             "P0"
+set project(release,phase)     "P0"
+set project(lib_config_tag)    "OPENSKY_RISCV2_T1"
+set flow(type)                 "M4_EXEC"
+set flow(run_name)             "p0_m4"
+set m4_exec(tool,name)        "verilator"
+set m4_exec(input,release_tag) "TB_SETUP_EXIT"      ;# tb/tb.f + vPlan
+# SoC tests run firmware (arch suites up to ~26M cycles): longer per-simulation limit
+set m4_exec(oss,sim,timeout_s)  3600
+set m4_exec(runtime,timeout,compile1)  120
+set m4_exec(runtime,timeout,regress1)  600
+set m4_exec(oss,verilator,flags) {-Wno-fatal -Wno-lint -Wno-style --x-initial-edge}   ;# flow defaults + X->0 reset edges in 2-state Verilator (POR -> glitch-free clock mux)

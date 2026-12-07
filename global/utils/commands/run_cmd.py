@@ -1302,12 +1302,30 @@ def cmd_retrace(args: argparse.Namespace) -> int:
         logger.info(f"Valid stages: {', '.join(all_stages)}")
         return 1
 
+    from race_engine import RaceEngine, Job
+    run_env = load_run_env()
+    engine = RaceEngine(os.getcwd(), flow_type, run_env)
+    if not engine.initialize():
+        logger.error("RACE initialization failed — cannot retrace")
+        return 1
+
     # ── Determine stages to clear ────────────────────────────────────────
+    # from_stage + its TRUE downstream through the dependency graph (not every
+    # stage after it in list order: a branch / off-chain node such as another
+    # floorplan candidate or the trunk's probe1 is not downstream of floorplan2).
     if from_stage:
-        stage_idx = all_stages.index(from_stage)
-        stages_to_clear = all_stages[stage_idx:]
+        downstream = set()
+        engine._collect_downstream({from_stage}, downstream)
+        clear = {from_stage} | {engine.jobs[n].stage for n in downstream}
+        stages_to_clear = [s for s in all_stages if s in clear]
     else:
         stages_to_clear = list(all_stages)
+    # A user bypass is kept on downstream stages (retrace re-runs work, it does
+    # not undo the bypass); only the stage retraced from is un-bypassed.
+    kept_bypass = [s for s in stages_to_clear if s != from_stage and
+                   any(j.stage == s for j in engine.jobs.values()) and
+                   all(j.status == Job.BYPASSED for j in engine.jobs.values() if j.stage == s)]
+    stages_to_clear = [s for s in stages_to_clear if s not in kept_bypass]
 
     # ── Show what will be cleared ─────────────────────────────────────────
     logger.info("")
@@ -1317,6 +1335,8 @@ def cmd_retrace(args: argparse.Namespace) -> int:
     logger.info(f"  Stages to invalidate ({len(stages_to_clear)}):")
     for stage in stages_to_clear:
         logger.info(f"    [CLEAR] {stage}")
+    for stage in kept_bypass:
+        logger.info(f"    [BYP  ] {stage} (bypass kept)")
     logger.info("")
 
     # ── Progress bar while clearing ───────────────────────────────────────
@@ -1324,14 +1344,7 @@ def cmd_retrace(args: argparse.Namespace) -> int:
     import sys as _sys
 
     bar_width = 40
-    total = len(stages_to_clear)
-
-    from race_engine import RaceEngine
-    run_env = load_run_env()
-    engine = RaceEngine(os.getcwd(), flow_type, run_env)
-    if not engine.initialize():
-        logger.error("RACE initialization failed — cannot retrace")
-        return 1
+    total = max(len(stages_to_clear), 1)
 
     for i, stage in enumerate(stages_to_clear):
         # Progress bar
@@ -1412,6 +1425,40 @@ def cmd_summary(args: argparse.Namespace) -> int:
                 _json.dump(data, fh, indent=1, default=str)
         logger.info(f"summary written: {out}" + (f" (+ {out}.json)" if args.json else ''))
     return 0 if data['verdict'].startswith('PASS') else (2 if data['verdict'] in ('RUNNING', 'INCOMPLETE') else 1)
+
+
+def cmd_monitor(args: argparse.Namespace) -> int:
+    """Follow the run live (own xterm by default) until its final node, then summarise."""
+    if not is_run_directory():
+        logger.error("Not in a valid run directory")
+        return 1
+    import shutil
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'run_monitor.py')
+    run_dir = os.getcwd()
+    cmd = [sys.executable, script, '--run', run_dir, '--interval', str(args.interval)]
+    if args.no_wait:
+        cmd.append('--no-wait')
+    if args.here:
+        return subprocess.call(cmd)
+    xterm = shutil.which('xterm')
+    if not xterm:
+        logger.error("xterm not found in PATH — install it, or run here: cbflow run monitor --here")
+        return 1
+    if not os.environ.get('DISPLAY'):
+        logger.error("$DISPLAY is not set — no X display for the monitor window; run here: cbflow run monitor --here")
+        return 1
+    title = f"CBflow monitor - {os.path.basename(run_dir)}"
+    # UTF-8 xterm (-u8) with a UTF-8 locale: the monitor prints Unicode symbols;
+    # an 8-bit xterm misreads them as control codes
+    env = dict(os.environ)
+    if 'utf' not in (env.get('LC_ALL') or env.get('LC_CTYPE') or env.get('LANG') or '').lower():
+        env['LC_ALL'] = 'en_US.UTF-8'
+    subprocess.Popen([xterm, '-u8', '-T', title, '-geometry', '170x55', '-sl', '20000', '-e'] + cmd,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True, env=env)
+    logger.info(f"monitor window opened for {os.path.basename(run_dir)} (it closes when you press Enter "
+                f"after the final summary)")
+    return 0
 
 
 def cmd_report(args: argparse.Namespace) -> int:
@@ -2327,6 +2374,148 @@ def cmd_release_info(args: argparse.Namespace) -> int:
     return 0
 
 
+def _promote_release(run_dir: str, to_phase: str, node: str = '') -> int:
+    """Release a run's own flow release into another phase (e.g. the RTL team's P1
+    LINT_SIGNOFF as the P2 LINT_SIGNOFF, so P2 runs read only P2 releases): a new
+    version of <base>/<to_phase>/<block>/<FLOW>/<tag> with RELEASED_FROM. Absolute
+    paths to the source release are rewritten to the new version; paths into other
+    releases of the source phase are mapped to their promoted copies in <to_phase>
+    (same flow / tag, RELEASED_FROM that version) — any source-phase path left
+    refuses the promotion. Access, locks and the target phase's exit order apply."""
+    import json
+    import shutil
+    from core import access
+    info = _flow_release_manifest(run_dir, node)
+    rel_dir = info.get('release_dir', '')
+    if not rel_dir:
+        logger.error(f"  {run_dir}: no flow release (release_data stage not complete?)")
+        return 1
+    flow_dir = os.path.dirname(rel_dir)                 # <base>/<phase>/<block>/<FLOW>
+    block_dir = os.path.dirname(flow_dir)
+    phase_dir = os.path.dirname(block_dir)
+    base = os.path.dirname(phase_dir)
+    phase, block, flow, tag = (os.path.basename(phase_dir), os.path.basename(block_dir),
+                               os.path.basename(flow_dir), os.path.basename(rel_dir))
+    src_v = os.path.realpath(rel_dir)
+    stamp = os.path.join(src_v, 'RELEASE_COMPLETE')
+    if not os.path.isfile(stamp) or 'STATUS=PASS' not in open(stamp).read():
+        logger.error(f"  source release not complete: {rel_dir}")
+        return 1
+    env_vars = {}
+    with open(os.path.join(run_dir, '.run.cbflow.env')) as fh:
+        for line in fh:
+            line = line.strip()
+            if line.startswith('export ') and '=' in line:
+                k, v = line[7:].split('=', 1)
+                env_vars[k] = v.strip('"')
+    project = env_vars.get('CBFLOW_PROJECT_NAME', '')
+    if to_phase == phase:
+        logger.error(f"  --to-phase {to_phase} is the run's own phase")
+        return 1
+    try:
+        declared = release_exits.phase_exits(project)
+        disc = release_exits._exit_discipline(tag) if os.path.isfile(os.path.join(
+            registry.root(), 'global', 'config', 'exit', registry.config_version('FLOW_CONFIG_VERSION'),
+            f'{tag}_config.tcl')) else ''
+        if to_phase not in declared:
+            logger.error(f"  phase {to_phase} is not a phase of {project} (declared: {' '.join(declared)})")
+            return 1
+        plan = (declared.get(to_phase, []) if disc == 'PD'
+                else release_exits.discipline_phase_exits(project, disc).get(to_phase, []) if disc else [])
+    except release_exits.PhaseExitsError as e:
+        logger.error(f"  {e}")
+        return 1
+    try:
+        access.require('release.exit', project, disc or None, block, target=f'{to_phase}/{block}/{flow}/{tag}')
+    except access.AccessDenied as e:
+        logger.error(f"  {e}")
+        return 1
+    to_block = os.path.join(base, to_phase, block)
+    if tag in plan:
+        missing = [e for e in plan[:plan.index(tag)]
+                   if not glob.glob(os.path.join(to_block, '*', e, 'RELEASE_COMPLETE'))]
+        if missing:
+            logger.error(f"  exit order — {block} {to_phase} cannot release {tag} before "
+                         f"{', '.join(missing)} (release in order: {' -> '.join(plan)})")
+            return 1
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import candidate_cmd as _cand
+    _lk = _cand.locked({'release': base}, to_phase, block, flow, tag)
+    if _lk:
+        logger.error(f"  release into {to_phase} {tag} refused — exit {_lk['exit']} is LOCKED by "
+                     f"{_lk['user']} ({_lk['at']}): {_lk['reason']}")
+        return 1
+    dst = os.path.join(to_block, flow, tag)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    vdst = _new_release_version(dst)
+    shutil.copytree(src_v, vdst, symlinks=True)
+    # source-phase paths: this release -> the new version; other releases -> their
+    # promoted copy in to_phase (RELEASED_FROM the referenced version), else refuse
+    src_prefix = os.path.join(base, phase) + os.sep
+    ref_re = _re_mod.compile(_re_mod.escape(src_prefix) + r'([^/\s"\']+)/([^/\s"\']+)/(?:\.versions/)?'
+                             r'([^/\s"\']+)(?:/(v\d+))?')
+    unresolved = set()
+
+    def _map(m):
+        b, f, t, v = m.group(1), m.group(2), m.group(3), m.group(4)
+        if (b, f, t) == (block, flow, tag):
+            return vdst
+        cand = os.path.join(base, to_phase, b, f, t)
+        rf = os.path.join(cand, 'RELEASED_FROM')
+        want = os.path.realpath(os.path.join(base, phase, b, f, '.versions', t, v) if v
+                                else os.path.join(base, phase, b, f, t))
+        if os.path.isfile(rf) and open(rf).readline().strip() == want:
+            return cand
+        unresolved.add(m.group(0))
+        return m.group(0)
+    for root, _dirs, files in os.walk(vdst):
+        for fn in files:
+            p = os.path.join(root, fn)
+            if os.path.islink(p) or os.path.getsize(p) > 64 * 1024 * 1024:
+                continue
+            with open(p, 'rb') as fh:
+                raw = fh.read()
+            if b'\0' in raw[:8192] or src_prefix.encode() not in raw:
+                continue
+            txt = raw.decode('utf-8', errors='surrogateescape')
+            new = ref_re.sub(_map, txt.replace(src_v, vdst))
+            if new != txt:
+                with open(p, 'wb') as fh:
+                    fh.write(new.encode('utf-8', errors='surrogateescape'))
+    if unresolved:
+        shutil.rmtree(vdst)
+        logger.error(f"  promotion refused: the release refers to {len(unresolved)} {phase} release path(s) "
+                     f"not promoted to {to_phase} — promote those releases first, e.g.:")
+        for u in sorted(unresolved)[:8]:
+            logger.error(f"    {u}")
+        return 1
+    mpath = os.path.join(vdst, 'MANIFEST.json')
+    if os.path.isfile(mpath):
+        with open(mpath) as fh:
+            m = json.load(fh)
+        for k in ('phase', 'release_phase'):
+            if k in m:
+                m[k] = to_phase
+        m['version'] = os.path.basename(vdst)
+        m['storage'] = os.path.realpath(vdst)
+        m['released_from'] = {'phase': phase, 'release': src_v, 'run': os.path.abspath(run_dir)}
+        m['timestamp'] = datetime.now().isoformat(timespec='seconds')
+        with open(mpath, 'w') as fh:
+            json.dump(m, fh, indent=2)
+    with open(os.path.join(vdst, 'RELEASE_COMPLETE')) as fh:
+        st = fh.read()
+    st = _re_mod.sub(r'^PHASE=.*$', f'PHASE={to_phase}', st, flags=_re_mod.M)
+    with open(os.path.join(vdst, 'RELEASE_COMPLETE'), 'w') as fh:
+        fh.write(st)
+    with open(os.path.join(vdst, 'RELEASED_FROM'), 'w') as fh:
+        fh.write(f"{src_v}\nrun {os.path.abspath(run_dir)}\n")
+    _set_current_version(dst, vdst)
+    logger.info(f"  Released {phase} {flow} {tag} into {to_phase}: {dst} ({os.path.basename(vdst)}, "
+                f"from {os.path.relpath(src_v, base)})")
+    logger.info("  Not published to SmartGrid (publish the promoted release from a run of that phase).")
+    return 0
+
+
 def cmd_release(args: argparse.Namespace) -> int:
     """Milestone-gated release: validates all required flows passed, then packages deliverables."""
     import re as _re
@@ -2340,6 +2529,12 @@ def cmd_release(args: argparse.Namespace) -> int:
     # A run that released itself (open-source flows: release_data stage)
     # is not repackaged — the release is on disk; only publish on request.
     from_run = getattr(args, 'from_run', None)
+    if getattr(args, 'to_phase', None):
+        if not from_run or getattr(args, 'clone_from', None) or getattr(args, 'publish', None):
+            logger.error("--to-phase needs --from-run <run> (no --clone-from / --publish)")
+            return 1
+        return _promote_release(os.path.abspath(from_run), args.to_phase,
+                                node=getattr(args, 'node', None) or '')
     if from_run and getattr(args, 'clone_from', None):
         return _clone_release(os.path.abspath(from_run), args.clone_from, tag_override,
                               node=getattr(args, 'node', None) or '',
@@ -3524,6 +3719,7 @@ def cmd_help(args: argparse.Namespace) -> int:
 
     logger.info(f"EMAIL & REPORTING:")
     logger.info("  cbflow run summary                Detailed run summary (terminal + <design>.summary)")
+    logger.info("  cbflow run monitor                Live monitor window until the final node, then summary")
     logger.info("  cbflow run email --to user@co.com --template run-status")
     logger.info("  cbflow run email --to user@co.com --template run-summary --preview")
     logger.info("  cbflow run email --to user@co.com --template checklist")
@@ -3924,6 +4120,12 @@ Examples:
                                      'of this exit to the --tag exit (e.g. --clone-from BTO '
                                      '--tag MTO when nothing changed); same stage, exit order '
                                      'enforced; --publish publishes the copy.')
+    release_parser.add_argument('--to-phase', dest='to_phase', default=None,
+                                help='With --from-run: release that run\'s own release into '
+                                     'another phase (e.g. the P1 LINT_SIGNOFF as P2 LINT_SIGNOFF) — '
+                                     'new version, RELEASED_FROM recorded, paths into the source '
+                                     'phase rewritten (other releases must be promoted first); '
+                                     'access, locks and the target phase\'s exit order apply.')
     release_parser.add_argument('--node', dest='node', default=None,
                                 help='With --from-run: the release node whose release to '
                                      'publish (e.g. release_data2 added under an export of '
@@ -4019,6 +4221,22 @@ Examples:
                                help='Dump setup.tcl and config.tcl contents (default: on)')
     report_parser.add_argument('--no-dump', dest='dump_setup', action='store_false',
                                help='Skip dumping setup file contents')
+
+    monitor_parser = subparsers.add_parser('monitor', help='Live monitor in its own xterm until the final node',
+        formatter_class=_fmt, description="""Follow the run live in a new xterm: a line as each node launches,
+and when it ends its status, wall time, peak memory, validation, key QoR, the
+first error of its logs and the warnings in its logs / reports (errors red,
+warnings yellow). When every node is final (or the run stops on a failure) it
+writes <design>.summary, prints it with all errors / warnings by node, and waits
+for you to press Enter. Start it before or after `cbflow run all`.
+
+Examples:
+  cbflow run monitor                 Open the monitor window
+  cbflow run monitor --here          Monitor in this terminal
+  cbflow run monitor --interval 30   Poll every 30 s""")
+    monitor_parser.add_argument('--here', action='store_true', help='Run in this terminal instead of a new xterm')
+    monitor_parser.add_argument('--interval', type=float, default=10.0, help='Poll interval in seconds (default 10)')
+    monitor_parser.add_argument('--no-wait', action='store_true', help='Do not wait for Enter at the end')
 
     summary_parser = subparsers.add_parser('summary', help='Detailed run summary (terminal + <design>.summary)',
         formatter_class=_fmt, description="""Detailed summary of the run, any flow / discipline: identity, every
@@ -4670,6 +4888,7 @@ def main() -> int:
         'status': cmd_status,
         'report': cmd_report,
         'summary': cmd_summary,
+        'monitor': cmd_monitor,
         'retrace': cmd_retrace,
         'clean': cmd_clean,
         'list-nodes': cmd_list_nodes,
@@ -4712,7 +4931,7 @@ def main() -> int:
 
 
 # ── roles / access (core.access): one gate per `cbflow run` verb ────────────
-_READ_VERBS = {'status', 'report', 'summary', 'list-nodes', 'show-graph', 'list-branches', 'release-info',
+_READ_VERBS = {'status', 'report', 'summary', 'monitor', 'list-nodes', 'show-graph', 'list-branches', 'release-info',
                'release-check', 'targets', 'logs', 'validate', 'lsf-status', 'gui', 'help', 'debug'}
 
 

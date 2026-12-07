@@ -1,0 +1,38 @@
+// =============================================================================
+// sr_plic_regs — SR-E1 platform-level interrupt controller (RISC-V PLIC layout)
+// 16 sources (1..16), 3-bit priority, one context (hart 0, machine mode).
+// APB4 slave, 32-bit registers at the standard PLIC offsets.
+// =============================================================================
+addrmap sr_plic_regs {
+    name = "SR-E1 PLIC registers";
+    desc = "Priority, pending, enable, threshold and claim / complete at the RISC-V PLIC offsets.";
+    littleendian = true;
+    default regwidth = 32;
+
+    reg {
+        name = "Source priority";
+        desc = "PRIORITY[i] is the priority of interrupt source i + 1 (offset 4 * source id). Source 0 does not exist: offset 0 reads 0.";
+        field { sw = rw; hw = r; desc = "0 = never interrupts, 1 (lowest) .. 7 (highest)"; } prio[2:0] = 0;
+    } PRIORITY[16] @ 0x000004 += 4;
+
+    reg {
+        name = "Interrupt pending";
+        field { sw = r; hw = w; desc = "Bit n - 1 of this field = pending bit of source n (register bit n). Register bit 0 reads 0."; } ip[16:1];
+    } PENDING @ 0x001000;
+
+    reg {
+        name = "Interrupt enable (context 0)";
+        field { sw = rw; hw = r; desc = "Bit n - 1 of this field = enable of source n (register bit n). Register bit 0 reads 0."; } ie[16:1] = 0;
+    } ENABLE @ 0x002000;
+
+    reg {
+        name = "Priority threshold (context 0)";
+        field { sw = rw; hw = r; desc = "irq_mei only for sources with priority > threshold"; } threshold[2:0] = 0;
+    } THRESHOLD @ 0x200000;
+
+    external reg {
+        name = "Claim / complete (context 0)";
+        desc = "Read: claim - returns the id of the highest-priority pending and enabled source (0 if none), clears its pending bit and puts it in service. Write: complete - ends service of the source whose id is written.";
+        field { sw = rw; desc = "Interrupt source id"; } id[31:0];
+    } CLAIM @ 0x200004;
+};
