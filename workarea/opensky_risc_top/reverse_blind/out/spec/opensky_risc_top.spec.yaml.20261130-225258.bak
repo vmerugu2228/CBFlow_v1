@@ -1,0 +1,168 @@
+# CBflow block spec — recovered by the reverse-engineering skill from the existing RTL
+# (2026-11-30T22:51:14; facts: workarea/opensky_risc_top/reverse_blind/facts.md). Mechanical fields are exact;
+# fields marked TBD need the design owner (see <block>_questions.md).
+spec_version: 1
+block: opensky_risc_top
+version: "1.0"
+vendor: TBD
+library: TBD
+description: "TBD \u2014 recovered from opensky_risc_top RTL"
+
+ports:
+  - {name: clk, dir: in, width: 1}
+  - {name: reset, dir: in, width: 1}
+  - {name: boot_sel, dir: in, width: 1}
+  - {name: dbg_disable, dir: in, width: 1}
+  - {name: ext_irq, dir: in, width: 1}
+  - {name: tck, dir: in, width: 1}
+  - {name: tms, dir: in, width: 1}
+  - {name: tdi, dir: in, width: 1}
+  - {name: tdo, dir: out, width: 1}
+  - {name: tdo_oe, dir: out, width: 1}
+  - {name: uart_tx, dir: out, width: 1}
+  - {name: uart_rx, dir: in, width: 1}
+  - {name: spi_sck, dir: out, width: 1}
+  - {name: spi_mosi, dir: out, width: 1}
+  - {name: spi_miso, dir: in, width: 1}
+  - {name: spi_csn, dir: out, width: 4}
+  - {name: i2c_scl_i, dir: in, width: 1}
+  - {name: i2c_scl_oe, dir: out, width: 1}
+  - {name: i2c_sda_i, dir: in, width: 1}
+  - {name: i2c_sda_oe, dir: out, width: 1}
+  - {name: gpio_i, dir: in, width: 16}
+  - {name: gpio_o, dir: out, width: 16}
+  - {name: gpio_oe, dir: out, width: 16}
+  - {name: gpio_pu, dir: out, width: 16}
+  - {name: gpio_pd, dir: out, width: 16}
+  - {name: qspi_sck, dir: out, width: 1}
+  - {name: qspi_csn, dir: out, width: 1}
+  - {name: qspi_io_i, dir: in, width: 4}
+  - {name: qspi_io_o, dir: out, width: 4}
+  - {name: qspi_io_oe, dir: out, width: 4}
+  - {name: wbs_cyc_i, dir: in, width: 1}
+  - {name: wbs_stb_i, dir: in, width: 1}
+  - {name: wbs_we_i, dir: in, width: 1}
+  - {name: wbs_sel_i, dir: in, width: 4}
+  - {name: wbs_adr_i, dir: in, width: 32}
+  - {name: wbs_dat_i, dir: in, width: 32}
+  - {name: wbs_ack_o, dir: out, width: 1}
+  - {name: wbs_dat_o, dir: out, width: 32}
+
+clocks:
+  - {name: clk_core, port: clk, period_ns: 20.0}
+  - {name: clk_jtag, port: tck, period_ns: 100.0}
+  - {name: clk_jtag, port: tck, period_ns: 100.0}
+
+resets:
+  - {name: reset, port: reset, active: high, synchronous: true}
+  - {name: reset, port: reset, active: high, synchronous: false}
+
+interfaces: []
+
+power:
+  domains:
+    - {name: PD_SRE1, elements: ["."], supply: {power: VPWR, ground: VGND}}
+
+memories:
+  - inst: u_dtcm_0
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_dtcm_1
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_dtcm_2
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_dtcm_3
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_dtcm_4
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_dtcm_5
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_dtcm_6
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_dtcm_7
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_itcm_0
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_itcm_1
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_itcm_2
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_itcm_3
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_itcm_4
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_itcm_5
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_itcm_6
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_itcm_7
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: p0, type: rw, clock: clk}, {name: p1, type: r, clock: clk}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+
+rtl:
+  top: opensky_risc_top
+  sources: [../rtl/sr_clint_regs_pkg.sv, ../rtl/sr_plic_regs_pkg.sv, ../rtl/sr_uart_regs_pkg.sv, ../rtl/sr_spi_regs_pkg.sv, ../rtl/sr_i2c_regs_pkg.sv, ../rtl/sr_gpio_regs_pkg.sv, ../rtl/sr_timer_regs_pkg.sv, ../rtl/sr_wdt_regs_pkg.sv, ../rtl/sr_qspi_regs_pkg.sv, ../rtl/sr_wbs_regs_pkg.sv, ../rtl/sr_pkg.sv, ../rtl/sr_clint_regs.sv, ../rtl/sr_plic_regs.sv, ../rtl/sr_uart_regs.sv, ../rtl/sr_spi_regs.sv, ../rtl/sr_i2c_regs.sv, ../rtl/sr_gpio_regs.sv, ../rtl/sr_timer_regs.sv, ../rtl/sr_wdt_regs.sv, ../rtl/sr_qspi_regs.sv, ../rtl/sr_wbs_regs.sv, ../rtl/sr_clint.sv, ../rtl/sr_plic.sv, ../rtl/sr_uart.sv, ../rtl/sr_uart_fifo.sv, ../rtl/sr_spi.sv, ../rtl/sr_spi_fifo.sv, ../rtl/sr_i2c.sv, ../rtl/sr_gpio.sv, ../rtl/sr_timer.sv, ../rtl/sr_wdt.sv, ../rtl/sr_qspi.sv, ../rtl/sr_wbs.sv, ../rtl/sr_rvc.sv, ../rtl/sr_decode.sv, ../rtl/sr_add.sv, ../rtl/sr_alu.sv, ../rtl/sr_mul.sv, ../rtl/sr_regfile.sv, ../rtl/sr_div.sv, ../rtl/sr_mulseq.sv, ../rtl/sr_pmp.sv, ../rtl/sr_fetch.sv, ../rtl/sr_csr.sv, ../rtl/sr_core.sv, ../rtl/sr_tcm_if.sv, ../rtl/sr_bus.sv, ../rtl/sr_ahb2apb.sv, ../rtl/sr_bootrom.sv, ../rtl/sr_dtm.sv, ../rtl/sr_dm.sv, ../rtl/sr_wb2apb.sv, ../rtl/opensky_risc_top.sv]
+
+features: []   # R2: one entry per behaviour the RTL implements (id, name, milestone M1-M4, tests)

@@ -60,6 +60,17 @@ Roles and Access:
   cbflow flow access grant|revoke --role R --user U --project P [--disc D|--block B] --reason T
   cbflow flow access check --action A --project P   Would this be allowed?
   cbflow flow access audit [--tail N]            Access decisions (allow / deny / would-deny)
+  cbflow flow access export                      roles.json generated from the identity DB
+  cbflow flow access gate --kind release --project P --block B --exit X   Approval gate check
+
+Databases (identity DB site-wide, process DB per project):
+  cbflow flow db status                          Locations, sizes, row counts, backups
+  cbflow flow db backup [--project P|--all]      Online backup to <db dir>/backup/
+  cbflow flow db migrate-v3 [--dry-run]          Split .smartgrid_v3/smartgrid.db (one time)
+  cbflow flow process status --project P --block B [--phase P1] [--discipline RTL]
+                                                 Discipline-stage boards (recorded, change-only)
+  cbflow flow process history --project P [--block B] [--stage S]
+                                                 Stage-status history
 
 Release Management:
   cbflow flow release list                       List all releases
@@ -202,9 +213,19 @@ main() {
             exec python3 "$COMMANDS_DIR/version_cmd.py" "$@"
             ;;
 
-        # Roles and access (global/config/access/roles.json)
+        # Roles and access (identity DB, else global/config/access/roles.json)
         access)
             exec python3 "$COMMANDS_DIR/access_cmd.py" "$@"
+            ;;
+
+        # CBflow databases: identity DB + per-project process DB
+        db)
+            exec python3 "$COMMANDS_DIR/db_cmd.py" "$@"
+            ;;
+
+        # Discipline-stage status (process DB stage_status)
+        process)
+            exec python3 "$COMMANDS_DIR/process_cmd.py" "$@"
             ;;
 
         # Release commands

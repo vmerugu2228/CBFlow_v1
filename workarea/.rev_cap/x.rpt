@@ -1,0 +1,9 @@
+Spec check — opensky_risc_top (/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/spec/opensky_risc_top.spec.yaml)
+  Ports       : 38
+  Clocks      : 2
+  Interfaces  : 0
+  Registers   : -
+  Memories    : 16
+  Features    : 19
+  Errors      : 0
+  Warnings    : 0

@@ -1,0 +1,424 @@
+
+/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/tb/core/build/directed/dir_csr/dir_csr.elf:     file format elf32-littleriscv
+
+
+Disassembly of section .text.init:
+
+80000000 <_start>:
+80000000:	0780006f          	jal	x0,80000078 <dir_reset>
+80000004:	00000013          	addi	x0,x0,0
+80000008:	00000013          	addi	x0,x0,0
+8000000c:	00000013          	addi	x0,x0,0
+80000010:	00000013          	addi	x0,x0,0
+80000014:	00000013          	addi	x0,x0,0
+80000018:	00000013          	addi	x0,x0,0
+8000001c:	00000013          	addi	x0,x0,0
+80000020:	00000013          	addi	x0,x0,0
+80000024:	00000013          	addi	x0,x0,0
+80000028:	00000013          	addi	x0,x0,0
+8000002c:	00000013          	addi	x0,x0,0
+80000030:	00000013          	addi	x0,x0,0
+80000034:	00000013          	addi	x0,x0,0
+80000038:	00000013          	addi	x0,x0,0
+8000003c:	00000013          	addi	x0,x0,0
+
+80000040 <dir_mtvec>:
+80000040:	00020863          	beq	x4,x0,80000050 <dir_unexpected>
+80000044:	00020f93          	addi	x31,x4,0 # 0 <dir_n-0x39>
+80000048:	00000213          	addi	x4,x0,0
+8000004c:	000f8067          	jalr	x0,0(x31)
+
+80000050 <dir_unexpected>:
+80000050:	40000f93          	addi	x31,x0,1024
+80000054:	01f1e1b3          	or	x3,x3,x31
+
+80000058 <dir_fail>:
+80000058:	00119f93          	slli	x31,x3,0x1
+8000005c:	001fef93          	ori	x31,x31,1
+80000060:	0080006f          	jal	x0,80000068 <dir_exit>
+
+80000064 <dir_pass>:
+80000064:	00100f93          	addi	x31,x0,1
+
+80000068 <dir_exit>:
+80000068:	00000f17          	auipc	x30,0x0
+8000006c:	618f0f13          	addi	x30,x30,1560 # 80000680 <tohost>
+80000070:	01ff2023          	sw	x31,0(x30)
+80000074:	0000006f          	jal	x0,80000074 <dir_exit+0xc>
+
+80000078 <dir_reset>:
+80000078:	00000193          	addi	x3,x0,0
+8000007c:	00000213          	addi	x4,x0,0
+80000080:	00000f97          	auipc	x31,0x0
+80000084:	fc0f8f93          	addi	x31,x31,-64 # 80000040 <dir_mtvec>
+80000088:	305f9073          	csrrw	x0,mtvec,x31
+8000008c:	30001073          	csrrw	x0,mstatus,x0
+80000090:	30401073          	csrrw	x0,mie,x0
+80000094:	3a001073          	csrrw	x0,pmpcfg0,x0
+80000098:	3b001073          	csrrw	x0,pmpaddr0,x0
+8000009c:	02004f37          	lui	x30,0x2004
+800000a0:	fff00f93          	addi	x31,x0,-1
+800000a4:	01ff2223          	sw	x31,4(x30) # 2004004 <dir_n+0x2003fcb>
+800000a8:	01ff2023          	sw	x31,0(x30)
+800000ac:	02000f37          	lui	x30,0x2000
+800000b0:	000f2023          	sw	x0,0(x30) # 2000000 <dir_n+0x1ffffc7>
+800000b4:	fff00f93          	addi	x31,x0,-1
+800000b8:	3b7f9073          	csrrw	x0,pmpaddr7,x31
+800000bc:	1f000fb7          	lui	x31,0x1f000
+800000c0:	3a1f9073          	csrrw	x0,pmpcfg1,x31
+800000c4:	00001117          	auipc	x2,0x1
+800000c8:	9cc10113          	addi	x2,x2,-1588 # 80000a90 <_end>
+800000cc:	12345537          	lui	x10,0x12345
+800000d0:	67850513          	addi	x10,x10,1656 # 12345678 <dir_n+0x1234563f>
+800000d4:	34051073          	csrrw	x0,mscratch,x10
+800000d8:	340025f3          	csrrs	x11,mscratch,x0
+800000dc:	00100193          	addi	x3,x0,1
+800000e0:	f6a59ce3          	bne	x11,x10,80000058 <dir_fail>
+800000e4:	a5a5a637          	lui	x12,0xa5a5a
+800000e8:	5a560613          	addi	x12,x12,1445 # a5a5a5a5 <_end+0x25a59b15>
+800000ec:	340616f3          	csrrw	x13,mscratch,x12
+800000f0:	00200193          	addi	x3,x0,2
+800000f4:	12345fb7          	lui	x31,0x12345
+800000f8:	678f8f93          	addi	x31,x31,1656 # 12345678 <dir_n+0x1234563f>
+800000fc:	f5f69ee3          	bne	x13,x31,80000058 <dir_fail>
+80000100:	34002f73          	csrrs	x30,mscratch,x0
+80000104:	00300193          	addi	x3,x0,3
+80000108:	a5a5afb7          	lui	x31,0xa5a5a
+8000010c:	5a5f8f93          	addi	x31,x31,1445 # a5a5a5a5 <_end+0x25a59b15>
+80000110:	f5ff14e3          	bne	x30,x31,80000058 <dir_fail>
+80000114:	0f0f1637          	lui	x12,0xf0f1
+80000118:	f0f60613          	addi	x12,x12,-241 # f0f0f0f <dir_n+0xf0f0ed6>
+8000011c:	340626f3          	csrrs	x13,mscratch,x12
+80000120:	00400193          	addi	x3,x0,4
+80000124:	a5a5afb7          	lui	x31,0xa5a5a
+80000128:	5a5f8f93          	addi	x31,x31,1445 # a5a5a5a5 <_end+0x25a59b15>
+8000012c:	f3f696e3          	bne	x13,x31,80000058 <dir_fail>
+80000130:	34002f73          	csrrs	x30,mscratch,x0
+80000134:	00500193          	addi	x3,x0,5
+80000138:	afafbfb7          	lui	x31,0xafafb
+8000013c:	faff8f93          	addi	x31,x31,-81 # afafafaf <_end+0x2fafa51f>
+80000140:	f1ff1ce3          	bne	x30,x31,80000058 <dir_fail>
+80000144:	0ff00613          	addi	x12,x0,255
+80000148:	340636f3          	csrrc	x13,mscratch,x12
+8000014c:	00600193          	addi	x3,x0,6
+80000150:	afafbfb7          	lui	x31,0xafafb
+80000154:	faff8f93          	addi	x31,x31,-81 # afafafaf <_end+0x2fafa51f>
+80000158:	f1f690e3          	bne	x13,x31,80000058 <dir_fail>
+8000015c:	34002f73          	csrrs	x30,mscratch,x0
+80000160:	00700193          	addi	x3,x0,7
+80000164:	afafbfb7          	lui	x31,0xafafb
+80000168:	f00f8f93          	addi	x31,x31,-256 # afafaf00 <_end+0x2fafa470>
+8000016c:	efff16e3          	bne	x30,x31,80000058 <dir_fail>
+80000170:	11111537          	lui	x10,0x11111
+80000174:	11150513          	addi	x10,x10,273 # 11111111 <dir_n+0x111110d8>
+80000178:	34051073          	csrrw	x0,mscratch,x10
+8000017c:	222225b7          	lui	x11,0x22222
+80000180:	22258593          	addi	x11,x11,546 # 22222222 <dir_n+0x222221e9>
+80000184:	340595f3          	csrrw	x11,mscratch,x11
+80000188:	00800193          	addi	x3,x0,8
+8000018c:	11111fb7          	lui	x31,0x11111
+80000190:	111f8f93          	addi	x31,x31,273 # 11111111 <dir_n+0x111110d8>
+80000194:	edf592e3          	bne	x11,x31,80000058 <dir_fail>
+80000198:	34002f73          	csrrs	x30,mscratch,x0
+8000019c:	00900193          	addi	x3,x0,9
+800001a0:	22222fb7          	lui	x31,0x22222
+800001a4:	222f8f93          	addi	x31,x31,546 # 22222222 <dir_n+0x222221e9>
+800001a8:	ebff18e3          	bne	x30,x31,80000058 <dir_fail>
+800001ac:	444445b7          	lui	x11,0x44444
+800001b0:	44458593          	addi	x11,x11,1092 # 44444444 <dir_n+0x4444440b>
+800001b4:	3405a5f3          	csrrs	x11,mscratch,x11
+800001b8:	00a00193          	addi	x3,x0,10
+800001bc:	22222fb7          	lui	x31,0x22222
+800001c0:	222f8f93          	addi	x31,x31,546 # 22222222 <dir_n+0x222221e9>
+800001c4:	e9f59ae3          	bne	x11,x31,80000058 <dir_fail>
+800001c8:	34002f73          	csrrs	x30,mscratch,x0
+800001cc:	00b00193          	addi	x3,x0,11
+800001d0:	66666fb7          	lui	x31,0x66666
+800001d4:	666f8f93          	addi	x31,x31,1638 # 66666666 <dir_n+0x6666662d>
+800001d8:	e9ff10e3          	bne	x30,x31,80000058 <dir_fail>
+800001dc:	060605b7          	lui	x11,0x6060
+800001e0:	60658593          	addi	x11,x11,1542 # 6060606 <dir_n+0x60605cd>
+800001e4:	3405b5f3          	csrrc	x11,mscratch,x11
+800001e8:	00c00193          	addi	x3,x0,12
+800001ec:	66666fb7          	lui	x31,0x66666
+800001f0:	666f8f93          	addi	x31,x31,1638 # 66666666 <dir_n+0x6666662d>
+800001f4:	e7f592e3          	bne	x11,x31,80000058 <dir_fail>
+800001f8:	34002f73          	csrrs	x30,mscratch,x0
+800001fc:	00d00193          	addi	x3,x0,13
+80000200:	60606fb7          	lui	x31,0x60606
+80000204:	060f8f93          	addi	x31,x31,96 # 60606060 <dir_n+0x60606027>
+80000208:	e5ff18e3          	bne	x30,x31,80000058 <dir_fail>
+8000020c:	00100513          	addi	x10,x0,1
+80000210:	34051073          	csrrw	x0,mscratch,x10
+80000214:	00200513          	addi	x10,x0,2
+80000218:	34051573          	csrrw	x10,mscratch,x10
+8000021c:	34051573          	csrrw	x10,mscratch,x10
+80000220:	34051573          	csrrw	x10,mscratch,x10
+80000224:	00e00193          	addi	x3,x0,14
+80000228:	00100f93          	addi	x31,x0,1
+8000022c:	e3f516e3          	bne	x10,x31,80000058 <dir_fail>
+80000230:	34002f73          	csrrs	x30,mscratch,x0
+80000234:	00f00193          	addi	x3,x0,15
+80000238:	00200f93          	addi	x31,x0,2
+8000023c:	e1ff1ee3          	bne	x30,x31,80000058 <dir_fail>
+80000240:	02800513          	addi	x10,x0,40
+80000244:	34051073          	csrrw	x0,mscratch,x10
+80000248:	340025f3          	csrrs	x11,mscratch,x0
+8000024c:	00258613          	addi	x12,x11,2
+80000250:	01000193          	addi	x3,x0,16
+80000254:	02a00f93          	addi	x31,x0,42
+80000258:	e1f610e3          	bne	x12,x31,80000058 <dir_fail>
+8000025c:	00500513          	addi	x10,x0,5
+80000260:	00150513          	addi	x10,x10,1
+80000264:	34051073          	csrrw	x0,mscratch,x10
+80000268:	34002f73          	csrrs	x30,mscratch,x0
+8000026c:	01100193          	addi	x3,x0,17
+80000270:	00600f93          	addi	x31,x0,6
+80000274:	dfff12e3          	bne	x30,x31,80000058 <dir_fail>
+80000278:	340fd073          	csrrwi	x0,mscratch,31
+8000027c:	34002f73          	csrrs	x30,mscratch,x0
+80000280:	01200193          	addi	x3,x0,18
+80000284:	01f00f93          	addi	x31,x0,31
+80000288:	ddff18e3          	bne	x30,x31,80000058 <dir_fail>
+8000028c:	34001073          	csrrw	x0,mscratch,x0
+80000290:	340ae5f3          	csrrsi	x11,mscratch,21
+80000294:	01300193          	addi	x3,x0,19
+80000298:	00000f93          	addi	x31,x0,0
+8000029c:	dbf59ee3          	bne	x11,x31,80000058 <dir_fail>
+800002a0:	34002f73          	csrrs	x30,mscratch,x0
+800002a4:	01400193          	addi	x3,x0,20
+800002a8:	01500f93          	addi	x31,x0,21
+800002ac:	dbff16e3          	bne	x30,x31,80000058 <dir_fail>
+800002b0:	3402f5f3          	csrrci	x11,mscratch,5
+800002b4:	01500193          	addi	x3,x0,21
+800002b8:	01500f93          	addi	x31,x0,21
+800002bc:	d9f59ee3          	bne	x11,x31,80000058 <dir_fail>
+800002c0:	34002f73          	csrrs	x30,mscratch,x0
+800002c4:	01600193          	addi	x3,x0,22
+800002c8:	01000f93          	addi	x31,x0,16
+800002cc:	d9ff16e3          	bne	x30,x31,80000058 <dir_fail>
+800002d0:	3404d5f3          	csrrwi	x11,mscratch,9
+800002d4:	01700193          	addi	x3,x0,23
+800002d8:	01000f93          	addi	x31,x0,16
+800002dc:	d7f59ee3          	bne	x11,x31,80000058 <dir_fail>
+800002e0:	34002f73          	csrrs	x30,mscratch,x0
+800002e4:	01800193          	addi	x3,x0,24
+800002e8:	00900f93          	addi	x31,x0,9
+800002ec:	d7ff16e3          	bne	x30,x31,80000058 <dir_fail>
+800002f0:	07700513          	addi	x10,x0,119
+800002f4:	34051073          	csrrw	x0,mscratch,x10
+800002f8:	340025f3          	csrrs	x11,mscratch,x0
+800002fc:	01900193          	addi	x3,x0,25
+80000300:	07700f93          	addi	x31,x0,119
+80000304:	d5f59ae3          	bne	x11,x31,80000058 <dir_fail>
+80000308:	340035f3          	csrrc	x11,mscratch,x0
+8000030c:	01a00193          	addi	x3,x0,26
+80000310:	07700f93          	addi	x31,x0,119
+80000314:	d5f592e3          	bne	x11,x31,80000058 <dir_fail>
+80000318:	340065f3          	csrrsi	x11,mscratch,0
+8000031c:	340075f3          	csrrci	x11,mscratch,0
+80000320:	34002f73          	csrrs	x30,mscratch,x0
+80000324:	01b00193          	addi	x3,x0,27
+80000328:	07700f93          	addi	x31,x0,119
+8000032c:	d3ff16e3          	bne	x30,x31,80000058 <dir_fail>
+80000330:	340015f3          	csrrw	x11,mscratch,x0
+80000334:	01c00193          	addi	x3,x0,28
+80000338:	07700f93          	addi	x31,x0,119
+8000033c:	d1f59ee3          	bne	x11,x31,80000058 <dir_fail>
+80000340:	34002f73          	csrrs	x30,mscratch,x0
+80000344:	01d00193          	addi	x3,x0,29
+80000348:	00000f93          	addi	x31,x0,0
+8000034c:	d1ff16e3          	bne	x30,x31,80000058 <dir_fail>
+80000350:	05500513          	addi	x10,x0,85
+80000354:	34051073          	csrrw	x0,mscratch,x10
+80000358:	34002f73          	csrrs	x30,mscratch,x0
+8000035c:	01e00193          	addi	x3,x0,30
+80000360:	05500f93          	addi	x31,x0,85
+80000364:	cfff1ae3          	bne	x30,x31,80000058 <dir_fail>
+80000368:	f11025f3          	csrrs	x11,mvendorid,x0
+8000036c:	f12035f3          	csrrc	x11,marchid,x0
+80000370:	f13065f3          	csrrsi	x11,mimpid,0
+80000374:	f14075f3          	csrrci	x11,mhartid,0
+80000378:	01f00193          	addi	x3,x0,31
+8000037c:	00000f93          	addi	x31,x0,0
+80000380:	cdf59ce3          	bne	x11,x31,80000058 <dir_fail>
+80000384:	30102f73          	csrrs	x30,misa,x0
+80000388:	02000193          	addi	x3,x0,32
+8000038c:	40101fb7          	lui	x31,0x40101
+80000390:	105f8f93          	addi	x31,x31,261 # 40101105 <dir_n+0x401010cc>
+80000394:	cdff12e3          	bne	x30,x31,80000058 <dir_fail>
+80000398:	31002f73          	csrrs	x30,0x310,x0
+8000039c:	02100193          	addi	x3,x0,33
+800003a0:	00000f93          	addi	x31,x0,0
+800003a4:	cbff1ae3          	bne	x30,x31,80000058 <dir_fail>
+800003a8:	f15025f3          	csrrs	x11,0xf15,x0
+800003ac:	30a025f3          	csrrs	x11,0x30a,x0
+800003b0:	31a025f3          	csrrs	x11,0x31a,x0
+800003b4:	fff00513          	addi	x10,x0,-1
+800003b8:	30051073          	csrrw	x0,mstatus,x10
+800003bc:	300025f3          	csrrs	x11,mstatus,x0
+800003c0:	30001073          	csrrw	x0,mstatus,x0
+800003c4:	02200193          	addi	x3,x0,34
+800003c8:	00222fb7          	lui	x31,0x222
+800003cc:	888f8f93          	addi	x31,x31,-1912 # 221888 <dir_n+0x22184f>
+800003d0:	c9f594e3          	bne	x11,x31,80000058 <dir_fail>
+800003d4:	30002f73          	csrrs	x30,mstatus,x0
+800003d8:	02300193          	addi	x3,x0,35
+800003dc:	00000f93          	addi	x31,x0,0
+800003e0:	c7ff1ce3          	bne	x30,x31,80000058 <dir_fail>
+800003e4:	00001537          	lui	x10,0x1
+800003e8:	80050513          	addi	x10,x10,-2048 # 800 <dir_n+0x7c7>
+800003ec:	30051073          	csrrw	x0,mstatus,x10
+800003f0:	300025f3          	csrrs	x11,mstatus,x0
+800003f4:	00b5d593          	srli	x11,x11,0xb
+800003f8:	0035f593          	andi	x11,x11,3
+800003fc:	02400193          	addi	x3,x0,36
+80000400:	00000f93          	addi	x31,x0,0
+80000404:	01f58663          	beq	x11,x31,80000410 <dir_reset+0x398>
+80000408:	00300f93          	addi	x31,x0,3
+8000040c:	c5f596e3          	bne	x11,x31,80000058 <dir_fail>
+80000410:	00001537          	lui	x10,0x1
+80000414:	30051073          	csrrw	x0,mstatus,x10
+80000418:	300025f3          	csrrs	x11,mstatus,x0
+8000041c:	00b5d593          	srli	x11,x11,0xb
+80000420:	0035f593          	andi	x11,x11,3
+80000424:	02500193          	addi	x3,x0,37
+80000428:	00000f93          	addi	x31,x0,0
+8000042c:	01f58663          	beq	x11,x31,80000438 <dir_reset+0x3c0>
+80000430:	00300f93          	addi	x31,x0,3
+80000434:	c3f592e3          	bne	x11,x31,80000058 <dir_fail>
+80000438:	30001073          	csrrw	x0,mstatus,x0
+8000043c:	30046073          	csrrsi	x0,mstatus,8
+80000440:	30002f73          	csrrs	x30,mstatus,x0
+80000444:	02600193          	addi	x3,x0,38
+80000448:	00800f93          	addi	x31,x0,8
+8000044c:	c1ff16e3          	bne	x30,x31,80000058 <dir_fail>
+80000450:	30047073          	csrrci	x0,mstatus,8
+80000454:	30002f73          	csrrs	x30,mstatus,x0
+80000458:	02700193          	addi	x3,x0,39
+8000045c:	00000f93          	addi	x31,x0,0
+80000460:	bfff1ce3          	bne	x30,x31,80000058 <dir_fail>
+80000464:	fff00513          	addi	x10,x0,-1
+80000468:	30451073          	csrrw	x0,mie,x10
+8000046c:	304025f3          	csrrs	x11,mie,x0
+80000470:	30401073          	csrrw	x0,mie,x0
+80000474:	02800193          	addi	x3,x0,40
+80000478:	00001fb7          	lui	x31,0x1
+8000047c:	888f8f93          	addi	x31,x31,-1912 # 888 <dir_n+0x84f>
+80000480:	bdf59ce3          	bne	x11,x31,80000058 <dir_fail>
+80000484:	34402f73          	csrrs	x30,mip,x0
+80000488:	02900193          	addi	x3,x0,41
+8000048c:	00000f93          	addi	x31,x0,0
+80000490:	bdff14e3          	bne	x30,x31,80000058 <dir_fail>
+80000494:	fff00513          	addi	x10,x0,-1
+80000498:	34451073          	csrrw	x0,mip,x10
+8000049c:	34402f73          	csrrs	x30,mip,x0
+800004a0:	02a00193          	addi	x3,x0,42
+800004a4:	00000f93          	addi	x31,x0,0
+800004a8:	bbff18e3          	bne	x30,x31,80000058 <dir_fail>
+800004ac:	34453073          	csrrc	x0,mip,x10
+800004b0:	00000517          	auipc	x10,0x0
+800004b4:	19050513          	addi	x10,x10,400 # 80000640 <vec_al>
+800004b8:	30551073          	csrrw	x0,mtvec,x10
+800004bc:	305025f3          	csrrs	x11,mtvec,x0
+800004c0:	02b00193          	addi	x3,x0,43
+800004c4:	b8a59ae3          	bne	x11,x10,80000058 <dir_fail>
+800004c8:	00150513          	addi	x10,x10,1
+800004cc:	30551073          	csrrw	x0,mtvec,x10
+800004d0:	305025f3          	csrrs	x11,mtvec,x0
+800004d4:	02c00193          	addi	x3,x0,44
+800004d8:	b8a590e3          	bne	x11,x10,80000058 <dir_fail>
+800004dc:	00000517          	auipc	x10,0x0
+800004e0:	b6450513          	addi	x10,x10,-1180 # 80000040 <dir_mtvec>
+800004e4:	30551073          	csrrw	x0,mtvec,x10
+800004e8:	fff00513          	addi	x10,x0,-1
+800004ec:	34151073          	csrrw	x0,mepc,x10
+800004f0:	34102f73          	csrrs	x30,mepc,x0
+800004f4:	02d00193          	addi	x3,x0,45
+800004f8:	ffe00f93          	addi	x31,x0,-2
+800004fc:	b5ff1ee3          	bne	x30,x31,80000058 <dir_fail>
+80000500:	00000517          	auipc	x10,0x0
+80000504:	14250513          	addi	x10,x10,322 # 80000642 <vec_al+0x2>
+80000508:	34151073          	csrrw	x0,mepc,x10
+8000050c:	341025f3          	csrrs	x11,mepc,x0
+80000510:	02e00193          	addi	x3,x0,46
+80000514:	b4a592e3          	bne	x11,x10,80000058 <dir_fail>
+80000518:	80000537          	lui	x10,0x80000
+8000051c:	00b50513          	addi	x10,x10,11 # 8000000b <_start+0xb>
+80000520:	34251073          	csrrw	x0,mcause,x10
+80000524:	34202f73          	csrrs	x30,mcause,x0
+80000528:	02f00193          	addi	x3,x0,47
+8000052c:	80000fb7          	lui	x31,0x80000
+80000530:	00bf8f93          	addi	x31,x31,11 # 8000000b <_start+0xb>
+80000534:	b3ff12e3          	bne	x30,x31,80000058 <dir_fail>
+80000538:	00700513          	addi	x10,x0,7
+8000053c:	34251073          	csrrw	x0,mcause,x10
+80000540:	34202f73          	csrrs	x30,mcause,x0
+80000544:	03000193          	addi	x3,x0,48
+80000548:	00700f93          	addi	x31,x0,7
+8000054c:	b1ff16e3          	bne	x30,x31,80000058 <dir_fail>
+80000550:	34201073          	csrrw	x0,mcause,x0
+80000554:	34202f73          	csrrs	x30,mcause,x0
+80000558:	03100193          	addi	x3,x0,49
+8000055c:	00000f93          	addi	x31,x0,0
+80000560:	afff1ce3          	bne	x30,x31,80000058 <dir_fail>
+80000564:	00000517          	auipc	x10,0x0
+80000568:	0df50513          	addi	x10,x10,223 # 80000643 <vec_al+0x3>
+8000056c:	34351073          	csrrw	x0,mtval,x10
+80000570:	343025f3          	csrrs	x11,mtval,x0
+80000574:	03200193          	addi	x3,x0,50
+80000578:	aea590e3          	bne	x11,x10,80000058 <dir_fail>
+8000057c:	34301073          	csrrw	x0,mtval,x0
+80000580:	34302f73          	csrrs	x30,mtval,x0
+80000584:	03300193          	addi	x3,x0,51
+80000588:	00000f93          	addi	x31,x0,0
+8000058c:	adff16e3          	bne	x30,x31,80000058 <dir_fail>
+80000590:	00500513          	addi	x10,x0,5
+80000594:	32051073          	csrrw	x0,mcountinhibit,x10
+80000598:	320025f3          	csrrs	x11,mcountinhibit,x0
+8000059c:	32001073          	csrrw	x0,mcountinhibit,x0
+800005a0:	03400193          	addi	x3,x0,52
+800005a4:	00500f93          	addi	x31,x0,5
+800005a8:	abf598e3          	bne	x11,x31,80000058 <dir_fail>
+800005ac:	00200513          	addi	x10,x0,2
+800005b0:	32051073          	csrrw	x0,mcountinhibit,x10
+800005b4:	320025f3          	csrrs	x11,mcountinhibit,x0
+800005b8:	32001073          	csrrw	x0,mcountinhibit,x0
+800005bc:	03500193          	addi	x3,x0,53
+800005c0:	00000f93          	addi	x31,x0,0
+800005c4:	a9f59ae3          	bne	x11,x31,80000058 <dir_fail>
+800005c8:	00700513          	addi	x10,x0,7
+800005cc:	30651073          	csrrw	x0,mcounteren,x10
+800005d0:	306025f3          	csrrs	x11,mcounteren,x0
+800005d4:	30601073          	csrrw	x0,mcounteren,x0
+800005d8:	0075f593          	andi	x11,x11,7
+800005dc:	03600193          	addi	x3,x0,54
+800005e0:	00700f93          	addi	x31,x0,7
+800005e4:	a7f59ae3          	bne	x11,x31,80000058 <dir_fail>
+800005e8:	306025f3          	csrrs	x11,mcounteren,x0
+800005ec:	0075f593          	andi	x11,x11,7
+800005f0:	03700193          	addi	x3,x0,55
+800005f4:	00000f93          	addi	x31,x0,0
+800005f8:	a7f590e3          	bne	x11,x31,80000058 <dir_fail>
+800005fc:	03100513          	addi	x10,x0,49
+80000600:	34051073          	csrrw	x0,mscratch,x10
+80000604:	09900593          	addi	x11,x0,153
+80000608:	0080006f          	jal	x0,80000610 <dir_reset+0x598>
+8000060c:	34059073          	csrrw	x0,mscratch,x11
+80000610:	00000463          	beq	x0,x0,80000618 <dir_reset+0x5a0>
+80000614:	340595f3          	csrrw	x11,mscratch,x11
+80000618:	34002f73          	csrrs	x30,mscratch,x0
+8000061c:	03800193          	addi	x3,x0,56
+80000620:	03100f93          	addi	x31,x0,49
+80000624:	a3ff1ae3          	bne	x30,x31,80000058 <dir_fail>
+80000628:	03900193          	addi	x3,x0,57
+8000062c:	09900f93          	addi	x31,x0,153
+80000630:	a3f594e3          	bne	x11,x31,80000058 <dir_fail>
+80000634:	a31ff06f          	jal	x0,80000064 <dir_pass>
+80000638:	00000013          	addi	x0,x0,0
+8000063c:	00000013          	addi	x0,x0,0
+
+80000640 <vec_al>:
+80000640:	a01ff06f          	jal	x0,80000040 <dir_mtvec>
+80000644:	00000013          	addi	x0,x0,0
+80000648:	00000013          	addi	x0,x0,0

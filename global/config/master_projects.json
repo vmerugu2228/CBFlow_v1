@@ -316,7 +316,8 @@
           "PNR",
           "STA",
           "LEC",
-          "PV"
+          "PV",
+          "FCFP"
         ],
         "DFT": [
           "SCAN_INSERT",

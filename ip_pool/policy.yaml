@@ -66,3 +66,19 @@ deny_banners:
 max_file_bytes: 2097152
 # hard (analog) IP views: GDS / SPICE / Liberty can be larger than RTL
 max_file_bytes_hard: 20971520
+
+# Hard IPs (analog / mixed-signal macros): a timing library is MANDATORY (user, 2026-12-08) for every
+# corner of the reference standard-cell library below — the provider's full set (views/lib), else the
+# pool generates the full set into <version>/generated/lib/ (ip_pool.py liberty; the qualification
+# `liberty` gate). Generated models are abstract: pin directions / capacitances / limits, no timing
+# arcs (the design's SDC constrains paths into / out of the IP). Values in pF / ns; per-IP overrides
+# in the recipe provides[].qual.liberty {pin_cap_pf: {pin: pF}, max_capacitance_pf, max_transition_ns}.
+hard_ip_liberty:
+  reference_lib: sky130_fd_sc_hd          # corners = PDK libs.ref/<lib>/lib/*.lib (noise variants skipped)
+  # inout ports matching this are supplies (kept in the LEF only), besides LEF USE POWER / GROUND and
+  # ports inside `ifdef USE_POWER_PINS
+  supply_pin_regex: '^(?i:(a|d)?v(dd|ss|cc|pwr|gnd)\w*|vcc[a-z]*\d*|vss[a-z]*\d*|vdd[a-z]*\d*|vpb|vnb)$'
+  generated:
+    input_cap_pf: 0.005                   # ~2 standard-cell gate loads (estimate)
+    max_capacitance_pf: 0.5
+    max_transition_ns: 1.5

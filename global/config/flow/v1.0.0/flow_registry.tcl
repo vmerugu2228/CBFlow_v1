@@ -185,6 +185,15 @@ set flow(smartgrid,port_span)  2500
 set flow(smartgrid,bind_addr)  "127.0.0.1"
 set flow(smartgrid,state_dir)  "~/.cbflow/project-dashboard"
 #
+# Identity DB (site-wide; global/utils/core/identity_db.py): SmartGrid v3 users,
+# memberships, sessions, invites + the CLI roles / enforcement that
+# core/access.py reads (roles.json is the fallback when it does not exist).
+# ~ expanded; dir 0700 / file 0600. keep_backups = daily copies kept in
+# <db dir>/backup/ (cbflow flow db backup). The per-project process DB lives
+# in project(race,db_path)/<project>_process.db (core/process_db.py).
+set flow(identity,db)            "~/.cbflow/identity/cbflow_identity.db"
+set flow(identity,keep_backups)  14
+#
 # Discipline accent colours: flow(discipline_color,<DISC>) in the run
 # dashboard block below (shared by SmartGrid).
 #

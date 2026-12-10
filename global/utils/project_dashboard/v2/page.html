@@ -501,7 +501,7 @@ function metrics(){
     if(vals.length){ met[n]=String(/WNS|TNS|slack/i.test(n)?Math.min(...vals):Math.max(...vals)); if(vals.length>1) note[n]=` · worst of ${vals.length} scenarios`; }
   }
   let shown = names.filter(n=>met[n]!=null);
-  if(shown.length<4) shown = shown.concat(Object.keys(met).filter(n=>!shown.includes(n)&&!/R2R|R2O|I2R|I2O|func_|scan_|test_/.test(n))).slice(0,6);
+  if(shown.length<4) shown = shown.concat(Object.keys(met).filter(n=>!shown.includes(n)&&!/R2R|R2O|I2R|I2O|CG |MEM_IN|MEM_OUT|ungrouped|func_|scan_|test_/.test(n))).slice(0,6);
   if(!shown.length) shown = names.length?names:['Status'];
   const good = (n,v)=>{ const x=parseFloat(v); if(isNaN(x)) return ''; if(/WNS|TNS|slack/i.test(n)) return x>=0?'ok':'bad'; if(/violation|error|uvm_errors/i.test(n)) return x===0?'ok':'bad'; return ''; };
   $('mets').innerHTML = shown.slice(0,6).map(n=>{ const v=met[n]; const x=Number(v); const shownV = v==null ? '—' : (v!=='' && isFinite(x) && !Number.isInteger(x) ? x.toFixed(3) : v);

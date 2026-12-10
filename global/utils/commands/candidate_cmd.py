@@ -872,13 +872,29 @@ def main():
         a.cmd = 'cleanup'
     cfg = project_values(a.project)
     _access_gate(a)
+    gate = _approval_gate(a)
     if getattr(a, 'release_path', None):
         # a sandbox / alternate release tree (as a user config's project(release,path))
         cfg['release'] = os.path.abspath(a.release_path)
-    return {'list': cmd_list, 'show': cmd_show, 'set': cmd_set, 'clear': cmd_clear, 'history': cmd_history,
+    rc = {'list': cmd_list, 'show': cmd_show, 'set': cmd_set, 'clear': cmd_clear, 'history': cmd_history,
             'disks': cmd_disks, 'cleanup': cmd_cleanup, 'lock': cmd_lock, 'unlock': cmd_unlock,
             'locks': cmd_locks, 'waive': cmd_waive, 'unwaive': cmd_unwaive,
             'waivers': cmd_waivers}[a.cmd](cfg, a)
+    if rc == 0 and gate:
+        from core import approval_gate
+        approval_gate.cli_consume(gate, {'command': ' '.join(['cbflow', 'flow', 'release'] + sys.argv[1:])})
+    return rc
+
+
+def _approval_gate(a):
+    """Approval gate (core.approval_gate, kind release): candidate set and
+    release lock need an approved release request of the exit (off / warn /
+    enforce per project)."""
+    if a.cmd not in ('set', 'lock'):
+        return None
+    from core import approval_gate
+    ex = a.tag if a.cmd == 'set' else a.exit
+    return approval_gate.cli(a.project, 'release', a.block, a.phase, getattr(a, 'flow', '') or '', ex)
 
 
 if __name__ == '__main__':

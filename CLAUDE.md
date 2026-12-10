@@ -273,7 +273,7 @@ publishing is opt-in (`--publish`). Signoff flows (STA/PV/LEC) read only their e
 lists exceptions; from_run / explicit paths / other tags are refused. Doc: `PD/docs/02-user-guide/exit-release-guide.md`.
 
 ### Roles and access
-Roles live in `global/config/access/roles.json`:
+Roles live in the identity DB (below; `global/config/access/roles.json` without it):
 - `cad_admin` (CAD / CSD) and `flow_owner.<DISC>`;
 - per project: `chip_lead`, `discipline_lead.<DISC>`, `block_owner.<block>`,
   `engineer`, `viewer`, `grant_read`.
@@ -287,6 +287,38 @@ project / framework (`cbflow flow access enforce on|off`); off = audit only
 Manage with `cbflow flow access {whoami,show,check,grant,revoke,enforce,audit,seed}`
 or the user-manager skill. BTO / MTO release / lock needs discipline_lead+; waivers:
 the lead requests, the chip lead approves; flow releases = cad_admin.
+
+### CBflow databases: identity, process, approval gates
+- **Identity DB** (site-wide): `flow(identity,db)` = `~/.cbflow/identity/cbflow_identity.db` (0700 / 0600;
+  `CBFLOW_IDENTITY_DB` overrides) — SmartGrid v3 users / memberships / blocks / invites / sessions / audit + CLI
+  roles (`cli_memberships`: flow_owner / viewer / grant_read) and enforcement. `core/identity_db.py`;
+  `core/access.py load_roles()` builds the roles.json-shaped dict from it (`to_roles_dict`), `roles.json` is the
+  fallback without it and an export (`cbflow flow access export`). CLI user = uid login ↔ `users.unix_login`.
+  Mapping: Super Admin / CAD Manager → cad_admin; CAD Member → viewer (all projects); Project Manager → viewer;
+  Chip Lead → chip_lead; Project Lead → discipline_lead.<all>; Domain Lead ARCH/RTL/INT → discipline_lead.RTL,
+  DV/DFT/PD/AD/AL → same; Engineer → engineer; Full Chip Lead / Full Chip Engineer → engineer (the lead owns
+  the chip top: block_owner.<top>, added to the invite); block owner → block_owner.<b>. `access grant|revoke|enforce`
+  write the DB (unknown login → CLI-only placeholder user `<login>@cli.invalid`, invited, no password).
+- **Process DB** (per project): `<project(race,db_path)>/<project>_process.db` (`CBFLOW_PROCESS_DB_DIR`
+  overrides) — approval requests + events, settings (agent mode, gate modes), `stage_status` (change-only
+  discipline-stage history). `core/process_db.py`; status engine `core/process_status.py` (+
+  `core/config/process_disciplines.json`; `v3/process.py` aliases it). Writers: SmartGrid, the RACE engine hook
+  (`race_engine._process_status_hook` → `record_after_job`, background thread, no-op without a process DB,
+  log `<db dir>/process_hook.log`, `CBFLOW_PROCESS_HOOK=0` off), `cbflow flow process status`.
+- SmartGrid v3 `store.py` = thin wrapper (identity DB main + attached process DBs, TEMP union views, writes
+  routed). Daily backup on server start (`flow(identity,keep_backups)`).
+- **Approval gates** (`core/approval_gate.py`, `cbflow flow access gate`): mode per project × kind
+  (`release | signoff | waiver`) `off | warn` (default: proceed + hint) `| enforce` (refuse), set by the Chip
+  Lead (SmartGrid Settings → Approvals). Gated: `cbflow run release` (`--publish / --override / --to-phase` must
+  be in the request), the `release_data` node (`release_utils.tcl`, `cbflow_approval_gate`), `flow release
+  candidate set`, `flow release lock`, `flow checklist sign-off`, `flow checklist waiver --action add`. Approvals
+  are single use: consumed with the release produced (`payload.release`), `APPROVAL_ID / APPROVED_BY` in
+  `RELEASE_COMPLETE`. Test mode exempt (`CBFLOW_APPROVAL_GATE_TEST=1` = gate tests).
+- CLI: `cbflow flow db {status, backup [--project P|--all], migrate-v3 [--dry-run]}` (one-time split of
+  `.smartgrid_v3/smartgrid.db`, kept as `.migrated-<ts>`), `cbflow flow process {status --project P --block B
+  [--phase] [--discipline], history}`, `cbflow flow access {export, gate, gate-consume}`.
+  Tests: `cd global/utils && python3 -m unittest core.tests.test_cbflow_dbs` (golden table: identical
+  `access.can` decisions roles.json vs identity DB).
 
 ### Release versions, candidate, disks, cleanup
 Every release (first, re-release, `--override`, clone) is a new version `<FLOW>/.versions/<tag>/v<n>`;
@@ -379,6 +411,12 @@ cbflow run db-manage --check                                  # Session count vs
   congestion estimate, nothing saved; floorplan skill `.claude/skills/floorplan/`),
   `fp(oss,macro,blockage_sides)` (after tapcell, clipped to rows minus endcaps), `fp(oss,pins,region)`;
   `project(pdn,enable)` false = no grid. PNR reads the floorplan via `pnr(input,def_file_release_tag) "FP_EXIT"`.
+- Full-chip planning: fullchip-explorer skill `.claude/skills/fullchip-explorer/` (MCP `cbflow-fullchip-explorer`) —
+  children of the hierarchy top placed as hard macros in its fixed die (size = LEF or std area / child
+  `fp(oss,fp,core_utilization)` + macros), bus matrix from the top netlist + STA criticality, per-child
+  `fp(oss,pins,constraints)` + top IO, feedthrough vs channel proposals, inter-block route timing
+  (`tech(<stack>,layer_rc,<rc>)`, `tech(<trk>,buffer_cell)`, block timing models); candidates = branches of ONE
+  top FP run; each child's re-pin / floorplan handed to the floorplan skill.
 - Command-file style: flow_procs write the tool commands inline — no tool-command helper procs called inside a
   flow_proc (config access `oss_get` / `oss_trk` / `oss_ms` …, report / checklist / release machinery and framework
   procs stay as calls). The oss_utils helpers remain for the released v2.0.0 command files and the interactive session.
@@ -389,6 +427,13 @@ cbflow run db-manage --check                                  # Session count vs
   (`flow(lsf,sizing_margin|sizing_min_samples|lookback_days)`), apply = `lsf(block,<b>,<stage>,memory)` in the PD overlay.
   `lsfm.py watch|monitor|sessions`: RUNNING jobs ORPHAN / STALLED / IDLE / OVERRUN and interactive sessions left open
   (ABANDONED? / LEFT OPEN / UNKNOWN) — containers carry `cbflow.kind|user|tool|run|node|started` labels; `flow(monitor,*)`.
+- Skill MCP architecture (token economy): each skill = an MCP server `.claude/skills/<skill>/mcp/server.py`
+  (`cbflow-<skill>`, registered in `.mcp.json`; base `global/utils/mcp/skill_mcp.py`: coarse tools, results ≤ 6000
+  chars, big parts behind a handle + `detail`, write / launch / record tools gated on `confirm` + `reason` → preview
+  otherwise, path containment, usage log `~/.claude/cbflow_mcp_usage.jsonl`) + an agent `.claude/agents/<skill>.md`
+  restricted to that server's tools; SKILL.md is thin (delegate to the agent), the full procedure is `procedure.md`.
+  The agent returns "needs approval" with a preview; the main thread asks the user and resumes it. Static test
+  category 20 checks every server; `skill_usage.py` counts `<skill> [agent]` transcripts separately.
 - Skill economy: `global/utils/commands/log_triage.py <log>|--run <run> [--node N]` (first error + flow step +
   call chain + warning codes, ≤60 lines; `--full` = raw) is what skills read instead of raw logs;
   `.claude/skills/checklist/scripts/fixdb.py lookup|record` = verified-fix store (`learned/<tech>/fixes.jsonl`, gate
@@ -396,11 +441,16 @@ cbflow run db-manage --check                                  # Session count vs
   skill from the Claude Code transcripts.
 - Constraints: every open-source FP / PNR / ECO / STA command file that times the design has `flow_proc read_constraints`
   after `load_design`: `read_sdc`, `set_timing_derate` from `mmmc_config(timing_derate_early|late)` (0.95 / 1.05; no
-  default), path groups (PNR: `pnr(oss,path_groups)` R2R / I2R / R2O / I2O) + stage extras (DRV limits, propagated
+  default), path groups (`<flow>(oss,path_groups)` R2R I2R R2O I2O CG MEM_IN MEM_OUT) + stage extras (DRV limits, propagated
   clocks); PNR stages add `flow_proc design_constraints` (dont_use, dont_touch, routing layers, layer adjustments, wire
   RC). The .odb holds no SDC, so every stage re-reads it. PNR effort presets `pnr(oss,effort,place|timing|route)`.
 - STA: `sta(oss,sta,mode) flat|hier` (flat = descendant netlists + per-instance SPEF); per-scenario
-  setup/hold/drv/dont_use/dont_touch/parasitic_annotation/power reports; NVP; path groups R2R/I2R/R2O/I2O.
+  setup/hold/drv/dont_use/dont_touch/parasitic_annotation/power reports; NVP.
+- Path groups (mandatory, PNR + STA): `<flow>(oss,path_groups)` R2R I2R R2O I2O CG MEM_IN MEM_OUT, tokens
+  regs / inputs / outputs / mems / icgs / any (`oss_path_group_args`), exclusive (every timed path in one group;
+  ungrouped endpoints reported; a group with nothing in the design = N/A). Per group `<prefix>_<setup|hold>_<group>
+  [_<view>].rpt` + the full setup / hold reports (labelled by group) + table `<prefix>_path_groups.rpt`; STA
+  `sta_summary.rpt` by group, `cbflow run summary` PATH GROUPS BY STAGE, run monitor, timing-eco gate per group.
 - PV: `pv(oss,pv,mode) flat|hier` (hier = children emptied for DRC, black boxes for LVS); release carries
   checked GDS + CDL (`flow_input_handshake(PV,netlist_cdl)`); FP_EXIT requires PV.
 - Workarea scripts (`workarea/`): `run_p1_dl3.sh` (PHASE/RUN/LIB_TAG/FROM/PUBLISH_OVERRIDE; RTL
@@ -466,6 +516,22 @@ cbflow run db-manage --check                                  # Session count vs
   `flow(dashboard,floorplan_cells_max_bytes)`, `flow(report,slack_digits)`, `schedule_config.tcl`.
   Doc: `PD/docs/02-user-guide/project-dashboard-guide.md`.
 
+- SmartGrid v3 (`cbflow-smartgrid-v3 start --project <p> [--bind 0.0.0.0 --tls-cert c.pem --tls-key k.pem | --insecure-lan]`,
+  `global/utils/project_dashboard/v3/`): sign-in on every page / API; store `<CBFLOW_ROOT>/.smartgrid_v3/smartgrid.db`
+  (`CBFLOW_SG3_DB`; git-ignored, 0700/0600; schema contract `v3/store.py`). First start prints a one-time setup link for the
+  Super Admin `varun@smartsocs.com` to `~/.cbflow/project-dashboard/<p>/v3.log`. Roles (`v3/policy.py`): Super Admin, CAD
+  Manager / Member, Project Manager, Chip Lead, Project Lead, Domain Lead, Engineer — Super Admin appoints Chip Lead / PM / CAD,
+  CAD Manager appoints CAD Members, only the Chip Lead invites technical users and assigns blocks; engineers / domain leads see
+  only their blocks (404 otherwise). Full Chip Lead / Full Chip Engineer (Chip Lead invites): every block in view, act on the chip
+  top (hierarchy block with no parent) only; the Full Chip Lead approves top-level release (not BTO / MTO) / stage / sign-off step 1.
+  Blocks page Grid | Graph (`taggraph.py`: hierarchy, each parent's library tag vs the child release it carries — current / older
+  release / stale copy / missing / PV pending — plus the run graph of a block = the run dashboard's stage DAG; also the block
+  Stages board view "Run graph"); Full Chip Explorer `#/p/<p>/chip` (Chip / Project / Full Chip Leads, CAD): the top's published
+  floorplan with its children as status-coloured macros → the child's Design Browser. Approvals (`v3/approvals.py`): release (BTO / MTO / publish / override → Chip Lead), waiver
+  → Chip Lead, access / ownership → Chip Lead (Super Admin for global roles), sign-off Domain Lead → Chip Lead; SmartGrid
+  executes nothing (shows the cbflow command). Agents: `skill_mcp.confirm_or_preview` files an `agent_action` request and returns
+  `approval_id` (Human mode), proceeds with an approved `approval_id` (same args hash, single use) or in Auto mode for the classes
+  the Chip Lead allows (never release / waiver / access / framework / tape-out); without the store it behaves as before.
 ## Command File Bootstrap
 Every command file uses the same 14-line bootstrap:
 ```tcl

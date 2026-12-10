@@ -12,8 +12,12 @@ start from.
 
 Writes one JSON document (stdout or -o):
   source     {kind, dir, design, phase, lib_tag, release_tag, release_dir}
-  scenarios  [{name, wns_setup, tns_setup, nvp_setup, wns_hold, ..., drv}]
+  scenarios  [{name, wns_setup, tns_setup, nvp_setup, wns_hold, ..., drv,
+               groups: {setup|hold: {<group>: {wns, tns, nvp}}}}]
   worst      {setup: {wns, scenario}, hold: {...}}
+  groups     {setup|hold: {<group>: {wns, tns, nvp, scenario}}} — each path
+             group's (sta(oss,path_groups): R2R I2R R2O I2O CG MEM_IN MEM_OUT,
+             exclusive) worst scenario; wns None = nothing in the design
   paths      [{scenario, check, slack, startpoint, endpoint, group,
                launch_clock, capture_clock, arrival, required,
                stages: [{inst, pin, cell, delay, time, edge}]}]
@@ -33,6 +37,7 @@ SLACK_RE = re.compile(r'^\s*(-?\d+\.\d+)\s+slack\s+\((MET|VIOLATED)\)')
 TIME_RE = re.compile(r'^\s*(-?\d+\.\d+)\s+data (arrival|required) time')
 CLOCK_RE = re.compile(r'clocked by (\S+?)\)')
 QOR_RE = re.compile(r'^set qor\((\w+)\)\s+"?([^"]*)"?\s*$')
+GROUP_RE = re.compile(r'\{(Setup|Hold) (\S+) (WNS|TNS|NVP) : ([^}]*)\}')
 SET_RE = re.compile(r'^\s*set\s+(\S+)\s+(?:"([^"]*)"|(\S+))')
 CELL_RE = re.compile(r'^(.*__)?(.+?)_(\d+)$')
 
@@ -138,8 +143,8 @@ def locate(target):
     rel = sorted(glob.glob(os.path.join(target, 'reports', 'sta', '*', 'setup.rpt')))
     if rel:
         return 'release', {os.path.basename(os.path.dirname(r)): os.path.dirname(r) for r in rel}
-    sys.exit(f'timing_summary: no STA reports under {target} '
-             '(expected work/STA/<node>/<scenario>/reports/ or reports/sta/<scenario>/)')
+    raise ValueError(f'timing_summary: no STA reports under {target} '
+                     '(expected work/STA/<node>/<scenario>/reports/ or reports/sta/<scenario>/)')
 
 
 def source_info(target, kind):
@@ -160,16 +165,10 @@ def source_info(target, kind):
     return info
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('target', help='STA run directory or STA release directory')
-    ap.add_argument('--paths', type=int, default=10, help='worst violating paths kept per scenario and check (0 = all; use 0 for the ECO gate)')
-    ap.add_argument('--all-paths', action='store_true', help='keep met paths too (default: violating only)')
-    ap.add_argument('-o', '--output', help='write the JSON here (default stdout)')
-    a = ap.parse_args()
-
-    kind, scen_dirs = locate(a.target)
-    doc = {'source': source_info(a.target, kind), 'scenarios': [], 'paths': [], 'cells': {}}
+def summarize(target, paths=10, all_paths=False):
+    """The summary document of an STA run / release (see the module doc)."""
+    kind, scen_dirs = locate(target)
+    doc = {'source': source_info(target, kind), 'scenarios': [], 'groups': {}, 'paths': [], 'cells': {}}
     worst = {'setup': {'wns': None, 'scenario': ''}, 'hold': {'wns': None, 'scenario': ''}}
     for scen, d in sorted(scen_dirs.items()):
         q = {}
@@ -188,6 +187,22 @@ def main():
                 except ValueError:
                     row[k] = q[k]
         row['drv'] = drv_counts(os.path.join(d, 'drv.rpt'))
+        # path groups: qor(path_groups) {{Setup R2R WNS : -1.2} ...}
+        row['groups'] = {}
+        for m in GROUP_RE.finditer(q.get('path_groups', '')):
+            chk, g, k, v = m.group(1).lower(), m.group(2), m.group(3).lower(), m.group(4).strip()
+            try:
+                v = float(v)
+            except ValueError:
+                v = None
+            row['groups'].setdefault(chk, {}).setdefault(g, {})[k] = v
+        for chk, gs in row['groups'].items():
+            for g, v in gs.items():
+                cur = doc['groups'].setdefault(chk, {}).get(g)
+                if v.get('wns') is not None and (cur is None or cur['wns'] is None or v['wns'] < cur['wns']):
+                    doc['groups'][chk][g] = dict(v, scenario=scen)
+                elif cur is None:
+                    doc['groups'][chk][g] = dict(v, scenario='')
         for check, rpt in (('setup', 'setup.rpt'), ('hold', 'hold.rpt')):
             ps = parse_paths(os.path.join(d, rpt), scen, check)
             if ps and f'wns_{check}' not in row:
@@ -195,9 +210,9 @@ def main():
             w = row.get(f'wns_{check}')
             if w is not None and (worst[check]['wns'] is None or w < worst[check]['wns']):
                 worst[check] = {'wns': w, 'scenario': scen}
-            keep = [p for p in ps if a.all_paths or p['slack'] < 0]
+            keep = [p for p in ps if all_paths or p['slack'] < 0]
             keep.sort(key=lambda p: p['slack'])
-            doc['paths'].extend(keep[:a.paths] if a.paths > 0 else keep)
+            doc['paths'].extend(keep[:paths] if paths > 0 else keep)
         doc['scenarios'].append(row)
     doc['worst'] = worst
     for p in doc['paths']:
@@ -208,6 +223,21 @@ def main():
             c['paths'] += 1
             c['worst_slack'] = min(c['worst_slack'], p['slack'])
             c['max_delay'] = max(c['max_delay'], s['delay'])
+    return doc
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('target', help='STA run directory or STA release directory')
+    ap.add_argument('--paths', type=int, default=10, help='worst violating paths kept per scenario and check (0 = all; use 0 for the ECO gate)')
+    ap.add_argument('--all-paths', action='store_true', help='keep met paths too (default: violating only)')
+    ap.add_argument('-o', '--output', help='write the JSON here (default stdout)')
+    a = ap.parse_args()
+
+    try:
+        doc = summarize(a.target, a.paths, a.all_paths)
+    except ValueError as e:
+        sys.exit(str(e))
     out = json.dumps(doc, indent=1)
     if a.output:
         with open(a.output, 'w') as f:

@@ -1,0 +1,82 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P1         ║
+  ║  Design:   mac_array            Flow:   STA        ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (STA)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete STA Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+RACE DB session limit reached (11/10)! Run 'cbflow manage delete-db' to free sessions.
+[INFO] RACE: 28 jobs, 7 stages
+  [timing1/func_ss_1p60v_rc_max_100c] FAILED (exit=1)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P1_run_STA_mac_array_p1_b1/work/STA/timing1/run/timing1_func_ss_1p60v_rc_max_100c.log
+  ERRORS:
+  ERROR: wrapper-inside-xterm exited rc=137 for func_ss_1p60v_rc_max_100c
+  
+  Log tail:
+  INFO: Launching in xterm 'P1_run_STA_mac_array_p1_b1::func_ss_1p60v_rc_max_100c': xterm -geometry 200x50 -e <rc-capturing sh wrapper>
+FAILED: timing1_func_ss_1p60v_rc_max_100c (exit=1)
+  [timing1/func_ss_1p60v_rc_max_m40c] FAILED (exit=-15)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P1_run_STA_mac_array_p1_b1/work/STA/timing1/run/timing1_func_ss_1p60v_rc_max_m40c.log
+  Process exited with code -15 (no ERROR lines found)
+  
+  Log tail:
+  INFO: Launching in xterm 'P1_run_STA_mac_array_p1_b1::func_ss_1p60v_rc_max_m40c': xterm -geometry 200x50 -e <rc-capturing sh wrapper>
+  
+FAILED: timing1_func_ss_1p60v_rc_max_m40c (exit=-15)
+  [timing1/func_ff_1p95v_rc_min_m40c] FAILED (exit=-15)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P1_run_STA_mac_array_p1_b1/work/STA/timing1/run/timing1_func_ff_1p95v_rc_min_m40c.log
+  Process exited with code -15 (no ERROR lines found)
+  
+  Log tail:
+  INFO: Launching in xterm 'P1_run_STA_mac_array_p1_b1::func_ff_1p95v_rc_min_m40c': xterm -geometry 200x50 -e <rc-capturing sh wrapper>
+  
+FAILED: timing1_func_ff_1p95v_rc_min_m40c (exit=-15)
+  [timing1/func_ff_1p95v_rc_min_100c] FAILED (exit=-15)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P1_run_STA_mac_array_p1_b1/work/STA/timing1/run/timing1_func_ff_1p95v_rc_min_100c.log
+  Process exited with code -15 (no ERROR lines found)
+  
+  Log tail:
+  INFO: Launching in xterm 'P1_run_STA_mac_array_p1_b1::func_ff_1p95v_rc_min_100c': xterm -geometry 200x50 -e <rc-capturing sh wrapper>
+  
+FAILED: timing1_func_ff_1p95v_rc_min_100c (exit=-15)
+
+FAILED. 11/28 completed, 4 failed.
+[INFO] Run completed: target=all result=FAIL
+
+============================================================
+  FAILURE REPORT
+============================================================
+  FAILED: timing1_func_ff_1p95v_rc_min_100c
+    Command: tclsh "/Users/vmerugu/projects/CBflow_clone/PD/cmds/STA/opensource/opensta/v1.0....
+    Exit:    -15
+    Started: 2026-11-22T23:45:53.750609
+  FAILED: timing1_func_ff_1p95v_rc_min_m40c
+    Command: tclsh "/Users/vmerugu/projects/CBflow_clone/PD/cmds/STA/opensource/opensta/v1.0....
+    Exit:    -15
+    Started: 2026-11-22T23:45:53.751070
+  FAILED: timing1_func_ss_1p60v_rc_max_100c
+    Command: tclsh "/Users/vmerugu/projects/CBflow_clone/PD/cmds/STA/opensource/opensta/v1.0....
+    Exit:    1
+    Started: 2026-11-22T23:45:53.750654
+  FAILED: timing1_func_ss_1p60v_rc_max_m40c
+    Command: tclsh "/Users/vmerugu/projects/CBflow_clone/PD/cmds/STA/opensource/opensta/v1.0....
+    Exit:    -15
+    Started: 2026-11-22T23:45:53.750520
+============================================================
+

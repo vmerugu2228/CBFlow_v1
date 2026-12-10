@@ -1,0 +1,124 @@
+{
+  "_doc": [
+    "SmartGrid v3 RTL-side process disciplines: data, not code (read by v3/process.py).",
+    "Each board = one discipline (domain) of the per-block process; stages are shown in order, 'after' = the arrow into the stage.",
+    "evidence = matchers tried in order, the first that finds CBflow evidence wins:",
+    "  {flow, node: [stage names], scope?}   latest run of the block (scope: self | parent_or_self) in the phase whose stage ran",
+    "  {exit: X, scope?}                     the block's complete release of exit / tag X in the phase",
+    "  {artifact: [globs under CBFLOW_ROOT], contains?, scope?}   the file exists ({project} {block} {phase} {scope_block})",
+    "A stage with no matcher, or whose matchers find nothing, shows 'no CBflow evidence' / not run; nothing is invented.",
+    "source: 'recording' = stage names / order read from the reference process board; 'slide' = only from its process slide (to confirm).",
+    "flow_boards: domains shown with the block's flow board filtered to their flows (no stage list of their own)."
+  ],
+  "version": 1,
+  "boards": [
+    {
+      "id": "ARCH", "label": "Architecture", "domain": "ARCH", "summary": "intent → plan", "source": "recording",
+      "stages": [
+        {"id": "generate_spec", "label": "Generate Spec", "after": [], "approver": "domain_lead",
+         "evidence": [{"flow": "RTL_SPEC", "node": ["spec_check1"]}]},
+        {"id": "requirements", "label": "Requirements", "after": ["generate_spec"], "approver": "domain_lead",
+         "evidence": [{"flow": "RTL_SPEC", "node": ["gen_collateral1"]},
+                      {"artifact": ["inputs/{project}/{block}/{phase}/spec/*features*"]}]},
+        {"id": "microarch", "label": "Microarch", "after": ["requirements"], "approver": "domain_lead",
+         "evidence": [{"artifact": ["inputs/{project}/{block}/{phase}/spec/uarch.md",
+                                    "inputs/{project}/{block}/{phase}/spec/{block}.uarch.md",
+                                    "inputs/{project}/{block}/{phase}/{block}.uarch.md"]}]}
+      ]
+    },
+    {
+      "id": "RTL", "label": "Design", "domain": "RTL", "summary": "plan → signed-off RTL", "source": "recording",
+      "stages": [
+        {"id": "rtl", "label": "RTL", "after": [], "approver": "domain_lead",
+         "evidence": [{"artifact": ["inputs/{project}/{block}/{phase}/{block}.f",
+                                    "inputs/{project}/{block}/{phase}/rtl/*.sv",
+                                    "inputs/{project}/{block}/{phase}/rtl/*.v"]}]},
+        {"id": "compile", "label": "Compile", "after": ["rtl"], "approver": "domain_lead",
+         "evidence": [{"flow": "RTL_LINT", "node": ["compile1"]}]},
+        {"id": "lint", "label": "Lint", "after": ["compile"], "approver": "domain_lead",
+         "evidence": [{"flow": "RTL_LINT", "node": ["lint1"]}, {"exit": "LINT_SIGNOFF"}]},
+        {"id": "constraints", "label": "Constraints", "after": ["lint"], "approver": "domain_lead",
+         "evidence": [{"flow": "RTL_SPEC", "node": ["gen_collateral1"]},
+                      {"artifact": ["inputs/{project}/{block}/{phase}/{block}.func.sdc"]}]},
+        {"id": "cdc", "label": "CDC", "after": ["constraints"], "approver": "domain_lead",
+         "evidence": [{"flow": "RTL_CDC", "node": ["signoff1", "cdc_analyze1"]}, {"exit": "CDC_SIGNOFF"}]},
+        {"id": "rdc", "label": "RDC", "after": ["cdc"], "approver": "domain_lead",
+         "evidence": [{"flow": "RTL_RDC", "node": ["signoff1", "rdc_analyze1"]}]},
+        {"id": "dft_readiness", "label": "DFT Readiness", "after": ["rdc"], "approver": "domain_lead",
+         "evidence": []},
+        {"id": "power_intent", "label": "Power Intent", "after": ["dft_readiness"], "approver": "domain_lead",
+         "evidence": [{"flow": "UPF_CHECK", "node": ["signoff1", "upf_check1"]}, {"exit": "UPF_SIGNOFF"}]},
+        {"id": "synthesis", "label": "Synthesis", "after": ["power_intent"], "approver": "domain_lead",
+         "evidence": [{"flow": "SYNTH", "node": ["synthesis1"]}, {"flow": "SYNTH_PNR", "node": ["synthesis1"]}]},
+        {"id": "post_synthesis_checks", "label": "Post-synthesis Checks", "after": ["synthesis"], "approver": "domain_lead",
+         "evidence": [{"flow": "LEC", "node": ["compare1"]}, {"flow": "SCAN_INSERT", "node": ["scan_check1"]}]},
+        {"id": "rtl_handoff", "label": "RTL Handoff", "after": ["post_synthesis_checks"], "approver": "domain_lead",
+         "evidence": [{"exit": "LINT_SIGNOFF"}]}
+      ]
+    },
+    {
+      "id": "DV", "label": "Verification", "domain": "DV", "summary": "RTL → closed coverage", "source": "recording",
+      "stages": [
+        {"id": "verification_plan", "label": "Verification Plan", "after": [], "approver": "domain_lead",
+         "evidence": [{"flow": "PLANNING", "node": ["approach_definition1"]}, {"flow": "TB_SETUP", "node": ["vplan1"]}]},
+        {"id": "test_plan", "label": "Test Plan", "after": ["verification_plan"], "approver": "domain_lead",
+         "evidence": [{"flow": "PLANNING", "node": ["plan_review_l1_l21"]}]},
+        {"id": "tb_architecture", "label": "TB Architecture", "after": ["test_plan"], "approver": "domain_lead",
+         "evidence": [{"flow": "TB_SETUP", "node": ["tb_alignment1", "tb_gen1"]}]},
+        {"id": "uvm_testbench", "label": "UVM Testbench", "after": ["tb_architecture"], "approver": "domain_lead",
+         "evidence": [{"flow": "TB_SETUP", "node": ["sanity_tests1", "sanity1"]}]},
+        {"id": "assertions", "label": "Assertions", "after": ["uvm_testbench"], "approver": "domain_lead",
+         "evidence": [{"flow": "M1_EXEC", "node": ["coverage_assertions_review1"]}]},
+        {"id": "coverage_model", "label": "Coverage Model", "after": ["assertions"], "approver": "domain_lead",
+         "evidence": [{"flow": "M1_EXEC", "node": ["coverage_assertions_review1", "cov_merge1"]}]},
+        {"id": "stimulus", "label": "Stimulus", "after": ["coverage_model"], "approver": "domain_lead",
+         "evidence": [{"flow": "M1_EXEC", "node": ["m1_test_review1"]}]},
+        {"id": "formal", "label": "Formal", "after": ["stimulus"], "approver": "domain_lead",
+         "evidence": [{"flow": "TB_SETUP", "node": ["formal_setup1"]}, {"flow": "RTL_LINT", "node": ["formal1"]}]},
+        {"id": "csr_proof", "label": "CSR Proof", "after": ["formal"], "approver": "domain_lead",
+         "evidence": [{"flow": "RTL_LINT", "node": ["tbsim1"]}]},
+        {"id": "simulation", "label": "Simulation", "after": ["csr_proof"], "approver": "domain_lead",
+         "evidence": [{"flow": "M1_EXEC", "node": ["regress1", "log_scoreboard_check1"]}]},
+        {"id": "debug", "label": "Debug", "after": ["simulation"], "approver": "domain_lead",
+         "evidence": [{"flow": "M2_EXEC", "node": ["bug_tracking1", "triage1"]}]},
+        {"id": "regression", "label": "Regression", "after": ["debug"], "approver": "domain_lead",
+         "evidence": [{"flow": "M3_EXEC", "node": ["regress1"]}, {"flow": "M1_EXEC", "node": ["regression_gatekeeper1"]}]},
+        {"id": "coverage_closure", "label": "Coverage Closure", "after": ["regression"], "approver": "domain_lead",
+         "evidence": [{"flow": "M4_EXEC", "node": ["signoff1"]}, {"exit": "M4_EXIT"}]},
+        {"id": "gate_level_simulation", "label": "Gate-level Simulation", "after": ["coverage_closure"], "approver": "domain_lead",
+         "evidence": [{"flow": "GLS_FUNC", "node": ["run_sim1"]}]},
+        {"id": "co_simulation", "label": "Co-simulation", "after": ["gate_level_simulation"], "approver": "domain_lead",
+         "evidence": []},
+        {"id": "block_signoff", "label": "Block Sign-off", "after": ["co_simulation"], "approver": "domain_lead",
+         "evidence": [{"flow": "DV_SIGNOFF", "node": ["final_signoff1", "signoff1"]}, {"exit": "DV_SIGNOFF_EXIT"}]}
+      ]
+    },
+    {
+      "id": "INT", "label": "Integration", "domain": "INT", "summary": "IPs → SoC · subsystem", "source": "slide",
+      "_note": "The reference recording shows this board only on its process slide (5 stages: assemble, compile, lint, CDC, handoff); confirm the stage names. Evidence is read from the block's parent (the subsystem that integrates it), or the block itself when it is the top.",
+      "stages": [
+        {"id": "assemble", "label": "Assemble", "after": [], "approver": "domain_lead", "source": "slide",
+         "evidence": [{"scope": "parent_or_self", "contains": "{block}",
+                       "artifact": ["inputs/{project}/{scope_block}/{phase}/{scope_block}.f",
+                                    "inputs/{project}/{scope_block}/{phase}/rtl/*.sv",
+                                    "inputs/{project}/{scope_block}/{phase}/rtl/*.v",
+                                    "inputs/{project}/{scope_block}/{scope_block}.f",
+                                    "inputs/{project}/{scope_block}/{scope_block}.v"]}]},
+        {"id": "compile", "label": "Compile", "after": ["assemble"], "approver": "domain_lead", "source": "slide",
+         "evidence": [{"scope": "parent_or_self", "flow": "RTL_LINT", "node": ["compile1"]}]},
+        {"id": "lint", "label": "Lint", "after": ["compile"], "approver": "domain_lead", "source": "slide",
+         "evidence": [{"scope": "parent_or_self", "flow": "RTL_LINT", "node": ["lint1"]}]},
+        {"id": "cdc", "label": "CDC", "after": ["lint"], "approver": "domain_lead", "source": "slide",
+         "evidence": [{"scope": "parent_or_self", "flow": "RTL_CDC", "node": ["signoff1", "cdc_analyze1"]}]},
+        {"id": "handoff", "label": "Handoff", "after": ["cdc"], "approver": "domain_lead", "source": "slide",
+         "evidence": [{"scope": "parent_or_self", "exit": "LINT_SIGNOFF"}, {"scope": "parent_or_self", "exit": "SPEC_EXIT"}]}
+      ]
+    }
+  ],
+  "flow_boards": [
+    {"id": "DFT", "label": "DFT", "domain": "DFT"},
+    {"id": "PD", "label": "Physical Design", "domain": "PD"},
+    {"id": "AD", "label": "Analog Design", "domain": "AD"},
+    {"id": "AL", "label": "Analog Layout", "domain": "AL"}
+  ]
+}

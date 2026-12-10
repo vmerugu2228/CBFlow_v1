@@ -91,11 +91,12 @@ flow_proc read_constraints {
     set_timing_derate -early $::mmmc_config(timing_derate_early)
     set_timing_derate -late  $::mmmc_config(timing_derate_late)
     handle_info "OCV derate early $::mmmc_config(timing_derate_early) late $::mmmc_config(timing_derate_late)"
-    # Path groups <flow>(oss,path_groups): R2R / I2R / R2O / I2O (NAME {from to},
-    # from / to: all_registers | all_inputs | all_outputs)
+    # Path groups <flow>(oss,path_groups): R2R I2R R2O I2O CG MEM_IN MEM_OUT
+    # (NAME {from to}; regs / inputs / outputs / mems / icgs / any — every
+    # timed path in one group); a group with nothing in the design is skipped
     foreach {_g _ft} [oss_get [oss_flow_arr] oss,path_groups] {
-        lassign $_ft _from _to
-        group_path -name $_g -from [$_from] -to [$_to]
+        set _a [oss_path_group_args {*}$_ft]
+        if {[llength $_a]} { group_path -name $_g {*}$_a } else { handle_info "path group $_g: [join $_ft { -> }] has nothing in this design" }
     }
     # Propagated clocks once the clock tree exists (cts and later stages)
     if {[cbflow_node_type $::NODE_NAME] in {cts cts_opt route pro signoff}} { set_propagated_clock [all_clocks] }

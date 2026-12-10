@@ -16,6 +16,8 @@
 #   ip_pool.py lint-meta                              schema + licence files + size checks
 #   ip_pool.py seal [<family>[@ver] ...|--all]         write <ver>/SHA256SUMS (the vendored IP as imported)
 #   ip_pool.py verify [<family>[@ver] ...|--all]       vendored files vs SHA256SUMS (IP internals untouched)
+#   ip_pool.py liberty [<family>[@ver] ...|--all] [--dry-run] [--force]   hard IPs: mandatory timing
+#                     libraries — provider full set, else generated into <ver>/generated/lib/
 #
 # IP integrity: designs instantiate and reuse pool IPs (soft RTL and hard macros) but never edit
 # them. Every version carries SHA256SUMS of its vendored files (rtl/, views/, licences); verify
@@ -792,6 +794,60 @@ def cmd_qualify(a):
         die(str(e))
 
 
+def cmd_liberty(a):
+    """mandatory hard-IP timing libraries: check the provider's set, generate the full set when it
+    is not complete, record qualification.functions.<f>.liberty (a failing gate demotes to candidate)"""
+    pol = policy()
+    if a.all:
+        targets = [d for d in all_ips() if d.get('kind') == 'hard']
+    else:
+        if not a.ips:
+            die('liberty: name hard IPs (<family>[@ver]) or --all')
+        targets = []
+        for n in a.ips:
+            nm, v = split_at(n)
+            targets.append(find_family(nm, v))
+    bad = 0
+    for d in targets:
+        if d.get('kind') != 'hard':
+            print(f'{d["family"]} {d["version"]}: soft IP — no Liberty gate')
+            continue
+        path = os.path.join(d['_dir'], 'ip.yaml')
+        ip = load_yaml(path)
+        old_status = ip['status']
+        q = ip.setdefault('qualification', {}) or {}
+        funcs = q.setdefault('functions', {}) or {}
+        ok = True
+        for p in d['provides']:
+            try:
+                r = hard.liberty_gate(d, p, pol, write=not a.dry_run)
+            except ValueError as e:
+                r = {'result': 'fail', 'error': str(e)}
+            funcs.setdefault(p['name'], {})['liberty'] = r
+            ok = ok and r['result'] in ('pass', 'planned')
+            print(f'{d["family"]} {d["version"]} :: {p["name"]} ({p["top"]}): liberty {r["result"]}'
+                  f' — {r.get("source", "?")} {r.get("corners", 0)}/{r.get("required_corners", "?")} corners'
+                  + (f', {r["signal_pins"]} signal pins, supplies {r["supply_pins"]}' if 'signal_pins' in r else '')
+                  + (f'; {r["error"]}' if r.get('error') else '') + ''.join(f'\n    {x}' for x in r.get('problems', [])))
+        if not ok:
+            bad += 1
+            if ip['status'] == 'qualified':
+                ip['status'] = 'candidate'
+        if a.dry_run:
+            continue
+        if old_status == 'qualified' and not a.force:
+            print(f'  (qualified version: ip.yaml not written — re-run with --force after the user approves; '
+                  f'generated files are in {os.path.relpath(os.path.join(d["_dir"], "generated", "lib"), ROOT)})')
+            continue
+        dump_yaml(path, ip)
+        if ip['status'] != old_status:
+            print(f'  status {old_status} -> {ip["status"]} (liberty gate failed)')
+    print(f'liberty: {len(targets)} IP version(s), {bad} failing'
+          + ('' if a.dry_run else ' — then: ip_pool.py catalog --rebuild && ip_pool.py lint-meta'))
+    if bad:
+        sys.exit(2)
+
+
 def cmd_record(a):
     import ip_pool_qual
     try:
@@ -1005,11 +1061,14 @@ def main():
     sp.add_parser('lint-meta')
     for c in ('seal', 'verify'):
         p = sp.add_parser(c); p.add_argument('ips', nargs='*'); p.add_argument('--all', action='store_true')
+    p = sp.add_parser('liberty', help='hard IPs: check / generate the mandatory timing libraries (every corner)')
+    p.add_argument('ips', nargs='*'); p.add_argument('--all', action='store_true')
+    p.add_argument('--dry-run', action='store_true'); p.add_argument('--force', action='store_true')
     a = ap.parse_args()
     try:
         {'catalog': cmd_catalog, 'search': cmd_search, 'show': cmd_show, 'import': cmd_import,
          'qualify': cmd_qualify, 'record': cmd_record, 'resolve': cmd_resolve, 'update': cmd_update, 'audit': cmd_audit,
-         'lint-meta': cmd_lint_meta, 'seal': cmd_seal, 'verify': cmd_verify}[a.cmd](a)
+         'lint-meta': cmd_lint_meta, 'seal': cmd_seal, 'verify': cmd_verify, 'liberty': cmd_liberty}[a.cmd](a)
     except PoolError as e:
         die(str(e))
 

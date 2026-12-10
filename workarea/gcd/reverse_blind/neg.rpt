@@ -1,0 +1,34 @@
+Spec check — gcd (/Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/neg.spec.yaml)
+  Ports       : 19
+  Clocks      : 1
+  Interfaces  : 5
+  Registers   : /Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/gcd_regs.rdl
+  Memories    : 2
+  Features    : 6
+  Errors      : 24
+  Warnings    : 1
+  ERROR: interfaces[0]: axi4_lite signal m_axi_awvalid not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_awready not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_awaddr not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_awprot not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_wvalid not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_wready not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_wdata not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_wstrb not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_bvalid not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_bready not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_bresp not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_arvalid not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_arready not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_araddr not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_arprot not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_rvalid not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_rready not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_rdata not a declared port
+  ERROR: interfaces[0]: axi4_lite signal m_axi_rresp not a declared port
+  ERROR: interfaces[1].signals: port nope not declared
+  ERROR: parameters[1]: duplicate parameter W
+  ERROR: rtl.sources: /Users/vmerugu/projects/CBflow_clone/workarea/gcd/rtl/gcd_regs_pkg.sv not found
+  ERROR: rtl.sources: /Users/vmerugu/projects/CBflow_clone/workarea/gcd/rtl/gcd.sv not found
+  ERROR: rtl.sources: /Users/vmerugu/projects/CBflow_clone/workarea/gcd/rtl/gcd_regs.sv not found
+  WARN : interfaces[1]: custom protocol without desc (describe its cycle contract in uarch.md)

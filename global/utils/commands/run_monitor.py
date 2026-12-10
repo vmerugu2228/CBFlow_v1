@@ -97,6 +97,43 @@ def _signal(ec):
     return ''
 
 
+def group_qor(path):
+    """checklist_metrics.rpt '# scenario:' sections -> [(check, group, wns, tns, nvp, scenario)]:
+    per path group (R2R I2R R2O I2O CG MEM_IN MEM_OUT) its worst scenario for setup and for hold."""
+    worst, scen = {}, None
+    rx = re.compile(r'^(Setup|Hold) (\S+) (WNS|TNS|NVP)\s*:\s*(\S+)')
+    vals = collections.defaultdict(dict)
+    for ln in open(path, errors='replace'):
+        if ln.startswith('# scenario:'):
+            scen = ln.split(':', 1)[1].strip()
+            continue
+        m = rx.match(ln)
+        if scen and m and m.group(4) != 'N/A':
+            vals[(m.group(1), m.group(2), scen)][m.group(3)] = m.group(4)
+    for (chk, grp, sc), v in vals.items():
+        try:
+            w = float(v['WNS'])
+        except (KeyError, ValueError):
+            continue
+        if (chk, grp) not in worst or w < worst[(chk, grp)][0]:
+            worst[(chk, grp)] = (w, v.get('TNS', '-'), v.get('NVP', '-'), sc)
+    return [(c, g) + worst[(c, g)] for c, g in sorted(worst, key=lambda k: (k[0] != 'Setup', run_summary.group_key(k[1])))]
+
+
+def design_checks(path):
+    """checklist_metrics.rpt '# category: structure|constraints' -> [(name, count)] (SYNTH check_design)."""
+    out, cat = [], None
+    for ln in open(path, errors='replace'):
+        if ln.startswith('# category:'):
+            cat = ln.split(':', 1)[1].strip()
+            continue
+        if cat in ('structure', 'constraints') and ':' in ln:
+            k, v = (x.strip() for x in ln.split(':', 1))
+            if v.isdigit():
+                out.append((k, int(v)))
+    return out
+
+
 def node_digest(work, stage):
     """{errors: [lines], warnings: Counter, qor: [(name, value, level)], findings: [(file, name, value, level)],
     validate: (verdict, [failing checks])}"""
@@ -128,6 +165,8 @@ def node_digest(work, stage):
         for k in run_summary.STAGE_METRICS:
             if k in m:
                 d['qor'].append((k, m[k], judge(k, m[k])))
+        d['groups'] = group_qor(cm)
+        d['checks'] = design_checks(cm)
     for pat, fn in run_summary.QOR_FILES:
         for p in sorted(glob.glob(os.path.join(sd, pat))):
             try:
@@ -164,6 +203,17 @@ def print_digest(stage, status, info, d):
     if d['qor']:
         say('      QoR  ' + '  '.join(f'{(RED if lv == "error" else YEL if lv == "warn" else "")}{k} {v}{RST}'
                                      for k, v, lv in d['qor']))
+    for chk in ('Setup', 'Hold'):
+        gs = [g for g in d.get('groups', []) if g[0] == chk]
+        if gs:
+            say(f'      {chk:<5} ' + '  '.join(
+                f'{RED if w < 0 else ""}{g} {w:.3f}/{nvp}{RST} {DIM}{sc}{RST}' for _, g, w, _tns, nvp, sc in gs)
+                + f'   {DIM}(group WNS/NVP, worst scenario){RST}')
+    if d.get('checks'):
+        bad = [(k, v) for k, v in d['checks'] if v and k not in ('Dangling nets', 'Assign statements')]
+        info = [(k, v) for k, v in d['checks'] if v and k in ('Dangling nets', 'Assign statements')]
+        say('      Checks ' + ('  '.join(f'{YEL}{k} {v}{RST}' for k, v in bad) if bad else f'{GRN}structure + constraints clean{RST}')
+            + ('  ' + '  '.join(f'{DIM}{k} {v}{RST}' for k, v in info) if info else ''))
     shown = 0
     for f, k, v, lv in d['findings']:
         if lv or shown < 4:

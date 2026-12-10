@@ -1,0 +1,14 @@
+[11:56:44] === PRO_EXIT via set-dep export_data1 -> pro1
+[11:58:16]   release_data1 PASS
+[11:58:16]   exit order OK: FP_EXIT -> PLACE_EXIT -> CTS_EXIT -> PRO_EXIT for gcd P2
+[11:58:16]   manifest: release_dir /Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/PRO_EXIT design gcd level DL3 milestone PRO_EXIT source_node pro1 
+  [INFO]   Published: http://127.0.0.1:25890/published/96
+[11:58:17] === STA on the PRO_EXIT release
+[11:58:52]   signoff inputs bound to release PRO_EXIT (sta(input,release_tag))
+[11:58:52]   [11:58:51] gcd STA: run done, verdict PASS -> release gcd/STA/PRO_EXIT
+[11:58:52]   inputs: sta(input,def_file)="/Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/PRO_EXIT/def/gcd.def" sta(input,netlist)="/Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/PRO_EXIT/netlist/gcd.pt.v" sta(input,sdc)="/Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/PRO_EXIT/sdc/gcd.sdc" 
+[11:58:52] === BTO full run (gate: PRO_EXIT now released)
+[12:00:29]   run all PASS
+[12:00:29]   exit order OK: FP_EXIT -> PLACE_EXIT -> CTS_EXIT -> PRO_EXIT -> BTO for gcd P2
+[12:00:29]   manifest: release_dir /Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/BTO design gcd level DL3 milestone BTO source_node signoff1 
+[12:00:29] === done

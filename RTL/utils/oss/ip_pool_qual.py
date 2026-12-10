@@ -1080,6 +1080,11 @@ def record_function(d, p, c):
         if size:
             res['macro'] = {'width_um': size[0], 'height_um': size[1], 'area_um2': round(size[0] * size[1], 1)}
         res['model'] = {'result': 'pending', 'note': 'AD_MODEL needs an AD_SCHEMATIC release (pending node)'}
+        # mandatory timing library: provider full set, else generated (no tool: file generation)
+        try:
+            res['liberty'] = hard.liberty_gate(d, p, P.policy())
+        except ValueError as e:
+            res['liberty'] = {'result': 'fail', 'error': str(e)}
     else:
         res['params'] = q.get('params') or {}
         if 'RTL_LINT' in runs:
@@ -1103,12 +1108,12 @@ def gates_ok(d, funcs):
     pend, ok = [], True
     for p in d['provides']:
         r = funcs.get(p['name']) or {}
-        gates = ['views', 'drc', 'lvs', 'model'] if d.get('kind') == 'hard' else ['lint', 'synth', 'test']
+        gates = ['views', 'drc', 'lvs', 'model', 'liberty'] if d.get('kind') == 'hard' else ['lint', 'synth', 'test']
         for g in gates:
             v = (r.get(g) or {}).get('result')
             if v == 'pending':
                 pend.append(f'{p["name"]}.{g}')
-            elif v not in ('pass', 'skipped') or (g in ('views', 'synth', 'lint') and v != 'pass'):
+            elif v not in ('pass', 'skipped') or (g in ('views', 'synth', 'lint', 'liberty') and v != 'pass'):
                 ok = False
     return ok, pend
 

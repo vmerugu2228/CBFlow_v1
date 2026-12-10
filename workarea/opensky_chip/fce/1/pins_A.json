@@ -1,0 +1,327 @@
+{
+ "blocks": {
+  "u_ai_subsys": {
+   "groups": [
+    {
+     "port": "mac_iso",
+     "bits": 1,
+     "region": "right:124-126",
+     "partners": [
+      "u_ctrl_subsys"
+     ]
+    },
+    {
+     "port": "sel",
+     "bits": 1,
+     "region": "right:126-128",
+     "partners": [
+      "u_ctrl_subsys"
+     ]
+    },
+    {
+     "port": "we",
+     "bits": 1,
+     "region": "right:128-130",
+     "partners": [
+      "u_ctrl_subsys"
+     ]
+    },
+    {
+     "port": "addr",
+     "bits": 6,
+     "region": "right:130-139",
+     "partners": [
+      "u_ctrl_subsys"
+     ]
+    },
+    {
+     "port": "rdata",
+     "bits": 32,
+     "region": "right:139-183",
+     "partners": [
+      "u_ctrl_subsys"
+     ]
+    },
+    {
+     "port": "wdata",
+     "bits": 32,
+     "region": "right:183-227",
+     "partners": [
+      "u_ctrl_subsys"
+     ]
+    },
+    {
+     "port": "rst_n",
+     "bits": 1,
+     "region": "bottom:1889-1890",
+     "partners": [
+      "IO:rst_n",
+      "IO:scan_enable_0",
+      "IO:scan_in_0"
+     ]
+    }
+   ],
+   "value": "{{right:124-126 mac_iso} {right:126-128 sel} {right:128-130 we} {right:130-139 addr?[0-9]*} {right:139-183 rdata?[0-9]*} {right:183-227 wdata?[0-9]*} {bottom:1889-1890 rst_n}}",
+   "warnings": [],
+   "master": "ai_subsys",
+   "repin": [
+    "addr: top -> right",
+    "mac_iso: top -> right",
+    "rdata: top -> right",
+    "rst_n: top -> bottom",
+    "sel: top -> right",
+    "wdata: top -> right",
+    "we: top -> right"
+   ],
+   "needs_repin": true
+  },
+  "u_ctrl_subsys": {
+   "groups": [
+    {
+     "port": "gcd_pwr_en",
+     "bits": 1,
+     "region": "bottom:138-139",
+     "partners": [
+      "IO:gcd_pwr_en"
+     ]
+    },
+    {
+     "port": "host_addr",
+     "bits": 8,
+     "region": "bottom:139-147",
+     "partners": [
+      "IO:host_addr"
+     ]
+    },
+    {
+     "port": "host_rdata",
+     "bits": 32,
+     "region": "bottom:147-177",
+     "partners": [
+      "IO:host_rdata"
+     ]
+    },
+    {
+     "port": "host_re",
+     "bits": 1,
+     "region": "bottom:177-178",
+     "partners": [
+      "IO:host_re"
+     ]
+    },
+    {
+     "port": "host_wdata",
+     "bits": 32,
+     "region": "bottom:178-208",
+     "partners": [
+      "IO:host_wdata"
+     ]
+    },
+    {
+     "port": "host_we",
+     "bits": 1,
+     "region": "bottom:208-209",
+     "partners": [
+      "IO:host_we"
+     ]
+    },
+    {
+     "port": "irq",
+     "bits": 1,
+     "region": "bottom:209-210",
+     "partners": [
+      "IO:irq"
+     ]
+    },
+    {
+     "port": "mac_pwr_en",
+     "bits": 1,
+     "region": "bottom:210-211",
+     "partners": [
+      "IO:mac_pwr_en"
+     ]
+    },
+    {
+     "port": "rst_n",
+     "bits": 1,
+     "region": "bottom:211-212",
+     "partners": [
+      "IO:rst_n",
+      "IO:scan_enable_0",
+      "IO:scan_in_0"
+     ]
+    },
+    {
+     "port": "ai_sel",
+     "bits": 1,
+     "region": "left:124-126",
+     "partners": [
+      "u_ai_subsys"
+     ]
+    },
+    {
+     "port": "ai_we",
+     "bits": 1,
+     "region": "left:126-128",
+     "partners": [
+      "u_ai_subsys"
+     ]
+    },
+    {
+     "port": "mac_iso",
+     "bits": 1,
+     "region": "left:128-130",
+     "partners": [
+      "u_ai_subsys"
+     ]
+    },
+    {
+     "port": "ai_addr",
+     "bits": 6,
+     "region": "left:130-139",
+     "partners": [
+      "u_ai_subsys"
+     ]
+    },
+    {
+     "port": "ai_rdata",
+     "bits": 32,
+     "region": "left:139-183",
+     "partners": [
+      "u_ai_subsys"
+     ]
+    },
+    {
+     "port": "ai_wdata",
+     "bits": 32,
+     "region": "left:183-227",
+     "partners": [
+      "u_ai_subsys"
+     ]
+    }
+   ],
+   "value": "{{bottom:138-139 gcd_pwr_en} {bottom:139-147 host_addr?[0-9]*} {bottom:147-177 host_rdata?[0-9]*} {bottom:177-178 host_re} {bottom:178-208 host_wdata?[0-9]*} {bottom:208-209 host_we} {bottom:209-210 irq} {bottom:210-211 mac_pwr_en} {bottom:211-212 rst_n} {left:124-126 ai_sel} {left:126-128 ai_we} {left:128-130 mac_iso} {left:130-139 ai_addr?[0-9]*} {left:139-183 ai_rdata?[0-9]*} {left:183-227 ai_wdata?[0-9]*}}",
+   "warnings": [],
+   "master": "ctrl_subsys",
+   "repin": [
+    "gcd_pwr_en: left -> bottom",
+    "host_addr: left -> bottom",
+    "host_rdata: left -> bottom",
+    "host_re: left -> bottom",
+    "host_wdata: left -> bottom",
+    "host_we: left -> bottom",
+    "irq: left -> bottom",
+    "mac_pwr_en: left -> bottom",
+    "rst_n: left -> bottom"
+   ],
+   "needs_repin": true
+  }
+ },
+ "top": {
+  "groups": [
+   {
+    "port": "rst_n",
+    "bits": 1,
+    "region": "bottom:3066-3067",
+    "partners": [
+     "u_ai_subsys",
+     "u_ctrl_subsys"
+    ]
+   },
+   {
+    "port": "scan_enable_0",
+    "bits": 1,
+    "region": "bottom:3067-3068",
+    "partners": [
+     "u_ai_subsys",
+     "u_ctrl_subsys"
+    ]
+   },
+   {
+    "port": "scan_in_0",
+    "bits": 1,
+    "region": "bottom:3068-3069",
+    "partners": [
+     "u_ai_subsys",
+     "u_ctrl_subsys"
+    ]
+   },
+   {
+    "port": "gcd_pwr_en",
+    "bits": 1,
+    "region": "bottom:4069-4070",
+    "partners": [
+     "u_ctrl_subsys"
+    ]
+   },
+   {
+    "port": "host_addr",
+    "bits": 8,
+    "region": "bottom:4070-4078",
+    "partners": [
+     "u_ctrl_subsys"
+    ]
+   },
+   {
+    "port": "host_rdata",
+    "bits": 32,
+    "region": "bottom:4078-4108",
+    "partners": [
+     "u_ctrl_subsys"
+    ]
+   },
+   {
+    "port": "host_re",
+    "bits": 1,
+    "region": "bottom:4108-4109",
+    "partners": [
+     "u_ctrl_subsys"
+    ]
+   },
+   {
+    "port": "host_wdata",
+    "bits": 32,
+    "region": "bottom:4109-4139",
+    "partners": [
+     "u_ctrl_subsys"
+    ]
+   },
+   {
+    "port": "host_we",
+    "bits": 1,
+    "region": "bottom:4139-4140",
+    "partners": [
+     "u_ctrl_subsys"
+    ]
+   },
+   {
+    "port": "irq",
+    "bits": 1,
+    "region": "bottom:4140-4141",
+    "partners": [
+     "u_ctrl_subsys"
+    ]
+   },
+   {
+    "port": "mac_pwr_en",
+    "bits": 1,
+    "region": "bottom:4141-4142",
+    "partners": [
+     "u_ctrl_subsys"
+    ]
+   }
+  ],
+  "value": "{{bottom:3066-3067 rst_n} {bottom:3067-3068 scan_enable_0} {bottom:3068-3069 scan_in_0} {bottom:4069-4070 gcd_pwr_en} {bottom:4070-4078 host_addr?[0-9]*} {bottom:4078-4108 host_rdata?[0-9]*} {bottom:4108-4109 host_re} {bottom:4109-4139 host_wdata?[0-9]*} {bottom:4139-4140 host_we} {bottom:4140-4141 irq} {bottom:4141-4142 mac_pwr_en}}",
+  "warnings": [],
+  "unconstrained": [
+   "clk",
+   "scan_out_0"
+  ]
+ },
+ "candidate": "A",
+ "files": {
+  "u_ai_subsys": "workarea/opensky_chip/fce/1/pins_ai_subsys_A.tcl",
+  "u_ctrl_subsys": "workarea/opensky_chip/fce/1/pins_ctrl_subsys_A.tcl",
+  "TOP": "workarea/opensky_chip/fce/1/pins_top_A.tcl"
+ }
+}

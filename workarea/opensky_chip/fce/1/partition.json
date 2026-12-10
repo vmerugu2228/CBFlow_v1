@@ -1,0 +1,99 @@
+{
+ "source": "P1_run_FCFP_opensky_chip_p1_fcfp/work/FCFP/commit_blocks1/outputs/partition.json",
+ "design": "opensky_chip",
+ "children": [
+  "ctrl_subsys",
+  "ai_subsys"
+ ],
+ "glue_cells": 3,
+ "balance_pct": 10,
+ "seed": 1,
+ "declared": {
+  "cut_nets": 75,
+  "cut_nets_io": 1,
+  "parts": [
+   {
+    "part": "ai_subsys",
+    "child": "ai_subsys",
+    "cells": 2262,
+    "std_um2": 28533.6,
+    "macro_um2": 13981130.5,
+    "macros": [
+     "u_ai_subsys/u_mac_array"
+    ],
+    "target_util": 10,
+    "req_core_um2": 14416432.1,
+    "lef_um2": 16104412.4,
+    "fill": 0.895
+   },
+   {
+    "part": "ctrl_subsys",
+    "child": "ctrl_subsys",
+    "cells": 880,
+    "std_um2": 8634.5,
+    "macro_um2": 31864.0,
+    "macros": [
+     "u_ctrl_subsys/u_gcd"
+    ],
+    "target_util": 10,
+    "req_core_um2": 125749.5,
+    "lef_um2": 122696.1,
+    "fill": 1.025
+   }
+  ]
+ },
+ "tritonpart": {
+  "cut_nets": 447,
+  "cut_nets_io": 0,
+  "parts": [
+   {
+    "part": "1",
+    "child": "ctrl_subsys",
+    "cells": 2009,
+    "std_um2": 29027.8,
+    "macro_um2": 31864.0,
+    "macros": [
+     "u_ctrl_subsys/u_gcd"
+    ],
+    "target_util": 10,
+    "req_core_um2": 329682.6,
+    "lef_um2": 122696.1,
+    "fill": 2.687
+   },
+   {
+    "part": "0",
+    "child": "ai_subsys",
+    "cells": 1133,
+    "std_um2": 8140.3,
+    "macro_um2": 13981130.5,
+    "macros": [
+     "u_ai_subsys/u_mac_array"
+    ],
+    "target_util": 10,
+    "req_core_um2": 14212499.0,
+    "lef_um2": 16104412.4,
+    "fill": 0.883
+   }
+  ]
+ },
+ "cut_gain": -4.96,
+ "similarity": {
+  "ai_subsys": 0.999,
+  "ctrl_subsys": 1.0
+ },
+ "committed": "declared",
+ "recommend": "declared",
+ "why": [
+  "TritonPart saves -496 % of the cut (447 vs 75 nets; < 20 %): no reason to re-harden",
+  "a TritonPart part does not fit the matched child's LEF at its target utilization",
+  "declared child(ren) over their LEF at the target utilization: ctrl_subsys (resize is the user's)"
+ ],
+ "hierarchy": {
+  "unchanged": true,
+  "top": "opensky_chip",
+  "children": [
+   "ctrl_subsys",
+   "ai_subsys"
+  ]
+ }
+}

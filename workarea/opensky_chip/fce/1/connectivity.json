@@ -1,0 +1,388 @@
+{
+ "top": "opensky_chip",
+ "netlist": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/opensky_chip/SYNTH/P1_SYNTH_v1/netlist/opensky_chip.v",
+ "period_ns": 20.0,
+ "timing_weight": 4.0,
+ "nodes": [
+  "IO:clk",
+  "IO:gcd_pwr_en",
+  "IO:host_addr",
+  "IO:host_rdata",
+  "IO:host_re",
+  "IO:host_wdata",
+  "IO:host_we",
+  "IO:irq",
+  "IO:mac_pwr_en",
+  "IO:rst_n",
+  "IO:scan_enable_0",
+  "IO:scan_in_0",
+  "IO:scan_out_0",
+  "u_ai_subsys",
+  "u_ctrl_subsys"
+ ],
+ "buses": [
+  {
+   "src": "IO:host_wdata",
+   "src_port": "host_wdata",
+   "dst": "u_ctrl_subsys",
+   "dst_port": "host_wdata",
+   "bits": 32,
+   "via_glue": false,
+   "id": "b0",
+   "crit": 0.0,
+   "weight": 32.0
+  },
+  {
+   "src": "u_ai_subsys",
+   "src_port": "rdata",
+   "dst": "u_ctrl_subsys",
+   "dst_port": "ai_rdata",
+   "bits": 32,
+   "via_glue": false,
+   "id": "b1",
+   "slack": 4.66,
+   "crit": 0.767,
+   "weight": 130.18
+  },
+  {
+   "src": "u_ctrl_subsys",
+   "src_port": "host_rdata",
+   "dst": "IO:host_rdata",
+   "dst_port": "host_rdata",
+   "bits": 32,
+   "via_glue": false,
+   "id": "b2",
+   "slack": 4.66,
+   "crit": 0.767,
+   "weight": 130.18
+  },
+  {
+   "src": "u_ctrl_subsys",
+   "src_port": "ai_wdata",
+   "dst": "u_ai_subsys",
+   "dst_port": "wdata",
+   "bits": 32,
+   "via_glue": false,
+   "id": "b3",
+   "slack": 10.19,
+   "crit": 0.491,
+   "weight": 94.78
+  },
+  {
+   "src": "IO:host_addr",
+   "src_port": "host_addr",
+   "dst": "u_ctrl_subsys",
+   "dst_port": "host_addr",
+   "bits": 8,
+   "via_glue": false,
+   "id": "b4",
+   "slack": 10.19,
+   "crit": 0.491,
+   "weight": 23.7
+  },
+  {
+   "src": "u_ctrl_subsys",
+   "src_port": "ai_addr",
+   "dst": "u_ai_subsys",
+   "dst_port": "addr",
+   "bits": 6,
+   "via_glue": false,
+   "id": "b5",
+   "slack": 10.19,
+   "crit": 0.491,
+   "weight": 17.77
+  },
+  {
+   "src": "IO:host_re",
+   "src_port": "host_re",
+   "dst": "u_ctrl_subsys",
+   "dst_port": "host_re",
+   "bits": 1,
+   "via_glue": false,
+   "id": "b6",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "IO:host_we",
+   "src_port": "host_we",
+   "dst": "u_ctrl_subsys",
+   "dst_port": "host_we",
+   "bits": 1,
+   "via_glue": false,
+   "id": "b7",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "IO:rst_n",
+   "src_port": "rst_n",
+   "dst": "IO:scan_out_0",
+   "dst_port": "scan_out_0",
+   "bits": 1,
+   "via_glue": true,
+   "id": "b8",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "IO:rst_n",
+   "src_port": "rst_n",
+   "dst": "u_ai_subsys",
+   "dst_port": "rst_n",
+   "bits": 1,
+   "via_glue": true,
+   "id": "b9",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "IO:rst_n",
+   "src_port": "rst_n",
+   "dst": "u_ctrl_subsys",
+   "dst_port": "rst_n",
+   "bits": 1,
+   "via_glue": true,
+   "id": "b10",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "IO:scan_enable_0",
+   "src_port": "scan_enable_0",
+   "dst": "IO:scan_out_0",
+   "dst_port": "scan_out_0",
+   "bits": 1,
+   "via_glue": true,
+   "id": "b11",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "IO:scan_enable_0",
+   "src_port": "scan_enable_0",
+   "dst": "u_ai_subsys",
+   "dst_port": "rst_n",
+   "bits": 1,
+   "via_glue": true,
+   "id": "b12",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "IO:scan_enable_0",
+   "src_port": "scan_enable_0",
+   "dst": "u_ctrl_subsys",
+   "dst_port": "rst_n",
+   "bits": 1,
+   "via_glue": true,
+   "id": "b13",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "IO:scan_in_0",
+   "src_port": "scan_in_0",
+   "dst": "IO:scan_out_0",
+   "dst_port": "scan_out_0",
+   "bits": 1,
+   "via_glue": true,
+   "id": "b14",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "IO:scan_in_0",
+   "src_port": "scan_in_0",
+   "dst": "u_ai_subsys",
+   "dst_port": "rst_n",
+   "bits": 1,
+   "via_glue": true,
+   "id": "b15",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "IO:scan_in_0",
+   "src_port": "scan_in_0",
+   "dst": "u_ctrl_subsys",
+   "dst_port": "rst_n",
+   "bits": 1,
+   "via_glue": true,
+   "id": "b16",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "u_ctrl_subsys",
+   "src_port": "gcd_pwr_en",
+   "dst": "IO:gcd_pwr_en",
+   "dst_port": "gcd_pwr_en",
+   "bits": 1,
+   "via_glue": false,
+   "id": "b17",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "u_ctrl_subsys",
+   "src_port": "irq",
+   "dst": "IO:irq",
+   "dst_port": "irq",
+   "bits": 1,
+   "via_glue": false,
+   "id": "b18",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "u_ctrl_subsys",
+   "src_port": "mac_pwr_en",
+   "dst": "IO:mac_pwr_en",
+   "dst_port": "mac_pwr_en",
+   "bits": 1,
+   "via_glue": false,
+   "id": "b19",
+   "crit": 0.0,
+   "weight": 1.0
+  },
+  {
+   "src": "u_ctrl_subsys",
+   "src_port": "ai_sel",
+   "dst": "u_ai_subsys",
+   "dst_port": "sel",
+   "bits": 1,
+   "via_glue": false,
+   "id": "b20",
+   "slack": 10.19,
+   "crit": 0.491,
+   "weight": 2.96
+  },
+  {
+   "src": "u_ctrl_subsys",
+   "src_port": "ai_we",
+   "dst": "u_ai_subsys",
+   "dst_port": "we",
+   "bits": 1,
+   "via_glue": false,
+   "id": "b21",
+   "slack": 10.19,
+   "crit": 0.491,
+   "weight": 2.96
+  },
+  {
+   "src": "u_ctrl_subsys",
+   "src_port": "mac_iso",
+   "dst": "u_ai_subsys",
+   "dst_port": "mac_iso",
+   "bits": 1,
+   "via_glue": false,
+   "id": "b22",
+   "slack": 10.19,
+   "crit": 0.491,
+   "weight": 2.96
+  }
+ ],
+ "clocks": {
+  "IO:clk": [
+   "u_ai_subsys",
+   "u_ctrl_subsys"
+  ]
+ },
+ "matrix": {
+  "IO:host_wdata|u_ctrl_subsys": {
+   "bits": 32,
+   "weight": 32.0
+  },
+  "u_ai_subsys|u_ctrl_subsys": {
+   "bits": 73,
+   "weight": 251.61
+  },
+  "IO:host_rdata|u_ctrl_subsys": {
+   "bits": 32,
+   "weight": 130.18
+  },
+  "IO:host_addr|u_ctrl_subsys": {
+   "bits": 8,
+   "weight": 23.7
+  },
+  "IO:host_re|u_ctrl_subsys": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:host_we|u_ctrl_subsys": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:rst_n|IO:scan_out_0": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:rst_n|u_ai_subsys": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:rst_n|u_ctrl_subsys": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:scan_enable_0|IO:scan_out_0": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:scan_enable_0|u_ai_subsys": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:scan_enable_0|u_ctrl_subsys": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:scan_in_0|IO:scan_out_0": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:scan_in_0|u_ai_subsys": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:scan_in_0|u_ctrl_subsys": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:gcd_pwr_en|u_ctrl_subsys": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:irq|u_ctrl_subsys": {
+   "bits": 1,
+   "weight": 1.0
+  },
+  "IO:mac_pwr_en|u_ctrl_subsys": {
+   "bits": 1,
+   "weight": 1.0
+  }
+ },
+ "sta": {
+  "dir": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/opensky_chip/STA/PRO_EXIT/reports/sta",
+  "paths": 200,
+  "pairs": {
+   "top->u_ai_subsys": {
+    "slack": 5.53,
+    "paths": 40,
+    "view": "func_ss_1p60v_rc_max_m40c"
+   },
+   "u_ai_subsys->IO:host_rdata": {
+    "slack": 4.66,
+    "paths": 60,
+    "view": "func_ss_1p60v_rc_max_m40c"
+   },
+   "IO:host_addr->u_ai_subsys": {
+    "slack": 10.19,
+    "paths": 40,
+    "view": "func_ss_1p60v_rc_max_m40c"
+   }
+  }
+ },
+ "unknown_pins": []
+}

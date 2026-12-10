@@ -85,15 +85,9 @@ def classify(key, unit, rest):
     return 'value'
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('run_dir')
-    ap.add_argument('--milestone', required=True)
-    ap.add_argument('--max', type=int, default=25, help='max unchecked metrics listed')
-    ap.add_argument('--json')
-    a = ap.parse_args()
-    M = a.milestone
-    ctx = C.run_context(a.run_dir)
+def suggest(run_dir, M, max_=25):
+    """Missing-check suggestions for a run and milestone (dict)."""
+    ctx = C.run_context(run_dir)
     rd = ctx['run_dir']
     cfg, _ = C.resolved_config(M, rd)
     cc = C.cc()
@@ -302,7 +296,7 @@ def main():
                 cmd=cmd, change=change, evidence=ln.strip()[:140])
             sugg[-1]['_rank'] = (0 if bad else 1 if cls in ('count', 'slack', 'tns') else 2 if cls == 'percent' else 3)
     cs = sorted([x for x in sugg if x['section'] == 'C'], key=lambda x: x['_rank'])
-    sugg = [x for x in sugg if x['section'] != 'C'] + cs[:a.max]
+    sugg = [x for x in sugg if x['section'] != 'C'] + cs[:max_]
 
     # D. library checks measurable here but not applicable
     lib_dir = os.path.join(C.EXIT_DIR, 'checks')
@@ -330,6 +324,18 @@ def main():
                         re.search(r'\.(rpt|log|json|txt)$', p):
                     unread.append(C.rel(ctx, p))
 
+    return {k: v for k, v in locals().items() if k in ['M', 'ctx', 'rd', 'disc', 'tapeout', 'node', 'checks', 'peers', 'nmet', 'sugg', 'unread']}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('run_dir')
+    ap.add_argument('--milestone', required=True)
+    ap.add_argument('--max', type=int, default=25, help='max unchecked metrics listed')
+    ap.add_argument('--json')
+    a = ap.parse_args()
+    r = suggest(a.run_dir, a.milestone, a.max)
+    M, ctx, rd, disc, tapeout, node, checks, peers, nmet, sugg, unread = (r[k] for k in ['M', 'ctx', 'rd', 'disc', 'tapeout', 'node', 'checks', 'peers', 'nmet', 'sugg', 'unread'])
     # ── report ──
     print(f"MISSING-CHECK ANALYSIS  {M}  ({disc}{', tape-out' if M in tapeout else ''})  run {ctx['run']}")
     print(f"exit node {node or '-'}  checks: {sum(1 for c in checks.values() if c['_kind'] == 'mandatory')} "
@@ -356,7 +362,7 @@ def main():
     print(f'\n== {names["E"]}: {len(unread)}')
     groups = {}
     for u in unread:
-        g = re.sub(r'_(I2O|I2R|R2O|R2R)(?=_)', '_<group>', u)
+        g = re.sub(r'_(I2O|I2R|R2O|R2R|CG|MEM_IN|MEM_OUT)(?=_)', '_<group>', u)
         g = re.sub(r'_[a-z]+_(ss|tt|ff|sf|fs)_[a-z0-9_]+(?=\.\w+$)', '_<scenario>', g)
         groups.setdefault(g, []).append(u)
     for g, us in sorted(groups.items()):

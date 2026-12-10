@@ -12,7 +12,7 @@ A target is any of
   PNR release  metrics.rpt '# stage: <stage>' blocks (same --stage default)
 PNR per-scenario data is path-group timing + power (no per-scenario DRV).
 
-Per scenario: setup / hold WNS · TNS · NVP, per-path-group WNS (R2R I2R R2O I2O),
+Per scenario: setup / hold WNS · TNS · NVP, per-path-group WNS (R2R I2R R2O I2O CG MEM_IN MEM_OUT),
 DRV counts + worst tran slack (STA), leakage / total power. Analysis per table:
   dominant   the worst scenario per metric (setup / hold WNS and TNS, each path
              group, tran slack, leakage, total power); ties within --tol (ns)
@@ -41,7 +41,7 @@ from timing_summary import QOR_RE, drv_counts, read_tcl_sets  # noqa: E402
 
 PNR_STAGES = ['signoff', 'pro', 'route', 'cts_opt', 'cts', 'place']
 VIEW_RE = re.compile(r'^(?P<mode>[a-z0-9]+)_(?P<corner>[a-z]+)_(?P<voltage>\d+p\d+v)_(?P<rc>rc_[a-z0-9]+)_(?P<temp>m?\d+c)$')
-GROUPS = ('R2R', 'I2R', 'R2O', 'I2O')
+GROUPS = ('R2R', 'I2R', 'R2O', 'I2O', 'CG', 'MEM_IN', 'MEM_OUT')   # <flow>(oss,path_groups) — exclusive
 METRIC_KEYS = {
     'Setup WNS': 'setup_wns', 'Setup TNS': 'setup_tns', 'Setup NVP': 'setup_nvp',
     'Hold WNS': 'hold_wns', 'Hold TNS': 'hold_tns', 'Hold NVP': 'hold_nvp',
@@ -109,10 +109,10 @@ def norm_metrics(raw):
     for k, v in raw.items():
         if k in METRIC_KEYS and num(v) is not None:
             row[METRIC_KEYS[k]] = num(v)
-        m = re.match(r'^(Setup|Hold) (R2R|I2R|R2O|I2O) (WNS|TNS|NVP)$', k)
+        m = re.match(r'^(Setup|Hold) (' + '|'.join(GROUPS) + r') (WNS|TNS|NVP)$', k)
         if m and num(v) is not None:
             row[f'{m.group(1).lower()}_{m.group(2)}_{m.group(3).lower()}'] = num(v)
-    for chk in ('setup', 'hold'):   # PNR sections: path groups only
+    for chk in ('setup', 'hold'):   # PNR sections: path groups only (exclusive: min / sums are the design's)
         ws = [row[f'{chk}_{g}_wns'] for g in GROUPS if f'{chk}_{g}_wns' in row]
         if f'{chk}_wns' not in row and ws:
             row[f'{chk}_wns'] = min(ws)
@@ -132,7 +132,7 @@ def read_qor_tcl(path):
     for k, scale in (('power_leakage', 1e3), ('power_total', 1e3)):   # W -> mW
         if num(q.get(k)) is not None:
             row['leakage_mw' if 'leak' in k else 'total_mw'] = num(q[k]) * scale
-    for m in re.finditer(r'\{(Setup|Hold) (R2R|I2R|R2O|I2O) (WNS|TNS|NVP) : ([^}]*)\}', q.get('path_groups', '')):
+    for m in re.finditer(r'\{(Setup|Hold) (' + '|'.join(GROUPS) + r') (WNS|TNS|NVP) : ([^}]*)\}', q.get('path_groups', '')):
         if num(m.group(4)) is not None:
             row[f'{m.group(1).lower()}_{m.group(2)}_{m.group(3).lower()}'] = num(m.group(4))
     return row
@@ -141,12 +141,12 @@ def read_qor_tcl(path):
 def pick_stage(available, wanted):
     if wanted:
         if wanted not in available:
-            sys.exit(f'mmmc_qor: stage {wanted} not found (have: {" ".join(available)})')
+            raise ValueError(f'mmmc_qor: stage {wanted} not found (have: {" ".join(available)})')
         return wanted
     for s in PNR_STAGES:
         if s in available:
             return s
-    sys.exit(f'mmmc_qor: no PNR stage with scenario data (have: {" ".join(available)})')
+    raise ValueError(f'mmmc_qor: no PNR stage with scenario data (have: {" ".join(available)})')
 
 
 def load_target(target, stage):
@@ -197,7 +197,7 @@ def load_target(target, stage):
             tables.append(dict(meta, kind='release', flow=flow, stage=st,
                                rows={s: norm_metrics(r) for s, r in mt[st]['scenarios'].items()}))
     else:
-        sys.exit(f'mmmc_qor: {target}: no work/STA/*/<scenario>/reports/qor.tcl, '
+        raise ValueError(f'mmmc_qor: {target}: no work/STA/*/<scenario>/reports/qor.tcl, '
                  'work/PNR/*/reports/checklist_metrics.rpt or metrics.rpt')
     return tables
 
@@ -290,6 +290,14 @@ def fmt(v, w=8, p=3):
 
 
 def print_table(tab):
+    for ln in table_lines(tab):
+        print(ln)
+
+
+def table_lines(tab):
+    """The printed table of one analysed table, as lines."""
+    out = []
+    print = out.append  # noqa: A001 — the lines print_table prints
     a = tab['analysis']
     print(f"\n== {tab['flow']} {tab['kind']} {tab['design']} {tab.get('phase', '')} "
           f"{tab.get('release_tag', '')} stage={tab['stage'] or '-'}\n   {tab['dir']}")
@@ -320,6 +328,16 @@ def print_table(tab):
                   "(the cold view is the setup corner — keep it)")
     for g in a['gaps']:
         print(f'  GAP: {g}')
+    return out
+
+
+def qor(targets, stage=None, inv=None, tol=0.005, margin=0.2):
+    """Analysed tables of the targets; ValueError on a target without QoR data."""
+    tables = []
+    for t in targets:
+        for tab in load_target(t, stage):
+            tables.append(analyze(tab, tol, inv, margin))
+    return tables
 
 
 def main():
@@ -334,10 +352,10 @@ def main():
     ap.add_argument('-q', '--quiet', action='store_true', help='no tables (JSON only)')
     a = ap.parse_intermixed_args()
     inv = json.load(open(a.inventory)) if a.inventory else None
-    tables = []
-    for t in a.targets:
-        for tab in load_target(t, a.stage):
-            tables.append(analyze(tab, a.tol, inv, a.margin))
+    try:
+        tables = qor(a.targets, a.stage, inv, a.tol, a.margin)
+    except ValueError as e:
+        sys.exit(str(e))
     if not a.quiet:
         for tab in tables:
             print_table(tab)

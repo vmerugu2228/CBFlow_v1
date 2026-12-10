@@ -75,28 +75,20 @@ def view_ok(v, inv):
     return True, ''
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--qor', action='append', required=True,
-                    help='mmmc_qor.py JSON; the first is the design under analysis, later ones (older runs) '
-                         'only add RC-sensitivity evidence and a consistency line')
-    ap.add_argument('--inventory', required=True, help='mmmc_inventory.py JSON')
-    ap.add_argument('--near', type=float, default=0.10, help='also optimize views within this many ns of the worst WNS')
-    ap.add_argument('--max-candidates', type=int, default=6)
-    ap.add_argument('-o', '--output')
-    a = ap.parse_args()
-    inv = json.load(open(a.inventory))
+def select(table_lists, design):
+    """The tables of `design` from mmmc_qor table lists (STA tables when any, else all)."""
+    out = []
+    for tables in table_lists:
+        out += [t for t in tables if not design or t.get('design') in (design, '')]
+    sta_t = [t for t in out if t['flow'] == 'STA']
+    return sta_t or out
+
+
+def recommend(use, history, inv, near=0.10, max_candidates=6):
+    """(recommendation dict, report lines) from the design's tables + history tables + inventory."""
+    a = argparse.Namespace(near=near, max_candidates=max_candidates)
+    lines = []
     design = inv.get('design')
-    def load(paths):
-        out = []
-        for q in paths:
-            out += [t for t in json.load(open(q))['tables'] if not design or t.get('design') in (design, '')]
-        sta_t = [t for t in out if t['flow'] == 'STA']
-        return sta_t or out
-    use = load(a.qor[:1])            # the design under analysis
-    history = load(a.qor[1:])        # older runs / phases: RC sensitivity + consistency only
-    if not use:
-        sys.exit(f'mmmc_recommend: no QoR table for design {design} in {a.qor[0]}')
     sta = [t for t in use if t['flow'] == 'STA']
     views, sets = inv['views'], inv['sets']
     signoff = sets.get('signoff') or sets.get('sta_signoff') or []
@@ -208,7 +200,7 @@ def main():
            'library_models': lib_note, 'reasons': reasons}
 
     # ── report ──
-    P = print
+    P = lines.append
     P(f"MMMC recommendation — {design}  (tag {inv.get('lib_tag')}, from {len(use)} {'STA' if sta else 'PNR'} table(s))")
     for s in rec['sources']:
         P(f'  source: {s}')
@@ -286,6 +278,28 @@ def main():
     P(f'#   hold    {{{" ".join(sorted(decl_hold))}}}')
     P(f'#   power   {{{" ".join(sets.get("power", []))}}}')
     P('#   signoff [concat setup hold]  — add the validated candidates that turn out limiting')
+    return rec, lines
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--qor', action='append', required=True,
+                    help='mmmc_qor.py JSON; the first is the design under analysis, later ones (older runs) '
+                         'only add RC-sensitivity evidence and a consistency line')
+    ap.add_argument('--inventory', required=True, help='mmmc_inventory.py JSON')
+    ap.add_argument('--near', type=float, default=0.10, help='also optimize views within this many ns of the worst WNS')
+    ap.add_argument('--max-candidates', type=int, default=6)
+    ap.add_argument('-o', '--output')
+    a = ap.parse_args()
+    inv = json.load(open(a.inventory))
+    design = inv.get('design')
+    use = select([json.load(open(q))['tables'] for q in a.qor[:1]], design)     # the design under analysis
+    history = select([json.load(open(q))['tables'] for q in a.qor[1:]], design)  # older runs: RC sensitivity only
+    if not use:
+        sys.exit(f'mmmc_recommend: no QoR table for design {design} in {a.qor[0]}')
+    rec, lines = recommend(use, history, inv, a.near, a.max_candidates)
+    for ln in lines:
+        print(ln)
     if a.output:
         with open(a.output, 'w') as f:
             json.dump(rec, f, indent=1)

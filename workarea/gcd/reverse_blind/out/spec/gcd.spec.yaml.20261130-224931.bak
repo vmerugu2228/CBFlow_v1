@@ -1,0 +1,70 @@
+# CBflow block spec — recovered by the reverse-engineering skill from the existing RTL
+# (2026-11-30T22:48:12; facts: workarea/gcd/reverse_blind/facts.md). Mechanical fields are exact;
+# fields marked TBD need the design owner (see <block>_questions.md).
+spec_version: 1
+block: gcd
+version: "1.0"
+vendor: TBD
+library: TBD
+description: "TBD \u2014 recovered from gcd RTL"
+
+ports:
+  - {name: clk, dir: in, width: 1}
+  - {name: reset, dir: in, width: 1}
+  - {name: req_val, dir: in, width: 1, interface: req}
+  - {name: req_rdy, dir: out, width: 1, interface: req}
+  - {name: req_msg, dir: in, width: 32, interface: req}
+  - {name: resp_val, dir: out, width: 1, interface: resp}
+  - {name: resp_rdy, dir: in, width: 1, interface: resp}
+  - {name: resp_msg, dir: out, width: 16, interface: resp}
+  - {name: s_apb_psel, dir: in, width: 1, interface: s_apb}
+  - {name: s_apb_penable, dir: in, width: 1, interface: s_apb}
+  - {name: s_apb_pwrite, dir: in, width: 1, interface: s_apb}
+  - {name: s_apb_pprot, dir: in, width: 3, interface: s_apb}
+  - {name: s_apb_paddr, dir: in, width: 6, interface: s_apb}
+  - {name: s_apb_pwdata, dir: in, width: 32, interface: s_apb}
+  - {name: s_apb_pstrb, dir: in, width: 4, interface: s_apb}
+  - {name: s_apb_pready, dir: out, width: 1, interface: s_apb}
+  - {name: s_apb_prdata, dir: out, width: 32, interface: s_apb}
+  - {name: s_apb_pslverr, dir: out, width: 1, interface: s_apb}
+  - {name: irq, dir: out, width: 1}
+
+clocks:
+  - {name: core_clock, port: clk, period_ns: 20.0}
+
+resets:
+  - {name: reset, port: reset, active: high, synchronous: true}
+
+interfaces:
+  - {name: s_apb, protocol: apb4, mode: slave, prefix: "s_apb_"}   # registers: <block>_regs.rdl once written (R2)
+  - {name: req, protocol: valid_ready, mode: slave, signals: {valid: req_val, ready: req_rdy, data: req_msg}}
+  - {name: resp, protocol: valid_ready, mode: master, signals: {valid: resp_val, ready: resp_rdy, data: resp_msg}}
+
+power:
+  domains:
+    - {name: PD_GCD, elements: ["."], supply: {power: VPWR, ground: VGND}}
+
+memories:
+  - inst: u_sram_job
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: port0, type: rw, clock: clk0}, {name: port1, type: r, clock: clk1}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+  - inst: u_sram_res
+    macro: sky130_sram_1kbyte_1rw1r_32x256_8
+    depth: 256
+    width: 32
+    ports: [{name: port0, type: rw, clock: clk0}, {name: port1, type: r, clock: clk1}]
+    mbist: {enable: false}   # TBD: planned for memory test?
+
+rtl:
+  top: gcd
+  sources: [../rtl/gcd_regs_pkg.sv, ../rtl/gcd.sv, ../rtl/gcd_regs.sv]
+
+io_timing:
+  input_delay_pct: 10
+  output_delay_pct: 10
+  output_load_pf: 0.033
+
+features: []   # R2: one entry per behaviour the RTL implements (id, name, milestone M1-M4, tests)

@@ -57,7 +57,7 @@ def resolved(run_dir, node, arrays=('tech', 'project', 'fp')):
         if sep:
             out[k] = v
     if not out:
-        sys.exit(f'fp_inputs: could not evaluate {cfg}: {r.stderr.strip()[-300:]}')
+        raise ValueError(f'fp_inputs: could not evaluate {cfg}: {r.stderr.strip()[-300:]}')
     return out
 
 
@@ -209,19 +209,13 @@ def project_paths(block, project):
         if r.stdout.strip():
             found.append((p, *r.stdout.strip().split('\t')))
     if len(found) != 1:
-        sys.exit(f'fp_inputs: block {block} is in {len(found)} projects ({[f[0] for f in found]}): pass --project')
+        raise ValueError(f'fp_inputs: block {block} is in {len(found)} projects ({[f[0] for f in found]}): pass --project')
     return found[0]
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('block')
-    ap.add_argument('--phase', default='')
-    ap.add_argument('--project', help='the block\'s project (default: the project whose hierarchy has the block)')
-    ap.add_argument('--uc')
-    ap.add_argument('--fp-run', help='FP run whose resolved config gives the tech values (default: newest FP run of the project)')
-    ap.add_argument('-o', '--output')
-    a = ap.parse_args()
+def collect(a):
+    """The inputs document (see the module doc); `a` has block, phase, project, uc, fp_run.
+    ValueError when an input is missing."""
     project, wa_root, rel_root = project_paths(a.block, a.project)
     wa = os.path.join(wa_root, a.block)
     uc_path = a.uc or next((p for p in (os.path.join(wa, f'uc_FP_openroad_{a.phase}.tcl'), os.path.join(wa, 'uc_FP_openroad.tcl'))
@@ -234,14 +228,14 @@ def main():
         glob.glob(os.path.join(wa_root, '*', '*_run_FP_*')), key=os.path.getmtime, reverse=True)
     run = next((r for r in runs if os.path.isfile(os.path.join(r, 'work', 'FP', 'floorplan1', 'run', 'config.tcl'))), '')
     if not run:
-        sys.exit(f'fp_inputs: no FP run of {project} with a resolved floorplan1 config under {wa_root} '
-                 '(create one FP run of the project first)')
+        raise ValueError(f'fp_inputs: no FP run of {project} with a resolved floorplan1 config under {wa_root} '
+                         '(create one FP run of the project first)')
     cfg = resolved(run, 'floorplan1')
     g = lambda k, d='': cfg.get(k, d)
     stack = g('project(metal_stack)')
     trk = g('tech(track)')
     if not stack or not trk:
-        sys.exit('fp_inputs: project(metal_stack) / tech(track) not in the resolved config')
+        raise ValueError('fp_inputs: project(metal_stack) / tech(track) not in the resolved config')
     tfile = g(f'tech({stack},tracks_file)')
     tlef = g(f'tech({stack},{trk},lef_tech)') or g('tech(lef_tech)')
     layers = g(f'tech({stack},metal_layers)').split()
@@ -276,12 +270,12 @@ def main():
     # SYNTH release
     stag = uc.get('fp(input,release_tag)', '')
     if not stag:
-        sys.exit(f'fp_inputs: {uc_path or "the FP user config"} sets no fp(input,release_tag) — the SYNTH release to floorplan')
+        raise ValueError(f'fp_inputs: {uc_path or "the FP user config"} sets no fp(input,release_tag) — the SYNTH release to floorplan')
     rel = os.path.join(rel_root, phase, a.block, 'SYNTH', stag)
     stat_rpt = os.path.join(rel, 'reports', 'synthesis_stat.rpt')
     if not os.path.isfile(stat_rpt):
         # without the cell list every hard macro would look like an unknown child
-        sys.exit(f'fp_inputs: no SYNTH release report {stat_rpt} (fp(input,release_tag) {stag} in {uc_path}) — '
+        raise ValueError(f'fp_inputs: no SYNTH release report {stat_rpt} (fp(input,release_tag) {stag} in {uc_path}) — '
                  f'releases there: {", ".join(sorted(os.listdir(os.path.dirname(rel)))) if os.path.isdir(os.path.dirname(rel)) else "none"}')
     synth = synth_stat(stat_rpt, a.block)
     mem = os.path.join(rel, 'reports', 'synthesis_memory.rpt')
@@ -300,7 +294,7 @@ def main():
     pats = [os.path.join(ltr, '*', tag, 'lib_config.tcl'), os.path.join(ltr, '*', 'projects', project, tag, 'lib_config.tcl')]
     tagdir = os.path.dirname(next(iter(glob.glob(pats[0]) + glob.glob(pats[1])), ''))
     if not tag or not tagdir:
-        sys.exit(f'fp_inputs: library tag {tag or "(project(lib_config_tag) unset)"} not found — looked for {pats[0]} '
+        raise ValueError(f'fp_inputs: library tag {tag or "(project(lib_config_tag) unset)"} not found — looked for {pats[0]} '
                  f'(base tag) and {pats[1]} (project tag)')
     bc = os.path.join(tagdir, 'blocks_config.tcl') if tagdir else ''     # absent in a tag without blocks
     sub = lambda v: v.replace('$_lib_tag_dir', tagdir).replace('${_lib_tag_dir}', tagdir)
@@ -314,7 +308,7 @@ def main():
             'foreach _c {memory analog ip} { if {[info exists tech(lef,$_c)]} {'
             ' foreach _l $tech(lef,$_c) { puts "$_c $_l" } } }\n'))
         if rm.returncode:
-            sys.exit(f'fp_inputs: sourcing {os.path.join(tagdir, "lib_config.tcl")} failed: {rm.stderr.strip()[-400:]}')
+            raise ValueError(f'fp_inputs: sourcing {os.path.join(tagdir, "lib_config.tcl")} failed: {rm.stderr.strip()[-400:]}')
         for ln in rm.stdout.splitlines():
             cat, _, l = ln.partition(' ')
             if not l.endswith('.lef'):
@@ -335,7 +329,7 @@ def main():
     for c in children:
         lef = blk.get(f'tech(block,{c},lef)', '')
         if not lef and ('sram' in c.lower() or 'macro' in c.lower()):
-            sys.exit(f'fp_inputs: {c} looks like a memory macro but library tag {tag} has no memory LEF for it '
+            raise ValueError(f'fp_inputs: {c} looks like a memory macro but library tag {tag} has no memory LEF for it '
                      f'(tech(lef,memory): {", ".join(os.path.basename(l) for l in mem_lefs) or "none"}) — '
                      f'library-manager add --category memory, or check the tag\'s base ({libc.get("tech(lib_base_tag)", "-")})')
         if not lef:
@@ -346,13 +340,29 @@ def main():
         # exact master name — never another memory's LEF
         lef = next((l for l in mem_lefs if os.path.splitext(os.path.basename(l))[0] == mc), '')
         if not lef:
-            sys.exit(f'fp_inputs: memory {mc} has no LEF in library tag {tag} (tech(lef,memory): '
+            raise ValueError(f'fp_inputs: memory {mc} has no LEF in library tag {tag} (tech(lef,memory): '
                      f'{", ".join(os.path.basename(l) for l in mem_lefs) or "none"})')
         macros.append({'master': mc, 'kind': 'memory', 'instances': insts.get(mc, []), 'dl2': False, **lef_macro(lef, mc)})
     doc = {'block': a.block, 'phase': phase, 'uc': uc_path, 'lib_tag': tag, 'blocks_config': bc,
            'uc_fp': {k: v for k, v in uc.items() if k.startswith('fp(oss,') or k.startswith('project(pdn')},
            'synth_release': rel, 'synth': synth, 'netlist': netlist, 'hier': hier,
            'macros': macros, 'tech': tech, 'fp_defaults': fpdef}
+    return doc
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('block')
+    ap.add_argument('--phase', default='')
+    ap.add_argument('--project', help='the block\'s project (default: the project whose hierarchy has the block)')
+    ap.add_argument('--uc')
+    ap.add_argument('--fp-run', help='FP run whose resolved config gives the tech values (default: newest FP run of the project)')
+    ap.add_argument('-o', '--output')
+    a = ap.parse_args()
+    try:
+        doc = collect(a)
+    except ValueError as e:
+        sys.exit(str(e))
     out = json.dumps(doc, indent=1)
     if a.output:
         with open(a.output, 'w') as f:

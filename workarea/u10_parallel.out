@@ -1,0 +1,29 @@
+[10:19:44] start: parallel bottom-up (sizing from uc files)
+[10:19:44] mac_array SYNTH: start
+[10:19:44] gcd SYNTH: start
+[10:20:08] gcd SYNTH: PASS
+[10:20:08] gcd FP: start
+[10:20:46] gcd FP: PASS
+[10:20:47] gcd PNR: start
+[10:21:07] mac_array SYNTH: PASS
+[10:21:07] mac_array FP: start
+[10:22:06] gcd PNR: PASS
+[10:22:06] gcd: library-manager add PRO_EXIT
+[10:22:14] ctrl_subsys SYNTH: start
+[10:22:21] mac_array FP: PASS
+[10:22:21] mac_array PNR: start
+[10:22:38] ctrl_subsys SYNTH: PASS
+[10:22:38] ctrl_subsys FP: start
+[10:23:19] ctrl_subsys FP: PASS
+[ctrl_subsys FP] ℹ [CBFlow_INFO] Floorplan: std-cell 6968 um^2 @ 10% + macros 39404 um^2 -> core 330.3 x 330.3 um
+[10:23:19] ctrl_subsys PNR: start
+[10:24:47] ctrl_subsys PNR: PASS
+[10:24:47] ctrl_subsys: library-manager add PRO_EXIT
+[11:05:09] mac_array PNR: PASS
+[11:05:09] mac_array: library-manager add PRO_EXIT
+[11:05:16] ai_subsys SYNTH: start
+[11:06:24] ai_subsys SYNTH: PASS
+[11:06:24] ai_subsys FP: start
+[11:07:27] ai_subsys FP: PASS
+[ai_subsys FP] ℹ [CBFlow_INFO] Floorplan: std-cell 21521 um^2 @ 10% + macros 13120768 um^2 -> core 3651.8 x 3651.8 um
+[11:07:27] ai_subsys PNR: start

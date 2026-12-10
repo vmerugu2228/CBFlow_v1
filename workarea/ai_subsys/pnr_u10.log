@@ -1,0 +1,46 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P0         ║
+  ║  Design:   ai_subsys            Flow:   PNR        ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (PNR)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete PNR Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+RACE DB session limit reached (12/10)! Run 'cbflow manage delete-db' to free sessions.
+[INFO] RACE: 49 jobs, 13 stages
+  [route1/run] FAILED (exit=-15)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/ai_subsys/P0_run_PNR_ai_subsys_oss_u10/work/PNR/route1/run/route1_run.log
+  Process exited with code -15 (no ERROR lines found)
+  
+  Log tail:
+  INFO: route run...
+  INFO: Wrapper: /Users/vmerugu/projects/CBflow_clone/workarea/ai_subsys/P0_run_PNR_ai_subsys_oss_u10/work/PNR/route1/run/launch_route.csh
+FAILED: route1_run (exit=-15)
+
+FAILED. 25/49 completed, 1 failed.
+[INFO] Run completed: target=all result=FAIL
+
+============================================================
+  FAILURE REPORT
+============================================================
+  FAILED: route1_run
+    Command: tclsh "/Users/vmerugu/projects/CBflow_clone/PD/cmds/PNR/opensource/openroad/v1.0...
+    Exit:    -15
+    Started: 2026-11-22T11:10:21.928595
+============================================================
+

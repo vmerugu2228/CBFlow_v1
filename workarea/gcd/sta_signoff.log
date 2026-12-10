@@ -1,0 +1,26 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P2         ║
+  ║  Design:   gcd                  Flow:   STA        ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (STA)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete STA Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+RACE DB session limit reached (14/10)! Run 'cbflow manage delete-db' to free sessions.
+[INFO] RACE: 28 jobs, 7 stages
+[INFO] Run completed: target=all result=PASS

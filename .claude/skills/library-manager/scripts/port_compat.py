@@ -33,7 +33,7 @@ def tag_values(lib_cfg):
               '{ puts "$k\\t$tech($k)" }\nputs "blocks\\t$tech(blocks)"\n' % lib_cfg)
     r = subprocess.run(['tclsh'], input=script, capture_output=True, text=True)
     if r.returncode:
-        sys.exit(f'port_compat: cannot source {lib_cfg}: {r.stderr.strip()}')
+        raise ValueError(f'port_compat: cannot source {lib_cfg}: {r.stderr.strip()}')
     nets, blocks = {}, []
     for line in r.stdout.splitlines():
         k, _, v = line.partition('\t')
@@ -102,24 +102,25 @@ def port_dirs(netlist, module):
     return out
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--lib-config', required=True)
-    ap.add_argument('--parent-netlist', nargs='*', default=[], help='<parent>=<netlist.v>')
-    ap.add_argument('--project', help='project whose DFT scan-port patterns classify unconnected scan inputs')
-    a = ap.parse_args()
-    scan = scan_patterns(a.project)
-    blocks, nets = tag_values(a.lib_config)
+def compat(lib_config, parent_netlists=(), project=None):
+    """{'lines': the printed report, 'errors', 'warnings', 'results': [{block, parent, instance, result,
+    missing, floating, scan_open}]}; ValueError when the tag does not source."""
+    scan = scan_patterns(project)
+    blocks, nets = tag_values(lib_config)
     parents = {b: nets[b] for b in blocks if b in nets}
-    for pn in a.parent_netlist:
+    for pn in parent_netlists:
         p, _, f = pn.partition('=')
         parents[p + ' (given)'] = f
+    lines, results = [], []
+    print_ = lines.append
     bad = warn = 0
-    print(f"{'block':<14} {'parent':<24} {'instance':<14} result")
+    print_(f"{'block':<14} {'parent':<24} {'instance':<14} result")
     for b in blocks:
         bports = module_ports(nets[b], b) if b in nets else None
         if bports is None:
-            print(f"{b:<14} {'-':<24} {'-':<14} block netlist has no module {b}")
+            print_(f"{b:<14} {'-':<24} {'-':<14} block netlist has no module {b}")
+            results.append({'block': b, 'parent': '-', 'instance': '-', 'result': 'ERROR',
+                            'missing': [], 'floating': [], 'scan_open': 0, 'note': f'no module {b} in its netlist'})
             bad += 1
             continue
         dirs = port_dirs(nets[b], b)
@@ -132,21 +133,39 @@ def main():
                 scan_open = [q for q in floating if any(r.match(q) for r in scan)]
                 func_open = [q for q in floating if q not in scan_open]
                 short = lambda l: ' '.join(l[:12]) + (f' … (+{len(l) - 12})' if len(l) > 12 else '')
+                results.append({'block': b, 'parent': p, 'instance': inst, 'missing': missing,
+                                 'floating': func_open, 'scan_open': len(scan_open),
+                                 'result': 'ERROR' if missing or func_open else 'WARN' if scan_open else 'OK'})
                 if missing or func_open:
                     bad += 1
-                    print(f"{b:<14} {p:<24} {inst:<14} ERROR — interface differs")
+                    print_(f"{b:<14} {p:<24} {inst:<14} ERROR — interface differs")
                     if missing:
-                        print(f"    parent connects pins the block lacks : {short(missing)}")
+                        print_(f"    parent connects pins the block lacks : {short(missing)}")
                     if func_open:
-                        print(f"    block inputs the parent leaves floating: {short(func_open)}")
+                        print_(f"    block inputs the parent leaves floating: {short(func_open)}")
                 if scan_open:
                     warn += 1
-                    print(f"{b:<14} {p:<24} {inst:<14} WARN — {len(scan_open)} scan input(s) unconnected "
+                    print_(f"{b:<14} {p:<24} {inst:<14} WARN — {len(scan_open)} scan input(s) unconnected "
                           f"(hierarchical scan not stitched)")
                 if not (missing or func_open or scan_open):
-                    print(f"{b:<14} {p:<24} {inst:<14} OK ({len(bports)} ports)")
-    print(f"\nerrors: {bad}   warnings: {warn}")
-    sys.exit(1 if bad else 0)
+                    print_(f"{b:<14} {p:<24} {inst:<14} OK ({len(bports)} ports)")
+    print_(f"\nerrors: {bad}   warnings: {warn}")
+    return {'lines': lines, 'errors': bad, 'warnings': warn, 'results': results}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--lib-config', required=True)
+    ap.add_argument('--parent-netlist', nargs='*', default=[], help='<parent>=<netlist.v>')
+    ap.add_argument('--project', help='project whose DFT scan-port patterns classify unconnected scan inputs')
+    a = ap.parse_args()
+    try:
+        r = compat(a.lib_config, a.parent_netlist, a.project)
+    except ValueError as e:
+        sys.exit(str(e))
+    for ln in r['lines']:
+        print(ln)
+    sys.exit(1 if r['errors'] else 0)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,37 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P1         ║
+  ║  Design:   mac_array            Flow:   PNR        ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (PNR)
+[INFO] 
+[INFO]   Running PNR Stage: pro2
+[INFO]   ───────────────────────────────────────────────────────
+[INFO] 
+RACE DB session limit reached (30/10)! Run 'cbflow manage delete-db' to free sessions.
+[INFO] RACE: 54 jobs, 14 stages
+
+SIGTERM received — killing running jobs and stopping...
+  [route1/run] FAILED (exit=-15)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P1_run_PNR_mac_array_p1_b1/work/PNR/route1/run/route1_run.log
+  Process exited with code -15 (no ERROR lines found)
+  
+  Log tail:
+  INFO: route run...
+  INFO: Wrapper: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P1_run_PNR_mac_array_p1_b1/work/PNR/route1/run/launch_route.csh
+FAILED: route1_run (exit=-15)
+
+Interrupted. Completed 25/34 jobs.
+[INFO] Run completed: target=pro2 result=FAIL

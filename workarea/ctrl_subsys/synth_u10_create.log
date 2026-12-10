@@ -1,0 +1,42 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╚═════════════════════════════════════════════════════╝
+  [1m============================================================[0m
+  [1mCBflow Run Creation[0m
+  ============================================================
+  Config:   uc_SYNTH_yosys.tcl
+  Project:  opensky
+  Design:   ctrl_subsys
+  Flow:     SYNTH
+  Phase:    
+  Release:  v1.0.0
+  ────────────────────────────────────────────────────────────
+
+  [[32m[0m----------------------------------------]   0%  Validating configuration...[INFO]   RACE DAG: 18 jobs, 6 stages
+[INFO]   RACE DB:  /Users/vmerugu/projects/CBflow_clone/.race_area/opensky/opensky/PD/SYNTH/P0_run_SYNTH_ctrl_subsys_oss_u10_vmerugu_ac90ca.db
+  [[32m####[0m------------------------------------]  11%  Resolving release components...  [[32m########[0m--------------------------------]  22%  Building environment...  [[32m#############[0m---------------------------]  33%  Creating directory structure...  [[32m#################[0m-----------------------]  44%  Verifying engine DAG...  [[32m######################[0m------------------]  55%  Generating stage makefiles...  [[32m##########################[0m--------------]  66%  Writing run environment...  [[32m###############################[0m---------]  77%  Copying user configuration...  [[32m###################################[0m-----]  88%  Finalizing run setup...  [[32m########################################[0m] 100%  Complete.                              
+
+  [32m============================================================[0m
+  [32;1mRun Created Successfully[0m
+  [32m============================================================[0m
+
+  Run Directory:  [1mP0_run_SYNTH_ctrl_subsys_oss_u10[0m
+  Flow Type:      SYNTH
+  Design:         ctrl_subsys
+  Phase:          
+
+  Next steps:
+    [36mcd P0_run_SYNTH_ctrl_subsys_oss_u10[0m
+    [36mcbflow run all[0m
+    [36mcbflow run status[0m
+

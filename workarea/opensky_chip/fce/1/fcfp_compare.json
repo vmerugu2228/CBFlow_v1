@@ -1,0 +1,143 @@
+{
+ "run": "P1_run_FCFP_opensky_chip_p1_fcfp",
+ "candidates": [
+  {
+   "candidate": "trunk",
+   "probe_node": "probe1",
+   "placement": "fce/1/macro_placement_A.tcl",
+   "probe": {
+    "usage_pct": 2.54,
+    "overflow": 11622,
+    "wirelength_um": 556126.0,
+    "wns": -11.996,
+    "tns": -279.053,
+    "groups": {
+     "R2R": {
+      "wns": -6.182,
+      "tns": -9.67
+     },
+     "I2R": {
+      "wns": -4.471,
+      "tns": -12.364
+     },
+     "R2O": {
+      "wns": -11.996,
+      "tns": -257.02
+     }
+    }
+   },
+   "shaping_violations": 0,
+   "child_repins": 152,
+   "budget_fails": 0,
+   "plan": {
+    "name": "A",
+    "wwl": 6220,
+    "timing_fails": 0
+   }
+  },
+  {
+   "candidate": "fce_B",
+   "probe_node": "probe2",
+   "placement": "fce/1/macro_placement_B.tcl",
+   "probe": {
+    "usage_pct": 2.68,
+    "overflow": 8828,
+    "wirelength_um": 587010.0,
+    "wns": -24.652,
+    "tns": -345.856,
+    "groups": {
+     "R2R": {
+      "wns": -7.441,
+      "tns": -13.162
+     },
+     "I2R": {
+      "wns": -10.079,
+      "tns": -24.868
+     },
+     "R2O": {
+      "wns": -24.652,
+      "tns": -307.827
+     }
+    }
+   },
+   "shaping_violations": 0,
+   "child_repins": 225,
+   "budget_fails": 0,
+   "plan": {
+    "name": "B",
+    "wwl": 6220,
+    "timing_fails": 0
+   }
+  },
+  {
+   "candidate": "fce_C",
+   "probe_node": "probe3",
+   "placement": "fce/1/macro_placement_C.tcl",
+   "probe": {
+    "usage_pct": 2.42,
+    "overflow": 6893,
+    "wirelength_um": 526276.0,
+    "wns": -8.754,
+    "tns": -251.875,
+    "groups": {
+     "R2R": {
+      "wns": -8.754,
+      "tns": -16.226
+     },
+     "I2R": {
+      "wns": -2.381,
+      "tns": -7.403
+     },
+     "R2O": {
+      "wns": -7.987,
+      "tns": -228.245
+     }
+    }
+   },
+   "shaping_violations": 0,
+   "child_repins": 225,
+   "budget_fails": 0,
+   "plan": {
+    "name": "C",
+    "wwl": 6220,
+    "timing_fails": 0
+   }
+  },
+  {
+   "candidate": "fce_D",
+   "probe_node": "probe4",
+   "placement": "fce/1/macro_placement_D.tcl",
+   "probe": {
+    "usage_pct": 2.51,
+    "overflow": 10517,
+    "wirelength_um": 548260.0,
+    "wns": -10.999,
+    "tns": -268.692,
+    "groups": {
+     "R2R": {
+      "wns": -6.181,
+      "tns": -9.263
+     },
+     "I2R": {
+      "wns": -4.908,
+      "tns": -15.126
+     },
+     "R2O": {
+      "wns": -10.999,
+      "tns": -244.303
+     }
+    }
+   },
+   "shaping_violations": 0,
+   "child_repins": 152,
+   "budget_fails": 0,
+   "plan": {
+    "name": "D",
+    "wwl": 6220,
+    "timing_fails": 0
+   }
+  }
+ ],
+ "recommended": "fce_C",
+ "why": "NO candidate has 0 overflow \u2014 least overflow shown (6893); fix the cause (child re-pins: 225) before accepting any"
+}

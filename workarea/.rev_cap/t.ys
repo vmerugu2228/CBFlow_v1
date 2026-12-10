@@ -1,0 +1,10 @@
+read_verilog -lib /Users/vmerugu/eda/lib_tags/skywater_130nm/OSS4/memory/verilog/sky130_sram_1kbyte_1rw1r_32x256_8.v
+plugin -i slang
+read_slang --top gcd --keep-hierarchy --extern-modules /Users/vmerugu/projects/CBflow_clone/test_releases/P3/gcd/RTL_SPEC/SPEC_EXIT/rtl/gcd_regs_pkg.sv /Users/vmerugu/projects/CBflow_clone/test_releases/P3/gcd/RTL_SPEC/SPEC_EXIT/rtl/gcd_regs.sv /Users/vmerugu/projects/CBflow_clone/test_releases/P3/gcd/RTL_SPEC/SPEC_EXIT/rtl/gcd.sv
+hierarchy -top gcd
+proc
+memory_collect
+tee -o /Users/vmerugu/projects/CBflow_clone/workarea/.rev_cap/stat.txt stat
+fsm_detect
+tee -o /Users/vmerugu/projects/CBflow_clone/workarea/.rev_cap/fsm.txt fsm_info
+write_json /Users/vmerugu/projects/CBflow_clone/workarea/.rev_cap/design.json

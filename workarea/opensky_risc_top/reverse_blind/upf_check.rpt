@@ -1,0 +1,11 @@
+UPF check — opensky_risc_top (/Users/vmerugu/projects/CBflow_clone/workarea/opensky_risc_top/reverse_blind/gen.upf)
+  Power domains   : 1
+  Supply ports    : 2
+  Supply nets     : 2
+  PSTs            : 1
+  Isolation       : 0
+  Switchable      : 0
+  Spec compared   : yes
+  Findings        : 2
+  INFO: UPF-SUPPLY-PORT: supply port VPWR (not an RTL port — inserted by PD)
+  INFO: UPF-SUPPLY-PORT: supply port VGND (not an RTL port — inserted by PD)

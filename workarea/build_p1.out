@@ -1,0 +1,17 @@
+[21:40:26] start: P1 DL3 blocks (p1_b1, from FP)
+[21:40:26] mac_array FP: start
+[21:41:41] mac_array FP: PASS
+mac_array P1_run_FP_mac_array_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/75
+[21:41:53] mac_array PNR: start
+[23:43:26] mac_array PNR: PASS
+mac_array P1_run_PNR_mac_array_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/77
+[23:43:44] P1 DL3 done
+./run_p1_dl3.sh: line 81: syntax error near unexpected token `('
+./run_p1_dl3.sh: line 81: `        "s/^set pnr(input,release_tag) .*/set pnr(input,release_tag)     \"$SYN_TAG\"/" \'
+[23:43:44] mac_array LEC: start (P1, input PRO_EXIT)
+[23:43:44] mac_array PV: start (P1, input PRO_EXIT)
+[23:43:44] mac_array STA: start (P1, input PRO_EXIT)
+[23:47:11] mac_array PV: RUN FAILED — see mac_array/pv_signoff.log
+[00:05:01] mac_array LEC: RUN FAILED — see mac_array/lec_signoff.log
+[00:21:02] mac_array STA: RUN FAILED — see mac_array/sta_signoff.log
+[00:21:02] mac_array signoff done

@@ -1,0 +1,148 @@
+{
+ "block": "opensky_chip",
+ "phase": "P1",
+ "uc": "/Users/vmerugu/projects/CBflow_clone/workarea/opensky_chip/uc_FP_openroad_P1.tcl",
+ "lib_tag": "OSS1",
+ "blocks_config": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/blocks_config.tcl",
+ "uc_fp": {
+  "fp(oss,fp,die_area)": "0 0 4300 4400",
+  "fp(oss,macro,placement)": "u_ai_subsys 40 54.4 R0 u_ctrl_subsys 3880 544 R0",
+  "fp(oss,fp,core_utilization)": "10",
+  "project(pdn,enable)": "false"
+ },
+ "synth_release": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/opensky_chip/SYNTH/P1_SYNTH_v1",
+ "synth": {
+  "report": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/opensky_chip/SYNTH/P1_SYNTH_v1/reports/synthesis_stat.rpt",
+  "ports": 10,
+  "port_bits": 79,
+  "wires": 86,
+  "cells": 5,
+  "std_area_um2": 53.8016,
+  "children": {
+   "ai_subsys": 1,
+   "ctrl_subsys": 1
+  },
+  "macro_cells": {},
+  "register_arrays": 0
+ },
+ "netlist": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/opensky_chip/SYNTH/P1_SYNTH_v1/netlist/opensky_chip.v",
+ "hier": {
+  "level": "DL1",
+  "parent": "",
+  "children": [
+   "ctrl_subsys",
+   "ai_subsys"
+  ]
+ },
+ "macros": [
+  {
+   "master": "ai_subsys",
+   "kind": "block",
+   "instances": [
+    "u_ai_subsys"
+   ],
+   "dl2": true,
+   "lef": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/block/ai_subsys/lef/ai_subsys.lef",
+   "size": [
+    3779.58,
+    4260.9
+   ],
+   "pin_sides": {
+    "top": 84
+   },
+   "pins": 84,
+   "name": "ai_subsys"
+  },
+  {
+   "master": "ctrl_subsys",
+   "kind": "block",
+   "instances": [
+    "u_ctrl_subsys"
+   ],
+   "dl2": true,
+   "lef": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/block/ctrl_subsys/lef/ctrl_subsys.lef",
+   "size": [
+    350.28,
+    350.28
+   ],
+   "pin_sides": {
+    "left": 152
+   },
+   "pins": 152,
+   "name": "ctrl_subsys"
+  }
+ ],
+ "tech": {
+  "site_width": 0.46,
+  "row_height": 2.72,
+  "manufacturing_grid": 0.005,
+  "metal_stack": "5M",
+  "routing_layers": [
+   {
+    "layer": "met1",
+    "dir": "H",
+    "pitch_um": 0.34
+   },
+   {
+    "layer": "met2",
+    "dir": "V",
+    "pitch_um": 0.46
+   },
+   {
+    "layer": "met3",
+    "dir": "H",
+    "pitch_um": 0.68
+   },
+   {
+    "layer": "met4",
+    "dir": "V",
+    "pitch_um": 0.92
+   },
+   {
+    "layer": "met5",
+    "dir": "H",
+    "pitch_um": 3.4
+   }
+  ],
+  "pdn_straps": {
+   "pdn_strap_h": [
+    "met5",
+    "1.6",
+    "27.2",
+    "13.6"
+   ],
+   "pdn_strap_v": [
+    "met4",
+    "1.6",
+    "27.14",
+    "13.57"
+   ]
+  },
+  "rail_nets": [
+   "VPWR",
+   "VGND",
+   "VPWR_GCD",
+   "VPWR_MAC"
+  ],
+  "rail_pitch": 54.4,
+  "pdn_enable": "false",
+  "resolved_from": "/Users/vmerugu/projects/CBflow_clone/workarea/opensky_chip/P1_run_FP_opensky_chip_p1_b1"
+ },
+ "fp_defaults": {
+  "oss,macro,channel_buffer": "",
+  "oss,pins,region": "",
+  "oss,pins,constraints": "",
+  "oss,probe,enable": "false",
+  "oss,macro,blockage_sides": "",
+  "oss,fp,core_utilization": "45",
+  "oss,fp,core_margin": "10",
+  "oss,macro,halo": "10",
+  "oss,pins,hor_layer": "met3",
+  "oss,fp,die_area": "",
+  "oss,probe,density": "0.6",
+  "oss,pins,ver_layer": "met2",
+  "oss,fp,aspect_ratio": "1.0",
+  "oss,fp,macro_channel": "60",
+  "oss,macro,placement": ""
+ }
+}

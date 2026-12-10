@@ -56,7 +56,7 @@ def resolved_config(run_dir, cfg_path):
         if sep and (k.startswith('tech(') or k.startswith('project(')):
             out[k] = v
     if not out:
-        sys.exit(f'candidate_fixes: could not evaluate {cfg_path}: {r.stderr.strip()[-400:]}')
+        raise ValueError(f'candidate_fixes: could not evaluate {cfg_path}: {r.stderr.strip()[-400:]}')
     return out
 
 
@@ -115,24 +115,15 @@ def parts(cell):
     return ((m.group(1) or '') + m.group(2), int(m.group(3))) if m else (cell, None)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('summary', help='timing_summary.py JSON')
-    ap.add_argument('--max-per-path', type=int, default=4)
-    ap.add_argument('--fanout', type=int, default=8, help='buffer candidates for driver nets with at least this fanout')
-    ap.add_argument('--slow-stage', type=float, default=0.5,
-                    help='buffer candidates for a driver stage at least this slow (ns) that cannot be upsized')
-    ap.add_argument('-o', '--output')
-    a = ap.parse_args()
-    with open(a.summary) as f:
-        s = json.load(f)
+def candidates(s, max_per_path=4, fanout_min=8, slow_stage=0.5):
+    """Fix candidates per violating path of a timing_summary document."""
     src = s['source']
     if src.get('kind') != 'run':
-        sys.exit('candidate_fixes: needs a summary of an STA run (its config gives the libraries)')
+        raise ValueError('candidate_fixes: needs a summary of an STA run (its config gives the libraries)')
     cfgs = sorted(glob.glob(os.path.join(src['dir'], 'work', 'STA', '*', 'run', 'config.tcl')))
     cfg_path = next((c for c in cfgs if '/timing' in c), cfgs[0] if cfgs else '')
     if not cfg_path:
-        sys.exit(f"candidate_fixes: no node config under {src['dir']}/work/STA/*/run/")
+        raise ValueError(f"candidate_fixes: no node config under {src['dir']}/work/STA/*/run/")
     cfg = resolved_config(src['dir'], cfg_path)
     # standard-cell timing libraries: tech(<track>,lib,<lib_set>,timing)
     libs = sorted({v for k, v in cfg.items()
@@ -199,10 +190,10 @@ def main():
                 if st['pin'] in pins.get(inst, {}):
                     outs = [pins[inst][st['pin']]]       # the output pin on this path
                 for net in outs:
-                    slow = st['delay'] >= a.slow_stage and not bigger
-                    if (fanout.get(net, 0) >= a.fanout or slow) and buffers:
+                    slow = st['delay'] >= slow_stage and not bigger
+                    if (fanout.get(net, 0) >= fanout_min or slow) and buffers:
                         cands.append({'fix': 'buffer', 'inst': inst, 'net': net, 'fanout': fanout.get(net, 0),
-                                      'reason': 'high fanout' if fanout.get(net, 0) >= a.fanout else 'slow stage, no larger drive',
+                                      'reason': 'high fanout' if fanout.get(net, 0) >= fanout_min else 'slow stage, no larger drive',
                                       'stage_delay': st['delay'],
                                       'cmd': f'eco_insert_buffer {buffers[len(buffers) // 2]} {net}'})
         else:
@@ -215,7 +206,25 @@ def main():
                                   'cmd': f"eco_insert_buffer {delay_cells[0]} {net} {end['inst']}/{end['pin']}"})
         out['paths'].append({'index': i, 'scenario': p['scenario'], 'check': p['check'], 'slack': p['slack'],
                              'startpoint': p.get('startpoint'), 'endpoint': p.get('endpoint'),
-                             'candidates': cands[:a.max_per_path]})
+                             'candidates': cands[:max_per_path]})
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('summary', help='timing_summary.py JSON')
+    ap.add_argument('--max-per-path', type=int, default=4)
+    ap.add_argument('--fanout', type=int, default=8, help='buffer candidates for driver nets with at least this fanout')
+    ap.add_argument('--slow-stage', type=float, default=0.5,
+                    help='buffer candidates for a driver stage at least this slow (ns) that cannot be upsized')
+    ap.add_argument('-o', '--output')
+    a = ap.parse_args()
+    with open(a.summary) as f:
+        s = json.load(f)
+    try:
+        out = candidates(s, a.max_per_path, a.fanout, a.slow_stage)
+    except ValueError as e:
+        sys.exit(str(e))
     doc = json.dumps(out, indent=1)
     if a.output:
         with open(a.output, 'w') as f:

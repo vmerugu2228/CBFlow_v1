@@ -1,0 +1,52 @@
+[11:26:34] start: parallel bottom-up build (oss_b1)
+[11:26:34] gcd SYNTH: start
+[11:26:34] mac_array SYNTH: start
+[11:26:58] gcd SYNTH: PASS
+[11:26:58] gcd FP: start
+[11:27:37] gcd FP: PASS
+gcd P0_run_FP_gcd_oss_b1: [ERROR]   Publish conflict: (opensky, gcd, P0, FP_EXIT) is already published by vmerugu at 2026-11-22T05:25:13+00:00. Use --override to replace.
+gcd P0_run_FP_gcd_oss_b1: [ERROR]   Re-run with --override to replace the existing entry.
+[11:27:38] gcd PNR: start
+[11:27:59] mac_array SYNTH: PASS
+[11:27:59] mac_array FP: start
+[11:28:59] gcd PNR: PASS
+gcd P0_run_PNR_gcd_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/18
+[11:29:01] gcd: library-manager add PNR/PRO_EXIT
+[INFO]   block gcd            lib sets: ff_1p95v_100c ff_1p95v_m40c ss_1p60v_100c ss_1p60v_m40c  ← /Users/vmerugu/projects/CBflow_clone/test_releases/P0/gcd/PNR/PRO_EXIT
+[INFO] Tag OSS0 blocks: ctrl_subsys gcd mac_array
+[INFO]   /Users/vmerugu/eda/lib_tags/skywater_130nm/OSS0/blocks_config.tcl
+[11:29:04] ctrl_subsys SYNTH: start
+[11:29:30] mac_array FP: PASS
+[11:29:36] ctrl_subsys SYNTH: PASS
+[11:29:36] ctrl_subsys FP: start
+mac_array P0_run_FP_mac_array_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/20
+[11:29:41] mac_array PNR: start
+[11:30:14] ctrl_subsys FP: PASS
+ctrl_subsys P0_run_FP_ctrl_subsys_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/22
+[11:30:15] ctrl_subsys PNR: start
+[11:31:46] ctrl_subsys PNR: PASS
+ctrl_subsys P0_run_PNR_ctrl_subsys_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/24
+[11:31:47] ctrl_subsys: library-manager add PNR/PRO_EXIT
+[INFO]   block ctrl_subsys    lib sets: ff_1p95v_100c ff_1p95v_m40c ss_1p60v_100c ss_1p60v_m40c  ← /Users/vmerugu/projects/CBflow_clone/test_releases/P0/ctrl_subsys/PNR/PRO_EXIT
+[INFO] Tag OSS0 blocks: ctrl_subsys gcd mac_array
+[INFO]   /Users/vmerugu/eda/lib_tags/skywater_130nm/OSS0/blocks_config.tcl
+[13:30:42] mac_array PNR: PASS
+mac_array P0_run_PNR_mac_array_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/34
+[13:30:58] mac_array: library-manager add PNR/PRO_EXIT
+[INFO]   block mac_array      lib sets: ff_1p95v_100c ff_1p95v_m40c ss_1p60v_100c ss_1p60v_m40c  ← /Users/vmerugu/projects/CBflow_clone/test_releases/P0/mac_array/PNR/PRO_EXIT
+[INFO] Tag OSS0 blocks: ctrl_subsys gcd mac_array
+[INFO]   /Users/vmerugu/eda/lib_tags/skywater_130nm/OSS0/blocks_config.tcl
+[13:31:14] ai_subsys SYNTH: start
+[13:32:33] ai_subsys SYNTH: FAILED — see ai_subsys/synth_b1.log
+[13:32:33] ai_subsys: chain stopped
+[13:32:44] BUILD DONE WITH FAILURES
+[14:14:22] start: parallel bottom-up build (oss_b1) — resume
+[14:14:22] gcd: already built (resume)
+[14:14:22] mac_array: already built (resume)
+[14:14:22] ctrl_subsys: already built (resume)
+[14:14:22] ai_subsys SYNTH: start
+[14:14:54] ai_subsys SYNTH: PASS
+[14:14:54] ai_subsys FP: start
+[14:15:53] ai_subsys FP: PASS
+ai_subsys P0_run_FP_ai_subsys_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/37
+[14:15:55] ai_subsys PNR: start

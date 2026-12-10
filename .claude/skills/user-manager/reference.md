@@ -58,7 +58,7 @@ Plan: `global/docs/roles-access-plan.md`.
 - **Audit:** `<CBFLOW_ROOT>/.access_audit/<YYYY-MM>.jsonl`, one line per decision:
   allow / deny / would-deny, user, action, project, target, why.
   - Test-mode decisions go to `test-<YYYY-MM>.jsonl`, which reports ignore.
-- **Enforcement** (`roles.json` `enforce`):
+- **Enforcement** (identity DB `cli_settings` enforce; `roles.json` `enforce` without the DB):
   - `default` applies to projects without their own setting; `projects.<p>`
     overrides it per project;
   - `framework` covers actions with no project;

@@ -1,0 +1,303 @@
+{
+ "spec_version": 1,
+ "block": "gcd",
+ "version": "1.0",
+ "vendor": "TBD",
+ "library": "TBD",
+ "description": "16-bit GCD accelerator (Euclid subtract-and-swap): valid/ready stream port + APB4 job queue through two SRAMs (gcd.sv:1-19)",
+ "ports": [
+  {
+   "name": "clk",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "reset",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "req_val",
+   "dir": "in",
+   "width": 1,
+   "interface": "req"
+  },
+  {
+   "name": "req_rdy",
+   "dir": "out",
+   "width": 1,
+   "interface": "req"
+  },
+  {
+   "name": "req_msg",
+   "dir": "in",
+   "width": 32,
+   "interface": "req"
+  },
+  {
+   "name": "resp_val",
+   "dir": "out",
+   "width": 1,
+   "interface": "resp"
+  },
+  {
+   "name": "resp_rdy",
+   "dir": "in",
+   "width": 1,
+   "interface": "resp"
+  },
+  {
+   "name": "resp_msg",
+   "dir": "out",
+   "width": 16,
+   "interface": "resp"
+  },
+  {
+   "name": "s_apb_psel",
+   "dir": "in",
+   "width": 1,
+   "interface": "s_apb"
+  },
+  {
+   "name": "s_apb_penable",
+   "dir": "in",
+   "width": 1,
+   "interface": "s_apb"
+  },
+  {
+   "name": "s_apb_pwrite",
+   "dir": "in",
+   "width": 1,
+   "interface": "s_apb"
+  },
+  {
+   "name": "s_apb_pprot",
+   "dir": "in",
+   "width": 3,
+   "interface": "s_apb"
+  },
+  {
+   "name": "s_apb_paddr",
+   "dir": "in",
+   "width": 6,
+   "interface": "s_apb"
+  },
+  {
+   "name": "s_apb_pwdata",
+   "dir": "in",
+   "width": 32,
+   "interface": "s_apb"
+  },
+  {
+   "name": "s_apb_pstrb",
+   "dir": "in",
+   "width": 4,
+   "interface": "s_apb"
+  },
+  {
+   "name": "s_apb_pready",
+   "dir": "out",
+   "width": 1,
+   "interface": "s_apb"
+  },
+  {
+   "name": "s_apb_prdata",
+   "dir": "out",
+   "width": 32,
+   "interface": "s_apb"
+  },
+  {
+   "name": "s_apb_pslverr",
+   "dir": "out",
+   "width": 1,
+   "interface": "s_apb"
+  },
+  {
+   "name": "irq",
+   "dir": "out",
+   "width": 1
+  }
+ ],
+ "clocks": [
+  {
+   "name": "core_clock",
+   "port": "clk",
+   "period_ns": 20.0
+  }
+ ],
+ "resets": [
+  {
+   "name": "reset",
+   "port": "reset",
+   "active": "high",
+   "synchronous": true
+  }
+ ],
+ "interfaces": [
+  {
+   "name": "s_apb",
+   "protocol": "apb4",
+   "mode": "slave",
+   "prefix": "s_apb_",
+   "registers": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/out/spec/gcd_regs.rdl",
+   "base_address": 0
+  },
+  {
+   "name": "req",
+   "protocol": "valid_ready",
+   "mode": "slave",
+   "signals": {
+    "valid": "req_val",
+    "ready": "req_rdy",
+    "data": "req_msg"
+   }
+  },
+  {
+   "name": "resp",
+   "protocol": "valid_ready",
+   "mode": "master",
+   "signals": {
+    "valid": "resp_val",
+    "ready": "resp_rdy",
+    "data": "resp_msg"
+   }
+  }
+ ],
+ "power": {
+  "domains": [
+   {
+    "name": "PD_GCD",
+    "elements": [
+     "."
+    ],
+    "supply": {
+     "power": "VPWR",
+     "ground": "VGND"
+    }
+   }
+  ]
+ },
+ "memories": [
+  {
+   "inst": "u_sram_job",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "depth": 256,
+   "width": 32,
+   "ports": [
+    {
+     "name": "p0",
+     "type": "rw",
+     "clock": "clk"
+    },
+    {
+     "name": "p1",
+     "type": "r",
+     "clock": "clk"
+    }
+   ],
+   "mbist": {
+    "enable": false
+   }
+  },
+  {
+   "inst": "u_sram_res",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "depth": 256,
+   "width": 32,
+   "ports": [
+    {
+     "name": "p0",
+     "type": "rw",
+     "clock": "clk"
+    },
+    {
+     "name": "p1",
+     "type": "r",
+     "clock": "clk"
+    }
+   ],
+   "mbist": {
+    "enable": false
+   }
+  }
+ ],
+ "rtl": {
+  "top": "gcd",
+  "sources": [
+   "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/out/rtl/gcd.sv"
+  ]
+ },
+ "io_timing": {
+  "input_delay_pct": 10,
+  "output_delay_pct": 10,
+  "output_load_pf": 0.033
+ },
+ "features": [
+  {
+   "id": "F1",
+   "name": "gcd compute",
+   "desc": "gcd(a,b) by subtract-and-swap until b == 0 (gcd.sv:126-135); a = 0 / b = 0 / a = b / a < b",
+   "priority": "P1",
+   "milestone": "M1",
+   "tests": [
+    "gcd_sanity_test",
+    "gcd_random_test"
+   ]
+  },
+  {
+   "id": "F2",
+   "name": "stream handshakes",
+   "desc": "req_rdy only in S_IDLE without a pending start; response held in S_RESP until resp_rdy (gcd.sv:162-164,136)",
+   "priority": "P1",
+   "milestone": "M2",
+   "tests": [
+    "gcd_backpressure_test"
+   ]
+  },
+  {
+   "id": "F3",
+   "name": "register access",
+   "desc": "APB reset values, RW / RO / W1C (STATUS.irq) / single-pulse (CTRL.start, cnt_clr, q_clr)",
+   "priority": "P1",
+   "milestone": "M2",
+   "tests": [
+    "gcd_reg_reset_test",
+    "gcd_reg_access_test"
+   ]
+  },
+  {
+   "id": "F4",
+   "name": "job queue",
+   "desc": "JOB_DATA push one cycle later into the job SRAM, full at 256 (gcd.sv:168-180); CTRL.start runs JOB_COUNT jobs; results in order in the result SRAM; q_clr when idle",
+   "priority": "P1",
+   "milestone": "M2",
+   "tests": [
+    "gcd_queue_test",
+    "gcd_queue_full_test"
+   ]
+  },
+  {
+   "id": "F5",
+   "name": "start while busy",
+   "desc": "a CTRL.start pulse outside S_IDLE is kept pending and wins over stream requests (gcd.sv:155-160)",
+   "priority": "P2",
+   "milestone": "M3",
+   "tests": [
+    "gcd_start_pending_test"
+   ]
+  },
+  {
+   "id": "F6",
+   "name": "interrupt and counters",
+   "desc": "STATUS.irq set on a stream response or queue done, irq = STATUS.irq & CTRL.irq_en; OPCOUNT / RESULT update per operation; cnt_clr (gcd.sv:184-204)",
+   "priority": "P1",
+   "milestone": "M3",
+   "tests": [
+    "gcd_irq_test",
+    "gcd_counter_test"
+   ]
+  }
+ ],
+ "_spec_file": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/out/spec/gcd.spec.yaml",
+ "_registers": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/out/spec/gcd_regs.rdl"
+}

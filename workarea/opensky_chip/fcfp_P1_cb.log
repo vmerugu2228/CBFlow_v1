@@ -1,0 +1,14 @@
+  ╔═════════════════════════════════════════════════════╗
+  ║  CBflow — SmartSoC CAD                              ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P1         ║
+  ║  Design:   opensky_chip         Flow:   FCFP       ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (FCFP)
+[INFO] 
+[INFO]   Running FCFP Stage: commit_blocks1
+[INFO]   ───────────────────────────────────────────────────────
+[INFO] 
+[INFO] RACE: 68 jobs, 16 stages
+[INFO] Run completed: target=commit_blocks1 result=PASS

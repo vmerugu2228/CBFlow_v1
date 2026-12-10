@@ -69,7 +69,32 @@ from the views and `al_pv(oss,top)` = the cell):
    (`qual.lvs_refs` / extra SPICE files -> `al_pv(oss,lvs,extra_netlists)`; `qual.skip_lvs`
    bypasses lvs1).
 4. **model**: pending node (AD_MODEL needs an AD_SCHEMATIC release); recorded `pending`.
-Library: `library-manager add --tag <T> --category analog --path ip_pool/analog/<f>/<v>/views`.
+5. **liberty** (MANDATORY, user 2026-12-08; files, no tool): a timing library holding the cell
+   for **every corner** of `policy.yaml hard_ip_liberty.reference_lib` (sky130_fd_sc_hd: 16
+   corners, ss / tt / ff × voltages × temperatures; noise variants skipped).
+   - Provider ships the full set in `views/lib` -> `source: provider`, used as is.
+   - Otherwise (none, or only some corners) the pool **generates the full set** into
+     `<version>/generated/lib/<cell>__<corner>.lib` (PDK naming, e.g.
+     `sky130_ef_ip__rc_osc_16M__ss_n40C_1v60.lib`; library-manager maps it to `ss_1p60v_m40c`):
+     the reference library's header for that corner (units, operating conditions) + the cell
+     (area from the LEF, `dont_touch` / `dont_use` / `is_macro_cell`), signal pins / buses with
+     direction (Verilog model; `real` ports = analog signal pins), input capacitance and output
+     max capacitance / max transition from `hard_ip_liberty.generated` (recipe override
+     `provides[].qual.liberty: {pin_cap_pf: {pin: pF}, max_capacitance_pf, max_transition_ns}`).
+     Supply pins (LEF `USE POWER/GROUND`, ports inside `` `ifdef USE_POWER_PINS``, inouts matching
+     `supply_pin_regex`) stay in the LEF only. `source: generated`, `kind: abstract (no timing arcs)`.
+   - Fails when the model has no pin directions, there is no LEF macro (area / supplies), or the
+     LEF has signal pins the model does not declare (model / LEF mismatch — fix the recipe's
+     `cbflow_views` model, never the vendored views).
+   - Abstract models carry no arcs: the design's SDC times the IP boundary — `create_clock` on
+     clock outputs (oscillator / DLL), IO-style delays or false paths on its data / control pins.
+   `python3 $P liberty <family>[@ver] | --all [--dry-run] [--force]` checks / generates and records
+   `qualification.functions.<f>.liberty`; `record` runs the same gate. A failing gate demotes a
+   qualified version to `candidate`; writing a qualified version's `ip.yaml` needs `--force`
+   (user approval). `generated/` is outside the seal (`SHA256SUMS` covers the vendored views only).
+Library: `library-manager add --tag <T> --category analog --path ip_pool/analog/<f>/<v>/views`, plus
+`generated/lib` (and `generated/lef` when generated) — a tag's analog category is complete only
+with a lib per MMMC corner (`tech(required_views,analog)` includes `lib`; `library-manager check`).
 
 ## Interface / feature -> IP (first choice first; tiers as of 2026-12)
 | Need | Pool function (family) |

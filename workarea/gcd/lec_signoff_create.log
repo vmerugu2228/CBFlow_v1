@@ -1,0 +1,46 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Handshake: release_tag → P2_SYNTH_v1
+[INFO]   Release dir: /Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/SYNTH/P2_SYNTH_v1
+[INFO]     Available: netlist
+  [1m============================================================[0m
+  [1mCBflow Run Creation[0m
+  ============================================================
+  Config:   /Users/vmerugu/projects/CBflow_clone/workarea/gcd/uc_LEC_signoff_P2_BTO.tcl
+  Project:  opensky
+  Design:   gcd
+  Flow:     LEC
+  Phase:    
+  Release:  v1.0.0
+  ────────────────────────────────────────────────────────────
+
+  [[32m[0m----------------------------------------]   0%  Validating configuration...[INFO]   RACE DAG: 12 jobs, 4 stages
+[WARNING]   RACE DB from an earlier run at this path archived: /Users/vmerugu/projects/CBflow_clone/.race_area/opensky/opensky/PD/LEC/P2_run_LEC_gcd_p2_b1_vmerugu_61bb85.db.stale-20261123-130048
+[INFO]   RACE DB:  /Users/vmerugu/projects/CBflow_clone/.race_area/opensky/opensky/PD/LEC/P2_run_LEC_gcd_p2_b1_vmerugu_61bb85.db
+  [[32m####[0m------------------------------------]  11%  Resolving release components...  [[32m########[0m--------------------------------]  22%  Building environment...  [[32m#############[0m---------------------------]  33%  Creating directory structure...  [[32m#################[0m-----------------------]  44%  Verifying engine DAG...  [[32m######################[0m------------------]  55%  Generating stage makefiles...  [[32m##########################[0m--------------]  66%  Writing run environment...  [[32m###############################[0m---------]  77%  Copying user configuration...  [[32m###################################[0m-----]  88%  Finalizing run setup...  [[32m########################################[0m] 100%  Complete.                              
+
+  [32m============================================================[0m
+  [32;1mRun Created Successfully[0m
+  [32m============================================================[0m
+
+  Run Directory:  [1mP2_run_LEC_gcd_p2_b1[0m
+  Flow Type:      LEC
+  Design:         gcd
+  Phase:          
+
+  Next steps:
+    [36mcd P2_run_LEC_gcd_p2_b1[0m
+    [36mcbflow run all[0m
+    [36mcbflow run status[0m
+

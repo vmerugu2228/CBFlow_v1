@@ -19,16 +19,8 @@ import json
 import sys
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('before')
-    ap.add_argument('after')
-    ap.add_argument('-o', '--output')
-    a = ap.parse_args()
-    with open(a.before) as f:
-        b = json.load(f)
-    with open(a.after) as f:
-        n = json.load(f)
+def compare(b, n):
+    """The gate document of two drc_summary documents (before, after)."""
     br, nr = b['totals']['by_rule'], n['totals']['by_rule']
     rows, reasons = [], []
     for r in sorted(set(br) | set(nr)):
@@ -54,6 +46,22 @@ def main():
     doc = {'verdict': verdict, 'reasons': reasons, 'total': {'before': tb, 'after': tn}, 'rules': rows,
            'new_hotspots': new_hot, 'child_cells': child,
            'before': b['source'], 'after': n['source']}
+    return doc
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('before')
+    ap.add_argument('after')
+    ap.add_argument('-o', '--output')
+    a = ap.parse_args()
+    with open(a.before) as f:
+        b = json.load(f)
+    with open(a.after) as f:
+        n = json.load(f)
+    doc = compare(b, n)
+    verdict, reasons, rows, child, new_hot = doc['verdict'], doc['reasons'], doc['rules'], doc['child_cells'], doc['new_hotspots']
+    tb, tn = doc['total']['before'], doc['total']['after']
     print(f'verdict: {verdict}   total {tb} -> {tn}', file=sys.stderr)
     for r in rows:
         print(f"  {r['rule']:<14} {r['before']:>6} -> {r['after']}", file=sys.stderr)

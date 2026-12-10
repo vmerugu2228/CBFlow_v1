@@ -2693,6 +2693,30 @@ def _checklist_access_gate(args):
         access.require_cli(f'config.framework:{disc or "PD"}', None, disc or 'PD', target=f'{cmd} {args.milestone}')
 
 
+def _checklist_approval_gate(args):
+    """Approval gate (core.approval_gate): sign-off needs an approved signoff
+    request (both steps), waiver add an approved waiver request of the exit /
+    check (off / warn / enforce per project)."""
+    cmd = args.command
+    if not (cmd == 'sign-off' or (cmd == 'waiver' and getattr(args, 'action', '') == 'add')):
+        return None
+    from core import approval_gate
+    run_dir = getattr(args, 'run_dir', None)
+    project = getattr(args, 'project', '') or ''
+    if not project and run_dir:
+        try:
+            from core.env import load_run_env
+            project = load_run_env(run_dir).get('CBFLOW_PROJECT_NAME', '')
+        except Exception:  # noqa: BLE001
+            project = ''
+    if not project:
+        return None
+    if cmd == 'sign-off':
+        return approval_gate.cli(project, 'signoff', exit_=args.milestone, run_dir=run_dir,
+                                 phase=getattr(args, 'phase', '') or '')
+    return approval_gate.cli(project, 'waiver', exit_=args.milestone or '', check_id=args.check or '')
+
+
 def create_parser() -> argparse.ArgumentParser:
     """Create the argument parser for checklist commands."""
     parser = argparse.ArgumentParser(
@@ -2851,9 +2875,14 @@ def main() -> int:
     }
 
     _checklist_access_gate(args)
+    gate = _checklist_approval_gate(args)
 
     if args.command in commands:
-        return commands[args.command](args)
+        rc = commands[args.command](args)
+        if rc == 0 and gate:
+            from core import approval_gate
+            approval_gate.cli_consume(gate, {'command': ' '.join(['cbflow', 'flow', 'checklist'] + sys.argv[1:])})
+        return rc
     else:
         logger.error(f"Unknown command: {args.command}")
         return 1

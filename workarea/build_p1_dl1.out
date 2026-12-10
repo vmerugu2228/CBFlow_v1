@@ -1,0 +1,15 @@
+[09:46:23] start: P1 DL2 blocks opensky_chip (p1_b1, lib tag OSS1)
+[09:46:23] opensky_chip SYNTH: start
+[09:46:48] opensky_chip SYNTH: PASS
+[09:46:48] opensky_chip FP: start
+[09:48:11] opensky_chip FP: PASS
+opensky_chip P1_run_FP_opensky_chip_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/85
+[09:48:13] opensky_chip PNR: start
+[09:48:13] opensky_chip PV: start (P1, input FP_EXIT)
+[09:52:28] opensky_chip PNR: PASS
+opensky_chip P1_run_PNR_opensky_chip_p1_b1: [ERROR]   Publish failed: [Errno 32] Broken pipe
+[09:52:48] P1 DL2 done
+[10:03:02] opensky_chip PV: RUN FAILED — see opensky_chip/pv_fp_signoff.log
+[10:03:02] opensky_chip signoff done
+/Users/vmerugu/projects/CBflow_clone/workarea/run_signoff.sh: line 79: syntax error near unexpected token `)'
+/Users/vmerugu/projects/CBflow_clone/workarea/run_signoff.sh: line 79: `n *" PV "*)  run PV  "$(mk PV  uc_PV_magic.tcl)" & ;; esac'

@@ -1,0 +1,27 @@
+[11:44:24] === A (cts_opt1): bypass route1,pro1,signoff1
+[11:45:03]   cts_opt1 PASS
+[11:45:04]   markers: pro1 route1 signoff1 
+[11:45:18]   release_data1 PASS
+[11:45:18]   manifest: release_dir /Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/CTS_EXIT design gcd level DL3 milestone CTS_EXIT source_node cts_opt1 
+[11:45:18]   release files: ./db/gcd.odb ./def/gcd.def ./gds/gcd.gds ./images/routing_layout.png ./lef/gcd.lef ./MANIFEST.json ./metrics.rpt ./netlist/gcd.cdl ./netlist/gcd.lvs.v ./netlist/gcd.pt.v ./netlist/gcd.v ./RELEASE_COMPLETE ./sdc/gcd_func.sdc ./sdc/gcd.sdc ./timing_snapshot.json 
+[11:45:18]   report dirs: cts_opt1 cts1 init_design1 place1 
+[11:45:18]   export.source: 
+  [INFO]   Published: http://127.0.0.1:25890/published/93
+[11:45:19] === B (cts_opt1): set-dep export_data1 -> cts_opt1
+[11:46:13]   release_data1 PASS
+[11:46:13]   ran: netlist1 sdc1 def1 upf1 init_design1 place1 cts1 cts_opt1 export_data1 release_data1 
+[11:46:13]   manifest: release_dir /Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/CTS_EXIT design gcd level DL3 milestone CTS_EXIT source_node cts_opt1 
+[11:46:13]   release files: ./db/gcd.odb ./def/gcd.def ./gds/gcd.gds ./images/routing_layout.png ./lef/gcd.lef ./MANIFEST.json ./metrics.rpt ./netlist/gcd.cdl ./netlist/gcd.lvs.v ./netlist/gcd.pt.v ./netlist/gcd.v ./RELEASE_COMPLETE ./sdc/gcd_func.sdc ./sdc/gcd.sdc ./timing_snapshot.json 
+[11:46:13]   report dirs: cts_opt1 cts1 init_design1 place1 
+[11:46:13]   export.source: 
+  [INFO]   Published: http://127.0.0.1:25890/published/94
+[11:46:14] === C (cts_opt1): add export_data2 / release_data2 under cts_opt1
+[11:46:24]   nodes added
+[11:48:42]   release_data2 PASS
+[11:48:43]   ran: netlist1 sdc1 def1 upf1 init_design1 place1 cts1 cts_opt1 export_data2 release_data2 
+[11:48:43]   manifest: release_dir /Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/CTS_EXIT design gcd level DL3 milestone CTS_EXIT source_node cts_opt1 
+[11:48:43]   release files: ./db/gcd.odb ./def/gcd.def ./gds/gcd.gds ./images/routing_layout.png ./lef/gcd.lef ./MANIFEST.json ./metrics.rpt ./netlist/gcd.cdl ./netlist/gcd.lvs.v ./netlist/gcd.pt.v ./netlist/gcd.v ./RELEASE_COMPLETE ./sdc/gcd_func.sdc ./sdc/gcd.sdc ./timing_snapshot.json 
+[11:48:43]   report dirs: cts_opt1 cts1 init_design1 place1 
+[11:48:43]   export.source: 
+  [INFO]   Published: http://127.0.0.1:25890/published/95
+[11:48:44] === done

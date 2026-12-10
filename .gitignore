@@ -55,3 +55,27 @@ Screenshot*.png
 # Scratch release bundle tarballs — never commit (exceed GitHub 100MB)
 bundles/*.tar.gz
 bundles/*.tgz
+
+# skill MCP servers: result handles / work drafts
+.mcp_cache/
+
+# SmartGrid v3 user store (users, sessions, approvals) — secrets, never committed
+.smartgrid_v3/
+
+# Generated release data from open-source runs (GBs; GDS/ODB/SPEF exceed GitHub 100MB)
+/test_releases/P*/
+/test_releases/LC1/
+
+# Simulation build output under inputs (Verilator obj_dir, precompiled headers)
+inputs/**/out/
+obj_dir/
+*.gch
+
+# Claude agent worktrees, access audit, config / registry backups
+.claude/worktrees/
+.access_audit/
+global/config/**/backup/
+PD/config/**/backup/
+global/config/master_projects.json.bak-*
+workarea_test/*/.run.cbflow.env
+workarea/*/reverse_blind/design*.json

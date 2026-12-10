@@ -7,7 +7,9 @@ Per scenario (matched by name): setup / hold WNS, TNS, NVP and DRV counts,
 before -> after. Verdict:
   REJECT  any scenario's setup or hold WNS or TNS got worse (beyond
           --tolerance), NVP rose, a DRV count rose, a scenario disappeared,
-          or a path endpoint violates after that did not before
+          or a path endpoint violates after that did not before; also per
+          path group (R2R I2R R2O I2O CG MEM_IN MEM_OUT) per scenario: a
+          group's WNS / TNS worse or its NVP up
   ACCEPT  otherwise (improved or unchanged)
   ACCEPT_UNVERIFIED  no regression found, but the after JSON lists fewer
           violating paths than a scenario's NVP, so an endpoint that newly fails
@@ -31,14 +33,8 @@ def violators(doc):
     return {(p['scenario'], p['check'], p.get('endpoint')) for p in doc['paths'] if p['slack'] < 0}
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('before')
-    ap.add_argument('after')
-    ap.add_argument('--tolerance', type=float, default=0.005, help='ns of WNS/TNS noise ignored (default 0.005)')
-    ap.add_argument('-o', '--output')
-    a = ap.parse_args()
-    b, n = load(a.before), load(a.after)
+def compare(b, n, tolerance=0.005):
+    """The gate document for before / after summaries (see the module doc)."""
     bs = {s['name']: s for s in b['scenarios']}
     ns = {s['name']: s for s in n['scenarios']}
     rows, reasons = [], []
@@ -54,7 +50,7 @@ def main():
             r[m] = {'before': x, 'after': y}
             if x is None or y is None:
                 continue
-            worse = (y > x) if m.startswith('nvp') else (y < x - a.tolerance)
+            worse = (y > x) if m.startswith('nvp') else (y < x - tolerance)
             if worse:
                 reasons.append(f'{name}: {m} {x} -> {y}')
         for k in sorted(set(bs[name].get('drv', {})) | set(ns[name].get('drv', {}))):
@@ -62,6 +58,22 @@ def main():
             r[f'drv_{k}'] = {'before': x, 'after': y}
             if y > x:
                 reasons.append(f'{name}: {k} violations {x} -> {y}')
+        # per path group: no group may get worse either (a fix in R2R must not
+        # move the violation into MEM_OUT / CG)
+        r['groups'] = {}
+        for ck in ('setup', 'hold'):
+            bg = bs[name].get('groups', {}).get(ck, {})
+            ng = ns[name].get('groups', {}).get(ck, {})
+            for g in sorted(set(bg) | set(ng)):
+                x, y = bg.get(g, {}), ng.get(g, {})
+                r['groups'][f'{ck} {g}'] = {'before': x.get('wns'), 'after': y.get('wns'),
+                                            'nvp_before': x.get('nvp'), 'nvp_after': y.get('nvp')}
+                for k in ('wns', 'tns', 'nvp'):
+                    xv, yv = x.get(k), y.get(k)
+                    if xv is None or yv is None:
+                        continue
+                    if (yv > xv) if k == 'nvp' else (yv < xv - tolerance):
+                        reasons.append(f'{name}: {ck} {g} {k.upper()} {xv} -> {yv}')
         rows.append(r)
     new = sorted(violators(n) - violators(b))
     for sc, ck, ep in new:
@@ -82,6 +94,19 @@ def main():
     doc = {'verdict': verdict, 'reasons': reasons, 'incomplete': incomplete, 'scenarios': rows,
            'worst': {'before': b.get('worst'), 'after': n.get('worst')},
            'before': b['source'], 'after': n['source']}
+    return doc
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('before')
+    ap.add_argument('after')
+    ap.add_argument('--tolerance', type=float, default=0.005, help='ns of WNS/TNS noise ignored (default 0.005)')
+    ap.add_argument('-o', '--output')
+    a = ap.parse_args()
+    b, n = load(a.before), load(a.after)
+    doc = compare(b, n, a.tolerance)
+    verdict, reasons, incomplete, rows = doc['verdict'], doc['reasons'], doc['incomplete'], doc['scenarios']
     out = json.dumps(doc, indent=1)
     if a.output:
         with open(a.output, 'w') as f:
@@ -92,6 +117,11 @@ def main():
         ws, wh = r['wns_setup'], r['wns_hold']
         print(f"  {r['scenario']:<32} setup WNS {ws['before']} -> {ws['after']}   hold WNS {wh['before']} -> {wh['after']}",
               file=sys.stderr)
+        for gk, gv in r.get('groups', {}).items():
+            # only the groups that moved or fail
+            if gv['before'] != gv['after'] or (gv['after'] is not None and gv['after'] < 0):
+                print(f"      {gk:<14} WNS {gv['before']} -> {gv['after']}   NVP {gv['nvp_before']} -> {gv['nvp_after']}",
+                      file=sys.stderr)
     for x in reasons:
         print(f'  reject: {x}', file=sys.stderr)
     for x in incomplete[:10]:

@@ -1,0 +1,200 @@
+{
+ "verdict": "ACCEPT",
+ "reasons": [],
+ "scenarios": [
+  {
+   "scenario": "func_ff_1p95v_rc_min_100c",
+   "wns_setup": {
+    "before": 15.191574650454598,
+    "after": 15.19146806904122
+   },
+   "tns_setup": {
+    "before": 0.0,
+    "after": 0.0
+   },
+   "nvp_setup": {
+    "before": 0,
+    "after": 0
+   },
+   "wns_hold": {
+    "before": 0.07337219928192994,
+    "after": 0.07418066371132691
+   },
+   "tns_hold": {
+    "before": 0.0,
+    "after": 0.0
+   },
+   "nvp_hold": {
+    "before": 0,
+    "after": 0
+   },
+   "drv_max_fanout": {
+    "before": 11,
+    "after": 11
+   },
+   "drv_max_tran": {
+    "before": 37,
+    "after": 37
+   }
+  },
+  {
+   "scenario": "func_ff_1p95v_rc_min_m40c",
+   "wns_setup": {
+    "before": 15.226313085788378,
+    "after": 15.23846159055662
+   },
+   "tns_setup": {
+    "before": 0.0,
+    "after": 0.0
+   },
+   "nvp_setup": {
+    "before": 0,
+    "after": 0
+   },
+   "wns_hold": {
+    "before": 0.05532913173118524,
+    "after": 0.05612843682037002
+   },
+   "tns_hold": {
+    "before": 0.0,
+    "after": 0.0
+   },
+   "nvp_hold": {
+    "before": 0,
+    "after": 0
+   },
+   "drv_max_fanout": {
+    "before": 11,
+    "after": 11
+   },
+   "drv_max_tran": {
+    "before": 37,
+    "after": 37
+   }
+  },
+  {
+   "scenario": "func_ss_1p60v_rc_max_100c",
+   "wns_setup": {
+    "before": 2.647311778056641,
+    "after": 3.038177795339039
+   },
+   "tns_setup": {
+    "before": 0.0,
+    "after": 0.0
+   },
+   "nvp_setup": {
+    "before": 0,
+    "after": 0
+   },
+   "wns_hold": {
+    "before": 0.5918092849952576,
+    "after": 0.5920244462235152
+   },
+   "tns_hold": {
+    "before": 0.0,
+    "after": 0.0
+   },
+   "nvp_hold": {
+    "before": 0,
+    "after": 0
+   },
+   "drv_max_fanout": {
+    "before": 11,
+    "after": 11
+   },
+   "drv_max_tran": {
+    "before": 41,
+    "after": 41
+   }
+  },
+  {
+   "scenario": "func_ss_1p60v_rc_max_m40c",
+   "wns_setup": {
+    "before": 0.9640537530035697,
+    "after": 1.2819363711182576
+   },
+   "tns_setup": {
+    "before": 0.0,
+    "after": 0.0
+   },
+   "nvp_setup": {
+    "before": 0,
+    "after": 0
+   },
+   "wns_hold": {
+    "before": 0.6061574747044003,
+    "after": 0.606441580784437
+   },
+   "tns_hold": {
+    "before": 0.0,
+    "after": 0.0
+   },
+   "nvp_hold": {
+    "before": 0,
+    "after": 0
+   },
+   "drv_max_cap": {
+    "before": 1,
+    "after": 1
+   },
+   "drv_max_fanout": {
+    "before": 11,
+    "after": 11
+   },
+   "drv_max_tran": {
+    "before": 42,
+    "after": 42
+   }
+  }
+ ],
+ "worst": {
+  "before": {
+   "setup": {
+    "wns": 0.9640537530035697,
+    "scenario": "func_ss_1p60v_rc_max_m40c"
+   },
+   "hold": {
+    "wns": 0.05532913173118524,
+    "scenario": "func_ff_1p95v_rc_min_m40c"
+   }
+  },
+  "after": {
+   "setup": {
+    "wns": 1.2819363711182576,
+    "scenario": "func_ss_1p60v_rc_max_m40c"
+   },
+   "hold": {
+    "wns": 0.05612843682037002,
+    "scenario": "func_ff_1p95v_rc_min_m40c"
+   }
+  }
+ },
+ "before": {
+  "kind": "run",
+  "dir": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/P2_run_STA_gcd_p2_b1",
+  "design": "gcd",
+  "phase": "P2",
+  "lib_tag": "OSS2",
+  "release_tag": "BTO",
+  "release_dir": "/Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/BTO",
+  "resolved_inputs": {
+   "sta(input,def_file)": "/Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/BTO/def/gcd.def",
+   "sta(input,netlist)": "/Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/BTO/netlist/gcd.pt.v",
+   "sta(input,sdc)": "/Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/BTO/sdc/gcd.sdc"
+  }
+ },
+ "after": {
+  "kind": "run",
+  "dir": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/P2_run_STA_gcd_p2_eco1",
+  "design": "gcd",
+  "phase": "P2",
+  "lib_tag": "OSS2",
+  "release_tag": "BTO_ECO1",
+  "release_dir": "/Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/ECO/BTO_ECO1",
+  "resolved_inputs": {
+   "sta(input,def_file)": "/Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/ECO/BTO_ECO1/def/gcd.def",
+   "sta(input,netlist)": "/Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/ECO/BTO_ECO1/netlist/gcd.pt.v",
+   "sta(input,sdc)": "/Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/ECO/BTO_ECO1/sdc/gcd.sdc"
+  }
+ }
+}

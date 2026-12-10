@@ -1,0 +1,1224 @@
+{
+ "top": "opensky_risc_top",
+ "ports": [
+  {
+   "name": "clk",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "reset",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "boot_sel",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "dbg_disable",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "ext_irq",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "tck",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "tms",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "tdi",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "tdo",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "tdo_oe",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "uart_tx",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "uart_rx",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "spi_sck",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "spi_mosi",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "spi_miso",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "spi_csn",
+   "dir": "out",
+   "width": 4
+  },
+  {
+   "name": "i2c_scl_i",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "i2c_scl_oe",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "i2c_sda_i",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "i2c_sda_oe",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "gpio_i",
+   "dir": "in",
+   "width": 16
+  },
+  {
+   "name": "gpio_o",
+   "dir": "out",
+   "width": 16
+  },
+  {
+   "name": "gpio_oe",
+   "dir": "out",
+   "width": 16
+  },
+  {
+   "name": "gpio_pu",
+   "dir": "out",
+   "width": 16
+  },
+  {
+   "name": "gpio_pd",
+   "dir": "out",
+   "width": 16
+  },
+  {
+   "name": "qspi_sck",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "qspi_csn",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "qspi_io_i",
+   "dir": "in",
+   "width": 4
+  },
+  {
+   "name": "qspi_io_o",
+   "dir": "out",
+   "width": 4
+  },
+  {
+   "name": "qspi_io_oe",
+   "dir": "out",
+   "width": 4
+  },
+  {
+   "name": "wbs_cyc_i",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "wbs_stb_i",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "wbs_we_i",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "wbs_sel_i",
+   "dir": "in",
+   "width": 4
+  },
+  {
+   "name": "wbs_adr_i",
+   "dir": "in",
+   "width": 32
+  },
+  {
+   "name": "wbs_dat_i",
+   "dir": "in",
+   "width": 32
+  },
+  {
+   "name": "wbs_ack_o",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "wbs_dat_o",
+   "dir": "out",
+   "width": 32
+  }
+ ],
+ "tree": [
+  {
+   "path": "opensky_risc_top",
+   "module": "opensky_risc_top",
+   "flops": 18,
+   "cells": 163
+  },
+  {
+   "path": "u_ahb2apb",
+   "module": "sr_ahb2apb",
+   "flops": 70,
+   "cells": 88
+  },
+  {
+   "path": "u_bootrom",
+   "module": "sr_bootrom",
+   "flops": 10,
+   "cells": 20
+  },
+  {
+   "path": "u_bus",
+   "module": "sr_bus",
+   "flops": 54,
+   "cells": 579
+  },
+  {
+   "path": "u_clint",
+   "module": "sr_clint",
+   "flops": 17,
+   "cells": 14
+  },
+  {
+   "path": "u_clint.u_regs",
+   "module": "sr_clint_regs",
+   "flops": 228,
+   "cells": 184
+  },
+  {
+   "path": "u_core",
+   "module": "sr_core",
+   "flops": 1067,
+   "cells": 1960
+  },
+  {
+   "path": "u_core.g_mul.u_mul",
+   "module": "sr_mul",
+   "flops": 0,
+   "cells": 258
+  },
+  {
+   "path": "u_core.u_add_br",
+   "module": "sr_add",
+   "flops": 0,
+   "cells": 392
+  },
+  {
+   "path": "u_core.u_add_bt",
+   "module": "sr_add",
+   "flops": 0,
+   "cells": 392
+  },
+  {
+   "path": "u_core.u_add_idt",
+   "module": "sr_add",
+   "flops": 0,
+   "cells": 392
+  },
+  {
+   "path": "u_core.u_add_mul",
+   "module": "sr_add",
+   "flops": 0,
+   "cells": 1010
+  },
+  {
+   "path": "u_core.u_alu",
+   "module": "sr_alu",
+   "flops": 0,
+   "cells": 22
+  },
+  {
+   "path": "u_core.u_alu.u_add",
+   "module": "sr_add",
+   "flops": 0,
+   "cells": 392
+  },
+  {
+   "path": "u_core.u_alu.u_sub",
+   "module": "sr_add",
+   "flops": 0,
+   "cells": 392
+  },
+  {
+   "path": "u_core.u_csr",
+   "module": "sr_csr",
+   "flops": 1081,
+   "cells": 2135
+  },
+  {
+   "path": "u_core.u_decode",
+   "module": "sr_decode",
+   "flops": 0,
+   "cells": 417
+  },
+  {
+   "path": "u_core.u_div",
+   "module": "sr_div",
+   "flops": 174,
+   "cells": 222
+  },
+  {
+   "path": "u_core.u_div.u_neg_a",
+   "module": "sr_add",
+   "flops": 0,
+   "cells": 392
+  },
+  {
+   "path": "u_core.u_div.u_neg_b",
+   "module": "sr_add",
+   "flops": 0,
+   "cells": 392
+  },
+  {
+   "path": "u_core.u_div.u_neg_q",
+   "module": "sr_add",
+   "flops": 0,
+   "cells": 392
+  },
+  {
+   "path": "u_core.u_div.u_neg_r",
+   "module": "sr_add",
+   "flops": 0,
+   "cells": 392
+  },
+  {
+   "path": "u_core.u_div.u_sub",
+   "module": "sr_add",
+   "flops": 0,
+   "cells": 410
+  },
+  {
+   "path": "u_core.u_fetch",
+   "module": "sr_fetch",
+   "flops": 105,
+   "cells": 208
+  },
+  {
+   "path": "u_core.u_pmp_d",
+   "module": "sr_pmp",
+   "flops": 0,
+   "cells": 151
+  },
+  {
+   "path": "u_core.u_pmp_if",
+   "module": "sr_pmp",
+   "flops": 0,
+   "cells": 151
+  },
+  {
+   "path": "u_core.u_regfile",
+   "module": "sr_regfile",
+   "flops": 0,
+   "cells": 73
+  },
+  {
+   "path": "u_core.u_rvc",
+   "module": "sr_rvc",
+   "flops": 0,
+   "cells": 86
+  },
+  {
+   "path": "u_dm",
+   "module": "sr_dm",
+   "flops": 264,
+   "cells": 685
+  },
+  {
+   "path": "u_dtcm_if",
+   "module": "sr_tcm_if",
+   "flops": 70,
+   "cells": 13
+  },
+  {
+   "path": "u_dtm",
+   "module": "sr_dtm",
+   "flops": 214,
+   "cells": 181
+  },
+  {
+   "path": "u_gpio",
+   "module": "sr_gpio",
+   "flops": 48,
+   "cells": 33
+  },
+  {
+   "path": "u_gpio.u_regs",
+   "module": "sr_gpio_regs",
+   "flops": 170,
+   "cells": 235
+  },
+  {
+   "path": "u_i2c",
+   "module": "sr_i2c",
+   "flops": 54,
+   "cells": 369
+  },
+  {
+   "path": "u_i2c.u_regs",
+   "module": "sr_i2c_regs",
+   "flops": 105,
+   "cells": 223
+  },
+  {
+   "path": "u_itcm_if",
+   "module": "sr_tcm_if",
+   "flops": 70,
+   "cells": 13
+  },
+  {
+   "path": "u_plic",
+   "module": "sr_plic",
+   "flops": 38,
+   "cells": 258
+  },
+  {
+   "path": "u_plic.u_regs",
+   "module": "sr_plic_regs",
+   "flops": 179,
+   "cells": 405
+  },
+  {
+   "path": "u_qspi",
+   "module": "sr_qspi",
+   "flops": 130,
+   "cells": 636
+  },
+  {
+   "path": "u_qspi.u_regs",
+   "module": "sr_qspi_regs",
+   "flops": 116,
+   "cells": 257
+  },
+  {
+   "path": "u_spi",
+   "module": "sr_spi",
+   "flops": 112,
+   "cells": 306
+  },
+  {
+   "path": "u_spi.u_regs",
+   "module": "sr_spi_regs",
+   "flops": 135,
+   "cells": 303
+  },
+  {
+   "path": "u_spi.u_rx_fifo",
+   "module": "sr_spi_fifo",
+   "flops": 10,
+   "cells": 32
+  },
+  {
+   "path": "u_spi.u_tx_fifo",
+   "module": "sr_spi_fifo",
+   "flops": 10,
+   "cells": 32
+  },
+  {
+   "path": "u_timer",
+   "module": "sr_timer",
+   "flops": 0,
+   "cells": 55
+  },
+  {
+   "path": "u_timer.u_regs",
+   "module": "sr_timer_regs",
+   "flops": 309,
+   "cells": 404
+  },
+  {
+   "path": "u_uart",
+   "module": "sr_uart",
+   "flops": 92,
+   "cells": 462
+  },
+  {
+   "path": "u_uart.u_regs",
+   "module": "sr_uart_regs",
+   "flops": 92,
+   "cells": 276
+  },
+  {
+   "path": "u_uart.u_rx_fifo",
+   "module": "sr_uart_fifo",
+   "flops": 10,
+   "cells": 35
+  },
+  {
+   "path": "u_uart.u_tx_fifo",
+   "module": "sr_uart_fifo",
+   "flops": 10,
+   "cells": 35
+  },
+  {
+   "path": "u_wb2apb",
+   "module": "sr_wb2apb",
+   "flops": 34,
+   "cells": 35
+  },
+  {
+   "path": "u_wbs",
+   "module": "sr_wbs",
+   "flops": 2,
+   "cells": 18
+  },
+  {
+   "path": "u_wbs.u_regs",
+   "module": "sr_wbs_regs",
+   "flops": 88,
+   "cells": 137
+  },
+  {
+   "path": "u_wdt",
+   "module": "sr_wdt",
+   "flops": 39,
+   "cells": 84
+  },
+  {
+   "path": "u_wdt.u_regs",
+   "module": "sr_wdt_regs",
+   "flops": 145,
+   "cells": 198
+  }
+ ],
+ "clocks": [
+  {
+   "net": "clk",
+   "edge": "pos",
+   "flops": 5233,
+   "top_port": true
+  },
+  {
+   "net": "tck",
+   "edge": "pos",
+   "flops": 135,
+   "top_port": true
+  },
+  {
+   "net": "tck",
+   "edge": "neg",
+   "flops": 2,
+   "top_port": true
+  }
+ ],
+ "resets": [
+  {
+   "net": "reset",
+   "kind": "sync",
+   "active": "high",
+   "flops": 472,
+   "top_port": true
+  },
+  {
+   "net": "sys_rst",
+   "kind": "sync",
+   "active": "high",
+   "flops": 2,
+   "top_port": false
+  },
+  {
+   "net": "rst_ahb2apb",
+   "kind": "sync",
+   "active": "high",
+   "flops": 70,
+   "top_port": false
+  },
+  {
+   "net": "rst_bootrom",
+   "kind": "sync",
+   "active": "high",
+   "flops": 10,
+   "top_port": false
+  },
+  {
+   "net": "rst_bus",
+   "kind": "sync",
+   "active": "high",
+   "flops": 54,
+   "top_port": false
+  },
+  {
+   "net": "rst_clint",
+   "kind": "sync",
+   "active": "high",
+   "flops": 245,
+   "top_port": false
+  },
+  {
+   "net": "rst_core",
+   "kind": "sync",
+   "active": "high",
+   "flops": 1276,
+   "top_port": false
+  },
+  {
+   "net": "reset",
+   "kind": "async",
+   "active": "high",
+   "flops": 137,
+   "top_port": true
+  },
+  {
+   "net": "rst_gpio",
+   "kind": "sync",
+   "active": "high",
+   "flops": 218,
+   "top_port": false
+  },
+  {
+   "net": "rst_i2c",
+   "kind": "sync",
+   "active": "high",
+   "flops": 159,
+   "top_port": false
+  },
+  {
+   "net": "rst_plic",
+   "kind": "sync",
+   "active": "high",
+   "flops": 212,
+   "top_port": false
+  },
+  {
+   "net": "rst_qspi",
+   "kind": "sync",
+   "active": "high",
+   "flops": 246,
+   "top_port": false
+  },
+  {
+   "net": "rst_spi",
+   "kind": "sync",
+   "active": "high",
+   "flops": 267,
+   "top_port": false
+  },
+  {
+   "net": "rst_timer",
+   "kind": "sync",
+   "active": "high",
+   "flops": 309,
+   "top_port": false
+  },
+  {
+   "net": "rst_uart",
+   "kind": "sync",
+   "active": "high",
+   "flops": 184,
+   "top_port": false
+  },
+  {
+   "net": "rst_wdt",
+   "kind": "sync",
+   "active": "high",
+   "flops": 178,
+   "top_port": false
+  }
+ ],
+ "derived_reset_flops": 30,
+ "memories": [
+  {
+   "inst": "u_dtcm_0",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_dtcm_1",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_dtcm_2",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_dtcm_3",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_dtcm_4",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_dtcm_5",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_dtcm_6",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_dtcm_7",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_itcm_0",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_itcm_1",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_itcm_2",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_itcm_3",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_itcm_4",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_itcm_5",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_itcm_6",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_itcm_7",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  }
+ ],
+ "inferred_memories": [
+  {
+   "path": "u_core.u_fetch.aq_q",
+   "width": 30,
+   "depth": 3,
+   "rd_ports": 3,
+   "wr_ports": 8
+  },
+  {
+   "path": "u_core.u_fetch.buf_data_q",
+   "width": 32,
+   "depth": 4,
+   "rd_ports": 5,
+   "wr_ports": 8
+  },
+  {
+   "path": "u_core.u_fetch.buf_err_q",
+   "width": 1,
+   "depth": 4,
+   "rd_ports": 5,
+   "wr_ports": 8
+  },
+  {
+   "path": "u_core.u_regfile.regs",
+   "width": 32,
+   "depth": 31,
+   "rd_ports": 2,
+   "wr_ports": 31
+  },
+  {
+   "path": "u_qspi.line",
+   "width": 128,
+   "depth": 4,
+   "rd_ports": 5,
+   "wr_ports": 1
+  },
+  {
+   "path": "u_qspi.tag",
+   "width": 20,
+   "depth": 4,
+   "rd_ports": 8,
+   "wr_ports": 5
+  },
+  {
+   "path": "u_spi.u_rx_fifo.mem",
+   "width": 32,
+   "depth": 8,
+   "rd_ports": 1,
+   "wr_ports": 1
+  },
+  {
+   "path": "u_spi.u_tx_fifo.mem",
+   "width": 32,
+   "depth": 8,
+   "rd_ports": 1,
+   "wr_ports": 1
+  },
+  {
+   "path": "u_timer.psc",
+   "width": 16,
+   "depth": 2,
+   "rd_ports": 4,
+   "wr_ports": 6
+  },
+  {
+   "path": "u_uart.u_rx_fifo.mem",
+   "width": 8,
+   "depth": 8,
+   "rd_ports": 1,
+   "wr_ports": 1
+  },
+  {
+   "path": "u_uart.u_tx_fifo.mem",
+   "width": 8,
+   "depth": 8,
+   "rd_ports": 1,
+   "wr_ports": 1
+  }
+ ],
+ "fsm_candidates": [
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_pkg.sv",
+   "line": 18,
+   "type": "alu_op_e",
+   "registers": [
+    "alu_op"
+   ],
+   "states": [
+    "ALU_ADD",
+    "ALU_SUB",
+    "ALU_SLL",
+    "ALU_SLT",
+    "ALU_SLTU",
+    "ALU_XOR",
+    "ALU_SRL",
+    "ALU_SRA",
+    "ALU_OR",
+    "ALU_AND",
+    "// Zba\n        ALU_SH1ADD",
+    "ALU_SH2ADD",
+    "ALU_SH3ADD",
+    "// Zbb\n        ALU_ANDN",
+    "ALU_ORN",
+    "ALU_XNOR",
+    "ALU_CLZ",
+    "ALU_CTZ",
+    "ALU_CPOP",
+    "ALU_MAX",
+    "ALU_MAXU",
+    "ALU_MIN",
+    "ALU_MINU",
+    "ALU_SEXTB",
+    "ALU_SEXTH",
+    "ALU_ZEXTH",
+    "ALU_ROL",
+    "ALU_ROR",
+    "ALU_ORCB",
+    "ALU_REV8"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_uart.sv",
+   "line": 170,
+   "type": "tx_state_t",
+   "registers": [
+    "tx_state"
+   ],
+   "states": [
+    "T_IDLE",
+    "// tx high",
+    "wait for a character\n        T_START",
+    "// start bit (0)\n        T_DATA",
+    "// data bits",
+    "LSB first\n        T_PAR",
+    "// parity bit\n        T_STOP      // 1 or 2 stop bits (1)"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_uart.sv",
+   "line": 251,
+   "type": "rx_state_t",
+   "registers": [
+    "rx_state"
+   ],
+   "states": [
+    "R_IDLE",
+    "// wait for a falling edge on rx\n        R_START",
+    "// confirm the start bit at mid-bit (tick 8)\n        R_DATA",
+    "// sample each data bit at its middle\n        R_PAR",
+    "// sample the parity bit\n        R_STOP      // sample the first stop bit",
+    "push the character"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_spi.sv",
+   "line": 112,
+   "type": "state_t",
+   "registers": [
+    "state"
+   ],
+   "states": [
+    "S_IDLE",
+    "// chip selects high",
+    "sck\n        S_SHIFT",
+    "// chip select low; an sck edge every half period\n        S_TRAIL",
+    "// half a period after the last edge; wait for the last miso bit\n        S_HOLD",
+    "// cs_hold: chip select kept low",
+    "waiting for the next frame\n        S_GAP       // chip select high for half a period"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_i2c.sv",
+   "line": 98,
+   "type": "state_t",
+   "registers": [
+    "state",
+    "nstate"
+   ],
+   "states": [
+    "S_IDLE",
+    "// no command (SCL held low while the bus is owned)\n        S_RS_A",
+    "// repeated start: SCL low",
+    "SDA released\n        S_ST_B",
+    "// start: SCL released (wait high)",
+    "SDA released\n        S_ST_C",
+    "// start: SCL high",
+    "SDA low\n        S_ST_D",
+    "// start: SCL low",
+    "SDA low\n        S_B_LOW",
+    "// bit:   SCL low",
+    "SDA\n        S_B_HI1",
+    "// bit:   SCL released (wait high); SDA sampled at the end\n        S_B_HI2",
+    "// bit:   SCL high\n        S_B_LOW2",
+    "// bit:   SCL low\n        S_SP_A",
+    "// stop:  SCL low",
+    "SDA low\n        S_SP_B",
+    "// stop:  SCL released (wait high)",
+    "SDA low\n        S_SP_C      // stop:  SCL high",
+    "SDA released"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_qspi.sv",
+   "line": 108,
+   "type": "state_e",
+   "registers": [
+    "state",
+    "n_state"
+   ],
+   "states": [
+    "S_IDLE",
+    "// no transfer (csn high",
+    "or low after a keep-CS manual byte)\n        S_CSH",
+    "// line read: csn high for one half period (it was left low)\n        S_CMD",
+    "// line read: command byte",
+    "io[0]\n        S_ADDR",
+    "// line read: 24-bit address",
+    "io[0] or io[3:0]\n        S_DUMMY",
+    "// line read: dummy cycles\n        S_DATA",
+    "// line read: 16 data bytes in\n        S_MAN",
+    "// manual byte: out on io[0]",
+    "in on io[1]\n        S_END",
+    "wait for the receive pipeline"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_div.sv",
+   "line": 29,
+   "type": "state_e",
+   "registers": [
+    "state_q"
+   ],
+   "states": [
+    "D_IDLE",
+    "D_ABS",
+    "D_PREP",
+    "D_RUN",
+    "D_DONE"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_mulseq.sv",
+   "line": 22,
+   "type": "state_e",
+   "registers": [
+    "state_q"
+   ],
+   "states": [
+    "M_IDLE",
+    "M_RUN",
+    "M_DONE"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_core.sv",
+   "line": 559,
+   "type": "mstate_e",
+   "registers": [
+    "mstate_q",
+    "mstate_n"
+   ],
+   "states": [
+    "S_FIRST",
+    "S_REQ",
+    "S_RSP",
+    "S_WR",
+    "S_WRSP",
+    "S_FAST"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_bus.sv",
+   "line": 144,
+   "type": "owner_e",
+   "registers": [
+    "owner_q"
+   ],
+   "states": [
+    "O_DATA",
+    "O_SBA",
+    "O_FETCH"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_ahb2apb.sv",
+   "line": 36,
+   "type": "state_e",
+   "registers": [
+    "state_q"
+   ],
+   "states": [
+    "B_IDLE",
+    "B_SETUP",
+    "B_ACCESS",
+    "B_ERR",
+    "B_DATA"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_dtm.sv",
+   "line": 37,
+   "type": "tap_e",
+   "registers": [
+    "tap_q",
+    "tap_n"
+   ],
+   "states": [
+    "T_RESET",
+    "T_IDLE",
+    "T_SEL_DR",
+    "T_CAP_DR",
+    "T_SHIFT_DR",
+    "T_EX1_DR",
+    "T_PAUSE_DR",
+    "T_EX2_DR",
+    "T_UPD_DR",
+    "T_SEL_IR",
+    "T_CAP_IR",
+    "T_SHIFT_IR",
+    "T_EX1_IR",
+    "T_PAUSE_IR",
+    "T_EX2_IR",
+    "T_UPD_IR"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_dm.sv",
+   "line": 72,
+   "type": "cstate_e",
+   "registers": [
+    "cstate_q"
+   ],
+   "states": [
+    "C_IDLE",
+    "C_REG",
+    "C_REGWAIT",
+    "C_EXEC",
+    "C_EXECWAIT"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_dm.sv",
+   "line": 78,
+   "type": "sbstate_e",
+   "registers": [
+    "sbstate_q"
+   ],
+   "states": [
+    "SB_IDLE",
+    "SB_REQ",
+    "SB_WAIT"
+   ]
+  },
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/rtl/sr_wb2apb.sv",
+   "line": 29,
+   "type": "state_e",
+   "registers": [
+    "state_q"
+   ],
+   "states": [
+    "W_IDLE",
+    "W_SETUP",
+    "W_ACCESS",
+    "W_ACK"
+   ]
+  }
+ ],
+ "interfaces": [],
+ "sdc": {
+  "clocks": [
+   {
+    "name": "clk_core",
+    "period_ns": 20.0,
+    "port": "clk"
+   },
+   {
+    "name": "clk_jtag",
+    "period_ns": 100.0,
+    "port": "tck"
+   }
+  ],
+  "generated": [],
+  "input_delay": [
+   {
+    "value": 8.0,
+    "clock": "clk_core"
+   },
+   {
+    "value": 40.0,
+    "clock": "clk_jtag"
+   }
+  ],
+  "output_delay": [
+   {
+    "value": 8.0,
+    "clock": "clk_core"
+   },
+   {
+    "value": 40.0,
+    "clock": "clk_jtag"
+   }
+  ],
+  "false_paths": 3,
+  "load": 0.033
+ },
+ "upf": {
+  "domains": [
+   {
+    "name": "PD_SRE1",
+    "elements": [
+     "."
+    ],
+    "include_scope": true,
+    "supply": {
+     "power": "VPWR",
+     "ground": "VGND"
+    }
+   }
+  ],
+  "supply_nets": [
+   "VPWR",
+   "VGND"
+  ],
+  "isolation": [],
+  "level_shifters": 0,
+  "switches": 0
+ },
+ "docs": {
+  "/Users/vmerugu/projects/CBflow_clone/inputs/opensky_risc/opensky_risc_top/P3/spec/core_if.md": "copied"
+ },
+ "stat": "/Users/vmerugu/projects/CBflow_clone/workarea/opensky_risc_top/reverse_blind/stat.txt"
+}

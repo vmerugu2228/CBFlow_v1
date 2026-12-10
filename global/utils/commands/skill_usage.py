@@ -6,8 +6,12 @@
 Default dir: ~/.claude/projects/<this repo's path, non-alphanumerics -> '-'>/ (the transcripts
 Claude Code writes for sessions in this repo). Each assistant response (counted
 once per message id) is attributed to the skill in use: from a Skill tool call,
-a typed /<skill> command, or a Bash call into .claude/skills/<name>/, until the
-next user prompt; everything else is "(no skill)".
+a typed /<skill> command, a Bash call into .claude/skills/<name>/, a call of
+the skill's MCP tools (mcp__cbflow-<skill>__*) or a delegation to the skill's
+agent (Agent subagent_type <skill>), until the next user prompt; everything
+else is "(no skill)". Skill agents' own transcripts (<session>/subagents/
+agent-*.jsonl, type from agent-*.meta.json) count as "<skill> [agent]" — the
+main-thread rows then show what the delegation costs the conversation.
 
 Per skill: episodes (prompt turns that used it), responses, input / cache-write /
 cache-read / output tokens, and a cost-weighted total in input-token units
@@ -28,6 +32,7 @@ SKILLS = {os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(R
 W = {'input': 1.0, 'cache_write': 1.25, 'cache_read': 0.1, 'output': 5.0}
 SKILL_PATH = re.compile(r'\.claude/skills/([A-Za-z0-9_-]+)/')
 CMD_NAME = re.compile(r'<command-name>/?([A-Za-z0-9_:-]+)</command-name>')
+MCP_TOOL = re.compile(r'^mcp__cbflow-([A-Za-z0-9_-]+?)__')
 
 
 def default_dir():
@@ -52,8 +57,9 @@ def text_of(d):
     return ' '.join(x.get('text', '') for x in c or [] if isinstance(x, dict))
 
 
-def scan(path, since, stats):
-    cur = None
+def scan(path, since, stats, fixed=None):
+    """fixed: attribute every response to this key (a skill agent's transcript)."""
+    cur = fixed
     seen = set()
     episode = set()
     for ln in open(path, errors='replace'):
@@ -63,7 +69,7 @@ def scan(path, since, stats):
             continue
         if since and (d.get('timestamp') or '')[:10] < since:
             continue
-        if is_prompt(d):
+        if is_prompt(d) and not fixed:
             cur = None
             m = CMD_NAME.search(text_of(d))
             if m and m.group(1).split(':')[-1] in SKILLS:
@@ -79,7 +85,15 @@ def scan(path, since, stats):
                 s = str((c.get('input') or {}).get('skill', '')).split(':')[-1]
                 if s:
                     cur = s
-            elif c.get('name') == 'Bash':
+            elif MCP_TOOL.match(c.get('name') or '') and not fixed:
+                s = MCP_TOOL.match(c['name']).group(1)
+                if s in SKILLS:
+                    cur = s
+            elif c.get('name') == 'Agent' and not fixed:
+                s = str((c.get('input') or {}).get('subagent_type', ''))
+                if s in SKILLS:
+                    cur = s
+            elif c.get('name') == 'Bash' and not fixed:
                 mm = SKILL_PATH.search(str((c.get('input') or {}).get('command', '')))
                 if mm and mm.group(1) in SKILLS:
                     cur = mm.group(1)
@@ -114,6 +128,13 @@ def main():
     stats = collections.defaultdict(lambda: collections.Counter())
     for f in files:
         scan(f, a.since, stats)
+        # the session's subagents: a skill agent's whole transcript is its own row
+        for sf in sorted(glob.glob(os.path.join(f[:-len('.jsonl')], 'subagents', 'agent-*.jsonl'))):
+            try:
+                typ = json.load(open(sf[:-len('.jsonl')] + '.meta.json')).get('agentType', '')
+            except (OSError, ValueError):
+                typ = ''
+            scan(sf, a.since, stats, fixed=f'{typ} [agent]' if typ in SKILLS else '(other agents)')
     rows = []
     for k, s in stats.items():
         wt = sum(s[x] * W[x] for x in W)

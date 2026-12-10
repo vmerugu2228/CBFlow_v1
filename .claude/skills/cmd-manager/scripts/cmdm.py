@@ -222,18 +222,24 @@ def audit_one(disc, flow, tool, vendor, version, cfg):
     return res
 
 
-def cmd_audit(a):
+def audit_rows(discs=None, flow=None, tool=None):
+    """[audit_one row] per flow x tool, filtered."""
     dmap = registry_disc()
     rows = []
-    for flow, disc in sorted(dmap.items()):
-        if a.disc and disc not in a.disc:
+    for fl, disc in sorted(dmap.items()):
+        if discs and disc not in discs:
             continue
-        if a.flow and flow != a.flow:
+        if flow and fl != flow:
             continue
-        for tool, vendor, version, cfg in flow_tools(disc, flow):
-            if a.tool and tool != a.tool:
+        for t, vendor, version, cfg in flow_tools(disc, fl):
+            if tool and t != tool:
                 continue
-            rows.append(audit_one(disc, flow, tool, vendor, version, cfg))
+            rows.append(audit_one(disc, fl, t, vendor, version, cfg))
+    return rows
+
+
+def cmd_audit(a):
+    rows = audit_rows(a.disc, a.flow, a.tool)
     bad = 0
     for r in rows:
         n = len(r['missing_handler']) + len(r['missing_cmd'])
@@ -253,15 +259,23 @@ def cmd_audit(a):
     return 1 if bad else 0
 
 
-def find_tool(flow, tool):
+def tool_of(flow, tool):
+    """(disc, vendor, version, overlay) of a flow's tool; ValueError when unknown."""
     disc = registry_disc().get(flow)
     if not disc:
-        die(f'{flow}: no flow(discipline,{flow}) in flow_registry.tcl')
+        raise ValueError(f'{flow}: no flow(discipline,{flow}) in flow_registry.tcl')
     for t, vendor, version, cfg in flow_tools(disc, flow):
         if t == tool:
             return disc, vendor, version, cfg
-    die(f'{flow}: no node_configs/{flow}_{tool}_config.tcl (tools: '
-        f'{", ".join(t for t, *_ in flow_tools(disc, flow)) or "none"})')
+    raise ValueError(f'{flow}: no node_configs/{flow}_{tool}_config.tcl (tools: '
+                     f'{", ".join(t for t, *_ in flow_tools(disc, flow)) or "none"})')
+
+
+def find_tool(flow, tool):
+    try:
+        return tool_of(flow, tool)
+    except ValueError as e:
+        die(str(e))
 
 
 def cmd_list(a):
@@ -326,33 +340,48 @@ exit
 '''
 
 
-def cmd_new(a):
-    disc, vendor, version, cfg = find_tool(a.flow, a.tool)
-    d = cmd_dir(disc, a.flow, vendor, a.tool, version)
-    h_new = os.path.join(d, f'{a.stage}_subnode_handler.tcl')
-    c_new = os.path.join(d, f'{a.stage}_{a.tool}.tcl')
+def plan_new(flow, tool, stage, from_stage=None):
+    """{'dir', 'files': {path: text}, 'notes'} of a new handler + command file; ValueError(msg, notes)."""
+    disc, vendor, version, cfg = tool_of(flow, tool)
+    d = cmd_dir(disc, flow, vendor, tool, version)
+    h_new = os.path.join(d, f'{stage}_subnode_handler.tcl')
+    c_new = os.path.join(d, f'{stage}_{tool}.tcl')
     if os.path.exists(h_new) or os.path.exists(c_new):
-        die(f'{a.stage} exists in {os.path.relpath(d, ROOT)} — edit it instead')
+        raise ValueError(f'{stage} exists in {os.path.relpath(d, ROOT)} — edit it instead', [])
     sibs = sorted(os.path.basename(f)[:-len('_subnode_handler.tcl')]
                   for f in glob.glob(os.path.join(d, '*_subnode_handler.tcl')) if 'inputs' not in f)
-    src = a.from_stage or (sibs[0] if sibs else None)
-    if a.stage not in node_types(disc, a.flow, cfg).values():
-        print(f'NOTE  {a.stage} is not a node type of {a.flow}/{a.tool} yet — add the stage to the node config '
-              f'(node_types,<stage>1 "{a.stage}") or the engine never runs it (config-manager skill)')
+    src = from_stage or (sibs[0] if sibs else None)
+    notes = []
+    if stage not in node_types(disc, flow, cfg).values():
+        notes.append(f'NOTE  {stage} is not a node type of {flow}/{tool} yet — add the stage to the node config '
+                     f'(node_types,<stage>1 "{stage}") or the engine never runs it (config-manager skill)')
     files = {}
     if src:
         h_src = os.path.join(d, f'{src}_subnode_handler.tcl')
         if not os.path.exists(h_src):
-            die(f'--from {src}: no {os.path.relpath(h_src, ROOT)}')
-        files[h_new] = re.sub(rf'\b{re.escape(src)}\b', a.stage, open(h_src).read())
-        c_src = os.path.join(d, f'{src}_{a.tool}.tcl')
+            raise ValueError(f'--from {src}: no {os.path.relpath(h_src, ROOT)}', notes)
+        files[h_new] = re.sub(rf'\b{re.escape(src)}\b', stage, open(h_src).read())
+        c_src = os.path.join(d, f'{src}_{tool}.tcl')
         extra = ''
         if os.path.exists(c_src):
             extra = ''.join(l for l in open(c_src) if re.match(r'source .*_utils\.tcl"?\s*$', l) and 'utils.tcl"' not in l)
-        files[c_new] = CMD_SKELETON.format(flow=a.flow, vendor=vendor, tool=a.tool, stage=a.stage,
-                                           src=f'{src}_{a.tool}.tcl', extra_src=extra)
+        files[c_new] = CMD_SKELETON.format(flow=flow, vendor=vendor, tool=tool, stage=stage,
+                                           src=f'{src}_{tool}.tcl', extra_src=extra)
     else:
-        die(f'no sibling handler in {os.path.relpath(d, ROOT)} to derive from — pass --from or create the tool dir first')
+        raise ValueError(f'no sibling handler in {os.path.relpath(d, ROOT)} to derive from — pass --from or create the tool dir first', notes)
+    return {'dir': d, 'files': files, 'notes': notes, 'from': src}
+
+
+def cmd_new(a):
+    try:
+        p = plan_new(a.flow, a.tool, a.stage, a.from_stage)
+    except ValueError as e:
+        for n in (e.args[1] if len(e.args) > 1 else []):
+            print(n)
+        die(e.args[0])
+    for n in p['notes']:
+        print(n)
+    d, files = p['dir'], p['files']
     for f, t in files.items():
         print(f'{"write" if a.apply else "would write"} {os.path.relpath(f, ROOT)} ({len(t.splitlines())} lines)')
     if not a.apply:
@@ -367,23 +396,33 @@ def cmd_new(a):
         if f.endswith('_subnode_handler.tcl'):
             os.chmod(f, 0o755)
     for f in files:
-        for p in lint_file(f):
-            print(f'  lint {os.path.basename(f)}: {p}')
+        for p_ in lint_file(f):
+            print(f'  lint {os.path.basename(f)}: {p_}')
     return 0
 
 
-def cmd_retire(a):
-    disc, vendor, version, cfg = find_tool(a.flow, a.tool)
-    d = cmd_dir(disc, a.flow, vendor, a.tool, version)
-    files = [f for f in (os.path.join(d, f'{a.stage}_subnode_handler.tcl'), os.path.join(d, f'{a.stage}_{a.tool}.tcl'))
+def plan_retire(flow, tool, stage, force=False):
+    """{'files', 'dst', 'users'} of retiring a node type's handler + command file; ValueError."""
+    disc, vendor, version, cfg = tool_of(flow, tool)
+    d = cmd_dir(disc, flow, vendor, tool, version)
+    files = [f for f in (os.path.join(d, f'{stage}_subnode_handler.tcl'), os.path.join(d, f'{stage}_{tool}.tcl'))
              if os.path.exists(f)]
     if not files:
-        die(f'no {a.stage} files in {os.path.relpath(d, ROOT)}')
-    users = [s for s, nt in node_types(disc, a.flow, cfg).items() if nt == a.stage]
-    if users and not a.force:
-        die(f'{a.stage} is still used by stage(s) {", ".join(users)} of {a.flow}/{a.tool} — remove them from the '
-            f'node config first, or --force')
+        raise ValueError(f'no {stage} files in {os.path.relpath(d, ROOT)}')
+    users = [s_ for s_, nt in node_types(disc, flow, cfg).items() if nt == stage]
+    if users and not force:
+        raise ValueError(f'{stage} is still used by stage(s) {", ".join(users)} of {flow}/{tool} — remove them from the '
+                         f'node config first, or --force')
     dst = os.path.join(d, '.retired', datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))
+    return {'files': files, 'dst': dst, 'users': users}
+
+
+def cmd_retire(a):
+    try:
+        p = plan_retire(a.flow, a.tool, a.stage, a.force)
+    except ValueError as e:
+        die(str(e))
+    files, dst = p['files'], p['dst']
     for f in files:
         print(f'{"move" if a.apply else "would move"} {os.path.relpath(f, ROOT)} -> {os.path.relpath(dst, ROOT)}/')
     if not a.apply:

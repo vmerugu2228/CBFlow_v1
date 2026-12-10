@@ -93,16 +93,22 @@ def live(e, today):
     return e.get('expires', '9999') >= today
 
 
-def cmd_lookup(a):
-    tech, block, _ = context(a)
-    q = parse_sig(a.sig)
+def lookup(tech, block, q, all_=False):
+    """Store entries matching signature q (glob values), this block's first, newest first."""
     today = datetime.date.today().isoformat()
     hits = []
     for e in entries(tech):
         s = e.get('signature', {})
-        if all(k in s and fnmatch.fnmatch(str(s[k]), v) for k, v in q.items()) and (a.all or live(e, today)):
+        if all(k in s and fnmatch.fnmatch(str(s[k]), v) for k, v in q.items()) and (all_ or live(e, today)):
             hits.append(e)
     hits.sort(key=lambda e: (e.get('block') != block, e.get('date', '') and -int(e['date'].replace('-', ''))))
+    return hits
+
+
+def cmd_lookup(a):
+    tech, block, _ = context(a)
+    q = parse_sig(a.sig)
+    hits = lookup(tech, block, q, a.all)
     if not hits:
         print(f'no learned fix for {q} ({tech}) — explore as usual, record the outcome')
         return 0

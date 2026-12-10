@@ -1,0 +1,26 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P0         ║
+  ║  Design:   ctrl_subsys          Flow:   SYNTH      ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (SYNTH)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete SYNTH Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+RACE DB sessions at 8/10 (80% threshold). Consider: cbflow manage list --path <race_area>
+[INFO] RACE: 18 jobs, 6 stages
+[INFO] Run completed: target=all result=PASS

@@ -1,0 +1,233 @@
+{
+ "candidate": "A",
+ "buses": {
+  "b0": {
+   "arr": 4.498,
+   "delay": 0.4981,
+   "n": 0,
+   "ok_slew": true,
+   "req": 17.616,
+   "slack": 13.118,
+   "view": "func_ss_1p60v_rc_max_m40c",
+   "length_um": 18.3,
+   "l_max_um": 4623.0,
+   "verdict": "ok"
+  },
+  "b1": {
+   "arr": 5.2,
+   "delay": 5.2005,
+   "n": 0,
+   "ok_slew": true,
+   "req": 12.354,
+   "slack": 7.154,
+   "view": "func_ss_1p60v_rc_max_100c",
+   "length_um": 10.4,
+   "l_max_um": 3481.3,
+   "verdict": "ok"
+  },
+  "b2": {
+   "arr": 6.668,
+   "delay": 1.4672,
+   "n": 0,
+   "ok_slew": true,
+   "req": 15.5,
+   "slack": 8.832,
+   "view": "func_ss_1p60v_rc_max_100c",
+   "length_um": 18.3,
+   "l_max_um": 4308.4,
+   "verdict": "ok"
+  },
+  "b3": {
+   "arr": 5.23,
+   "delay": 0.7321,
+   "n": 0,
+   "ok_slew": true,
+   "req": 19.096,
+   "slack": 13.866,
+   "view": "func_ss_1p60v_rc_max_m40c",
+   "length_um": 10.4,
+   "l_max_um": 4879.8,
+   "verdict": "ok"
+  },
+  "b4": {
+   "arr": 4.309,
+   "delay": 0.3086,
+   "n": 0,
+   "ok_slew": true,
+   "req": 13.561,
+   "slack": 9.252,
+   "view": "func_ss_1p60v_rc_max_m40c",
+   "length_um": 18.3,
+   "l_max_um": 3338.8,
+   "verdict": "ok"
+  },
+  "b5": {
+   "arr": 4.804,
+   "delay": 0.4955,
+   "n": 0,
+   "ok_slew": true,
+   "req": 14.802,
+   "slack": 9.998,
+   "view": "func_ss_1p60v_rc_max_m40c",
+   "length_um": 10.4,
+   "l_max_um": 3595.7,
+   "verdict": "ok"
+  },
+  "b6": {
+   "arr": 4.281,
+   "delay": 0.2809,
+   "n": 0,
+   "ok_slew": true,
+   "req": 14.991,
+   "slack": 10.71,
+   "view": "func_ss_1p60v_rc_max_m40c",
+   "length_um": 18.3,
+   "l_max_um": 3850.7,
+   "verdict": "ok"
+  },
+  "b7": {
+   "arr": 4.321,
+   "delay": 0.3213,
+   "n": 0,
+   "ok_slew": true,
+   "req": 14.985,
+   "slack": 10.664,
+   "view": "func_ss_1p60v_rc_max_m40c",
+   "length_um": 18.3,
+   "l_max_um": 3830.1,
+   "verdict": "ok"
+  },
+  "b12": {
+   "arr": 4.485,
+   "delay": 0.4849,
+   "n": 0,
+   "ok_slew": true,
+   "view": "func_ss_1p60v_rc_max_100c",
+   "length_um": 18.3,
+   "verdict": "untimed",
+   "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+  },
+  "b13": {
+   "arr": 4.249,
+   "delay": 0.249,
+   "n": 0,
+   "ok_slew": true,
+   "view": "func_ss_1p60v_rc_max_100c",
+   "length_um": 18.3,
+   "verdict": "untimed",
+   "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+  },
+  "b15": {
+   "arr": 4.485,
+   "delay": 0.4849,
+   "n": 0,
+   "ok_slew": true,
+   "view": "func_ss_1p60v_rc_max_100c",
+   "length_um": 18.3,
+   "verdict": "untimed",
+   "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+  },
+  "b16": {
+   "arr": 4.249,
+   "delay": 0.249,
+   "n": 0,
+   "ok_slew": true,
+   "view": "func_ss_1p60v_rc_max_100c",
+   "length_um": 18.3,
+   "verdict": "untimed",
+   "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+  },
+  "b17": {
+   "arr": 2.868,
+   "delay": 2.8683,
+   "n": 0,
+   "ok_slew": true,
+   "req": 15.5,
+   "slack": 12.632,
+   "view": "func_ss_1p60v_rc_max_100c",
+   "length_um": 18.3,
+   "l_max_um": 6112.2,
+   "verdict": "ok"
+  },
+  "b18": {
+   "arr": 2.201,
+   "delay": 2.2006,
+   "n": 0,
+   "ok_slew": true,
+   "req": 15.5,
+   "slack": 13.299,
+   "view": "func_ss_1p60v_rc_max_100c",
+   "length_um": 18.3,
+   "l_max_um": 6415.4,
+   "verdict": "ok"
+  },
+  "b19": {
+   "arr": 2.833,
+   "delay": 2.8325,
+   "n": 0,
+   "ok_slew": true,
+   "req": 15.5,
+   "slack": 12.667,
+   "view": "func_ss_1p60v_rc_max_100c",
+   "length_um": 18.3,
+   "l_max_um": 6133.9,
+   "verdict": "ok"
+  },
+  "b20": {
+   "arr": 5.531,
+   "delay": 1.2221,
+   "n": 0,
+   "ok_slew": true,
+   "req": 17.704,
+   "slack": 12.173,
+   "view": "func_ss_1p60v_rc_max_m40c",
+   "length_um": 10.4,
+   "l_max_um": 4347.6,
+   "verdict": "ok"
+  },
+  "b21": {
+   "arr": 4.748,
+   "delay": 0.4265,
+   "n": 0,
+   "ok_slew": true,
+   "req": 17.685,
+   "slack": 12.937,
+   "view": "func_ss_1p60v_rc_max_m40c",
+   "length_um": 10.4,
+   "l_max_um": 4612.4,
+   "verdict": "ok"
+  },
+  "b22": {
+   "arr": 2.776,
+   "delay": 2.7764,
+   "n": 1,
+   "ok_slew": false,
+   "req": 14.754,
+   "slack": 11.978,
+   "view": "func_ss_1p60v_rc_max_m40c",
+   "length_um": 10.4,
+   "l_max_um": 4260.6,
+   "verdict": "ok (slew limit hit: more repeaters)"
+  },
+  "b9": {
+   "arr": null,
+   "delay": null,
+   "n": null,
+   "ok_slew": true,
+   "view": null,
+   "length_um": 18.3,
+   "verdict": "untimed",
+   "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+  },
+  "b10": {
+   "arr": null,
+   "delay": null,
+   "n": null,
+   "ok_slew": true,
+   "view": null,
+   "length_um": 18.3,
+   "verdict": "untimed",
+   "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+  }
+ }
+}

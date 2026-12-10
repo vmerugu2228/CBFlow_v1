@@ -1,0 +1,2 @@
+
+8. Executing FSM_INFO pass (dumping all available information on FSM cells).

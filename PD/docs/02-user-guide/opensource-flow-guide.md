@@ -399,7 +399,7 @@ PNR reads the floorplan from the FP release:
 | `sta(oss,drv,max_fanout)` | `10` | DRV fanout limit |
 | `sta(oss,dont_use,tech_key)` | `dont_use_pnr` | Patterns checked against placed cells |
 | `sta(oss,dont_touch,instances)` | `{}` | Each pattern must match ≥1 instance, else MISSING |
-| `sta(oss,path_groups)` | R2R / I2R / R2O / I2O | registers/inputs → registers/outputs |
+| `sta(oss,path_groups)` / `pnr(oss,path_groups)` | R2R I2R R2O I2O CG MEM_IN MEM_OUT | exclusive groups; tokens regs / inputs / outputs / mems (memory macros) / icgs (clock gates) / any; per-group reports + `<prefix>_path_groups.rpt`, `sta_summary.rpt` by group |
 | `sta(oss,path_groups,report_paths)` | `10` | |
 
 Per-scenario reports (`work/STA/timing1/.../reports/`):
@@ -424,7 +424,7 @@ The `STA_SIGNOFF` checklist (`global/config/exit/v1.0.0/STA_SIGNOFF_config.tcl`)
 | STA_0014 | Driven nets without SPEF parasitics (worst scenario; load-less nets excluded) |
 | STA_0015 | Partially annotated nets |
 
-PNR uses the same path groups: `pnr(oss,path_groups)` gives R2R/I2R/R2O/I2O WNS/TNS/NVP per corner per stage, which SmartGrid shows as stage × corner tables.
+PNR uses the same path groups: `pnr(oss,path_groups)` gives R2R/I2R/R2O/I2O/CG/MEM_IN/MEM_OUT WNS/TNS/NVP per corner per stage, which SmartGrid shows as stage × corner tables.
 
 ---
 

@@ -95,7 +95,7 @@ def tcl_sets(path):
 def run_tcl(script):
     p = subprocess.run(['tclsh'], input=script, capture_output=True, text=True)
     if p.returncode != 0:
-        sys.exit(f'mmmc_inventory: tclsh failed:\n{p.stderr.strip()}')
+        raise ValueError(f'mmmc_inventory: tclsh failed:\n{p.stderr.strip()}')
     return [ln.split('\t') for ln in p.stdout.splitlines() if '\t' in ln]
 
 
@@ -152,21 +152,15 @@ def run_overrides(run_dir):
     return out
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--project', required=True)
-    ap.add_argument('--design', help='block — enables the child-block lib / SPEF checks')
-    ap.add_argument('--run', help='a run dir: its lib tag and scenario overrides')
-    ap.add_argument('--lib-tag', help='library tag (default: run user_config, else PD overlay)')
-    ap.add_argument('-o', '--output')
-    a = ap.parse_args()
-
+def inventory(project, design=None, run=None, lib_tag=None):
+    """The inventory document (see the module doc); ValueError on a missing config / tclsh failure."""
+    a = argparse.Namespace(project=project, design=design, run=run, lib_tag=lib_tag)
     pdir = os.path.join(ROOT, 'global', 'config', 'project', a.project, 'v1.0.0')
     proj_cfg = os.path.join(pdir, f'{a.project}_config.tcl')
     pd_cfg = os.path.join(ROOT, 'PD', 'config', 'project', a.project, 'v1.0.0', f'{a.project}_pd_config.tcl')
     mmmc_cfg = os.path.join(pdir, 'mmmc_config.tcl')
     if not os.path.isfile(mmmc_cfg):
-        sys.exit(f'mmmc_inventory: {mmmc_cfg} not found')
+        raise ValueError(f'mmmc_inventory: {mmmc_cfg} not found')
     proj, pd = tcl_sets(proj_cfg), tcl_sets(pd_cfg)
     uc = tcl_sets(os.path.join(a.run, 'setup', 'user_config.tcl')) if a.run else {}
     design = a.design or uc.get('flow(design_name)')
@@ -315,6 +309,21 @@ def main():
             for v in o['views']:
                 if o['role'] in ('setup', 'hold') and v not in views:
                     add('ERROR', 'override_view', f'{o["file"]}: {v} is not an analysis view')
+    return doc
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--project', required=True)
+    ap.add_argument('--design', help='block — enables the child-block lib / SPEF checks')
+    ap.add_argument('--run', help='a run dir: its lib tag and scenario overrides')
+    ap.add_argument('--lib-tag', help='library tag (default: run user_config, else PD overlay)')
+    ap.add_argument('-o', '--output')
+    a = ap.parse_args()
+    try:
+        doc = inventory(a.project, a.design, a.run, a.lib_tag)
+    except ValueError as e:
+        sys.exit(str(e))
 
     out = json.dumps(doc, indent=1)
     if a.output:

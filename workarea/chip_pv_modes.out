@@ -1,0 +1,7 @@
+[10:37:05] opensky_chip PV: start (P1, input PRO_EXIT)
+[12:07:23] opensky_chip PV: run done, verdict FAIL -> release opensky_chip/PV/PRO_EXIT_HIER
+opensky_chip P1_run_PV_opensky_chip_p1_pvhier: [INFO]   Published: http://127.0.0.1:25890/published/98
+[12:07:24] opensky_chip signoff done
+[12:07:24] opensky_chip PV: start (P1, input PRO_EXIT)
+[00:03:08] opensky_chip PV: RUN FAILED — see opensky_chip/pv_signoff.log
+[00:03:08] opensky_chip signoff done

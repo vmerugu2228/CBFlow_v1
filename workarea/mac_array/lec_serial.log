@@ -1,0 +1,38 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P1         ║
+  ║  Design:   mac_array            Flow:   LEC        ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (LEC)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete LEC Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+RACE DB session limit reached (11/10)! Run 'cbflow manage delete-db' to free sessions.
+[INFO] RACE: 12 jobs, 4 stages
+
+SIGTERM received — killing running jobs and stopping...
+  [compare1/run] FAILED (exit=-15)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P1_run_LEC_mac_array_p1_b1/work/LEC/compare1/run/compare1_run.log
+  Process exited with code -15 (no ERROR lines found)
+  
+  Log tail:
+  INFO: compare run...
+  INFO: Wrapper: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P1_run_LEC_mac_array_p1_b1/work/LEC/compare1/run/launch_compare.csh
+FAILED: compare1_run (exit=-15)
+
+Interrupted. Completed 3/12 jobs.
+[INFO] Run completed: target=all result=FAIL

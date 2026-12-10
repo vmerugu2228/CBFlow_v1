@@ -45,9 +45,12 @@ TOOL = {'SYNTH': 'yosys', 'FP': 'openroad', 'PNR': 'openroad', 'STA': 'opensta',
 ICON = {'done': '✓', 'running': '⟳', 'failed': '✗', 'blocked': '⊘', 'pending': '·', 'skipped': '–'}
 
 
+class R2GError(ValueError):
+    """a plan / config error (the CLI prints ERROR: <msg> and exits 1)"""
+
+
 def die(msg):
-    print(f'ERROR: {msg}', file=sys.stderr)
-    sys.exit(1)
+    raise R2GError(msg)
 
 
 def tcl(script):
@@ -200,7 +203,9 @@ def tag_kind(c, tag):
     return None, ''
 
 
-def cmd_plan(a):
+def make_plan(a):
+    """write <plan dir>/plan.json + the user configs (ucs/); return the plan with its
+    levels, NOTEs and PROBLEMs (R2GError on a config error)"""
     c = project_cfg(a.project)
     c['project'] = a.project
     if a.phase not in c['phases']:
@@ -316,18 +321,26 @@ def cmd_plan(a):
                 problems.append(f'{b}: exit {fam} is LOCKED by {lk[2]} ({lk[3]}): {lk[4]} — unlock or leave {b} out')
     with open(os.path.join(out, 'plan.json'), 'w') as fh:
         json.dump(plan, fh, indent=1)
-    print(f'rtl2gds plan {pid}: {a.project} {a.phase} -> {a.exit} (PNR releases {pnr_exit}); '
-          f'{len(blocks)} block(s), {len(steps)} steps; signoff {" ".join(signoff)}')
-    for L in levels:
-        bl = sorted(b for b in blocks if lvl[b] == L)
-        print(f'  level {L}: {", ".join(bl)}   library tag {tag_of_level[L]}'
-              + ('' if L == levels[0] else ' (new: previous + level-below releases)'))
-    print(f'  plan dir: {out}')
-    for n in notes:
+    return {'plan': plan, 'n_blocks': len(blocks),
+            'levels': [{'level': L, 'blocks': sorted(b for b in blocks if lvl[b] == L), 'lib_tag': tag_of_level[L],
+                        'new_tag': L != levels[0]} for L in levels],
+            'notes': notes, 'problems': problems}
+
+
+def cmd_plan(a):
+    r = make_plan(a)
+    plan = r['plan']
+    print(f'rtl2gds plan {plan["id"]}: {plan["project"]} {plan["phase"]} -> {plan["exit"]} (PNR releases {plan["pnr_exit"]}); '
+          f'{r["n_blocks"]} block(s), {len(plan["steps"])} steps; signoff {" ".join(plan["signoff"])}')
+    for lv in r['levels']:
+        print(f'  level {lv["level"]}: {", ".join(lv["blocks"])}   library tag {lv["lib_tag"]}'
+              + (' (new: previous + level-below releases)' if lv['new_tag'] else ''))
+    print(f'  plan dir: {plan["dir"]}')
+    for n in r['notes']:
         print(f'NOTE  {n}')
-    for p_ in problems:
+    for p_ in r['problems']:
         print(f'PROBLEM  {p_}')
-    return 1 if problems else 0
+    return 1 if r['problems'] else 0
 
 
 # ── run ─────────────────────────────────────────────────────────────────────
@@ -587,24 +600,22 @@ def cmd_run(a):
 
 
 # ── board ───────────────────────────────────────────────────────────────────
-def cmd_board(a):
-    pdir = os.path.abspath(a.plan)
+def board_data(pdir, n_events=6):
+    """the live grid as data: header, columns, one row of cell texts per block,
+    counts, failed steps with their message, the last events"""
     plan = json.load(open(os.path.join(pdir, 'plan.json')))
     sp = os.path.join(pdir, 'state.json')
     state = json.load(open(sp)) if os.path.exists(sp) else {}
     cols = ['SYNTH', 'FP', 'PNR'] + plan['signoff'] + ['MTO', 'CKL', 'LOCK', 'LIB']
     cols = [c for c in cols if any(s.endswith(':' + c) for s in plan['steps'])]
     now = time.time()
-    print(f'rtl2gds {plan["id"]} — {plan["project"]} {plan["phase"]} -> {plan["exit"]} '
-          f'(PNR releases {plan["pnr_exit"]})   {time.strftime("%H:%M:%S")}')
-    w = max(max(len(b) for b in plan['blocks']), 5) + 2
-    print(f'{"block":{w}s}{"lvl":4s}' + ''.join(f'{c:^12s}' for c in cols))
+    rows = []
     for b in sorted(plan['blocks'], key=lambda x: (plan['blocks'][x], x)):
-        row = f'{b:{w}s}{plan["blocks"][b]:<4d}'
+        cells = {}
         for c in cols:
             sid = f'{b}:{c}'
             if sid not in plan['steps']:
-                row += f'{"":^12s}'
+                cells[c] = ''
                 continue
             s = state.get(sid, {'status': 'pending'})
             cell = ICON[s['status']]
@@ -614,19 +625,34 @@ def cmd_board(a):
                 cell += f' {s["verdict"][:5]}'
             elif c == 'CKL' and s.get('verdict'):
                 cell += f' {s["verdict"][:7]}'
-            row += f'{cell:^12s}'
-        print(row)
-    tot = len(plan['steps'])
+            cells[c] = cell
+        rows.append({'block': b, 'level': plan['blocks'][b], 'cells': cells})
     n = {k: sum(1 for s in plan['steps'] if state.get(s, {}).get('status', 'pending') == k) for k in ICON}
-    print(f'\n{n["done"]}/{tot} done, {n["running"]} running, {n["failed"]} failed, {n["blocked"]} blocked, '
-          f'{n["pending"]} pending   (✓ done ⟳ running ✗ failed ⊘ blocked · pending)')
-    for sid, s in state.items():
-        if s.get('status') == 'failed':
-            print(f'  ✗ {sid}: {s.get("msg", "")}')
     ev = os.path.join(pdir, 'events.txt')
-    if os.path.exists(ev):
+    events = open(ev).read().splitlines() if os.path.exists(ev) else None
+    return {'plan': plan, 'state': state, 'time': time.strftime("%H:%M:%S"), 'cols': cols, 'rows': rows,
+            'total': len(plan['steps']), 'counts': n,
+            'failed': [(sid, s.get('msg', '')) for sid, s in state.items() if s.get('status') == 'failed'],
+            'events': None if events is None else events[-n_events:], 'n_events_total': len(events or [])}
+
+
+def cmd_board(a):
+    d = board_data(os.path.abspath(a.plan))
+    plan = d['plan']
+    print(f'rtl2gds {plan["id"]} — {plan["project"]} {plan["phase"]} -> {plan["exit"]} '
+          f'(PNR releases {plan["pnr_exit"]})   {d["time"]}')
+    w = max(max(len(b) for b in plan['blocks']), 5) + 2
+    print(f'{"block":{w}s}{"lvl":4s}' + ''.join(f'{c:^12s}' for c in d['cols']))
+    for r in d['rows']:
+        print(f'{r["block"]:{w}s}{r["level"]:<4d}' + ''.join(f'{r["cells"][c]:^12s}' for c in d['cols']))
+    n = d['counts']
+    print(f'\n{n["done"]}/{d["total"]} done, {n["running"]} running, {n["failed"]} failed, {n["blocked"]} blocked, '
+          f'{n["pending"]} pending   (✓ done ⟳ running ✗ failed ⊘ blocked · pending)')
+    for sid, msg in d['failed']:
+        print(f'  ✗ {sid}: {msg}')
+    if d['events'] is not None:
         print('\nlast events:')
-        for l in open(ev).read().splitlines()[-6:]:
+        for l in d['events']:
             print('  ' + l)
     return 0
 
@@ -658,7 +684,11 @@ def main():
     p = sub.add_parser('board')
     p.add_argument('--plan', required=True)
     a = ap.parse_args()
-    return {'plan': cmd_plan, 'run': cmd_run, 'board': cmd_board}[a.cmd](a)
+    try:
+        return {'plan': cmd_plan, 'run': cmd_run, 'board': cmd_board}[a.cmd](a)
+    except R2GError as e:
+        print(f'ERROR: {e}', file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':

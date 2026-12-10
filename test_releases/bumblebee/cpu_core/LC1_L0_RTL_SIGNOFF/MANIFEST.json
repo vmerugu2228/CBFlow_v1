@@ -1,0 +1,11 @@
+{
+  "flow": "RTL_LINT",
+  "design": "cpu_core",
+  "release_tag": "L0_RTL_SIGNOFF",
+  "release_phase": "LC1",
+  "signoff_status": {
+    "upstream_tags": [],
+    "source_sha": "",
+    "violation_counts": {"fatal": 0, "error": 0, "warn": 0}
+  }
+}

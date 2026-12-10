@@ -44,7 +44,7 @@ dict for {{b d}} $project(design_hierarchy) {{
 '''
     r = subprocess.run(['tclsh'], input=script, capture_output=True, text=True)
     if r.returncode:
-        sys.exit(f'latest_releases: cannot read the {project} config: {r.stderr.strip()}')
+        raise ValueError(f'latest_releases: cannot read the {project} config: {r.stderr.strip()}')
     out = {'blocks': {}}
     for line in r.stdout.splitlines():
         f = line.split('\t')
@@ -83,37 +83,51 @@ def latest(cfg, block):
             'spef_corners': spefs}
 
 
+def latest_all(project, blocks=None):
+    """{'project', 'cfg', 'blocks': {block: latest() or None}, 'lines': the printed report};
+    ValueError for an unknown block / unreadable config."""
+    cfg = project_values(project)
+    blocks = blocks or [b for b, d in cfg['blocks'].items() if d['parent']]
+    res = {}
+    lines = [f"{'block':<14} {'level':<5} {'latest release':<34} {'PV':<4} spef"]
+    for b in blocks:
+        if b not in cfg['blocks']:
+            raise ValueError(f'latest_releases: {b} is not in project(design_hierarchy)', lines)
+        r = latest(cfg, b)
+        res[b] = r
+        if not r:
+            lines.append(f"{b:<14} {cfg['blocks'][b]['level']:<5} {'(no implementation release)':<34}")
+            continue
+        lines.append(f"{b:<14} {cfg['blocks'][b]['level']:<5} {r['phase'] + '/' + r['flow'] + '/' + r['tag']:<34} "
+                     f"{'yes' if r['pv'] else 'no':<4} {' '.join(r['spef_corners']) or '-'}")
+    with_pv = [r['path'] for r in res.values() if r and r['pv']]
+    no_pv = [r['path'] for r in res.values() if r and not r['pv']]
+    lines.append('\nadd commands (tag <TAG>):')
+    if with_pv:
+        lines.append('  cbflow flow library-manager add --tech <tech> --tag <TAG> --project %s --category block --path %s'
+                     % (project, ' '.join(with_pv)))
+    if no_pv:
+        lines.append('  cbflow flow library-manager add --tech <tech> --tag <TAG> --project %s --category block --pv-pending --path %s'
+                     % (project, ' '.join(no_pv)))
+    return {'project': project, 'cfg': cfg, 'blocks': res, 'with_pv': with_pv, 'no_pv': no_pv, 'lines': lines}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--project', required=True)
     ap.add_argument('--blocks', nargs='*')
     ap.add_argument('--json')
     a = ap.parse_args()
-    cfg = project_values(a.project)
-    blocks = a.blocks or [b for b, d in cfg['blocks'].items() if d['parent']]
-    res = {}
-    print(f"{'block':<14} {'level':<5} {'latest release':<34} {'PV':<4} spef")
-    for b in blocks:
-        if b not in cfg['blocks']:
-            sys.exit(f'latest_releases: {b} is not in project(design_hierarchy)')
-        r = latest(cfg, b)
-        res[b] = r
-        if not r:
-            print(f"{b:<14} {cfg['blocks'][b]['level']:<5} {'(no implementation release)':<34}")
-            continue
-        print(f"{b:<14} {cfg['blocks'][b]['level']:<5} {r['phase'] + '/' + r['flow'] + '/' + r['tag']:<34} "
-              f"{'yes' if r['pv'] else 'no':<4} {' '.join(r['spef_corners']) or '-'}")
-    with_pv = [r['path'] for r in res.values() if r and r['pv']]
-    no_pv = [r['path'] for r in res.values() if r and not r['pv']]
-    print('\nadd commands (tag <TAG>):')
-    if with_pv:
-        print('  cbflow flow library-manager add --tech <tech> --tag <TAG> --project %s --category block --path %s'
-              % (a.project, ' '.join(with_pv)))
-    if no_pv:
-        print('  cbflow flow library-manager add --tech <tech> --tag <TAG> --project %s --category block --pv-pending --path %s'
-              % (a.project, ' '.join(no_pv)))
+    try:
+        r = latest_all(a.project, a.blocks)
+    except ValueError as e:
+        for ln in (e.args[1] if len(e.args) > 1 else []):   # the rows printed before the unknown block
+            print(ln)
+        sys.exit(e.args[0])
+    for ln in r['lines']:
+        print(ln)
     if a.json:
-        json.dump({'project': a.project, 'blocks': res}, open(a.json, 'w'), indent=1)
+        json.dump({'project': a.project, 'blocks': r['blocks']}, open(a.json, 'w'), indent=1)
 
 
 if __name__ == '__main__':

@@ -237,6 +237,11 @@ proc init {args_flow_type args_design_name args_run_dir args_phase {args_exit ""
     _check_release_lock $release_base $release_phase $block_name $flow_type $release_tag
     # Roles / access: releasing this exit needs a role on the project (core.access)
     if {!$_test_mode} { cbflow_can_or_error "release.exit:$release_tag" $block_name $flow_type }
+    # Approval gate (SmartGrid v3 request, core/approval_gate.py): off / warn / enforce per project;
+    # test mode is unaffected (exempt unless CBFLOW_APPROVAL_GATE_TEST=1)
+    if {!$_test_mode || [info exists ::env(CBFLOW_APPROVAL_GATE_TEST)]} {
+        cbflow_approval_gate release $block_name $flow_type $release_tag $release_phase $_test_mode
+    }
     variable release_logical; variable release_version
     set release_logical $release_dir
     set _vroot [file join [file dirname $release_logical] .versions $release_tag]
@@ -636,11 +641,27 @@ proc stamp_complete {} {
     append stamp_content "ERRORS=[llength $release_errors]\n"
     append stamp_content "STATUS=[expr {[llength $release_errors] == 0 ? {PASS} : {FAIL}}]\n"
     append stamp_content "TIMESTAMP=[clock format [clock seconds]]\n"
+    set _appr [expr {[info exists ::cbflow_approval] && [dict exists $::cbflow_approval APPROVAL_ID]}]
+    if {$_appr} {
+        append stamp_content "APPROVAL_ID=[dict get $::cbflow_approval APPROVAL_ID]\n"
+        append stamp_content "APPROVED_BY=[dict get $::cbflow_approval APPROVED_BY] ([dict get $::cbflow_approval APPROVED_ROLE])\n"
+    }
     atomic_write $stamp_file $stamp_content
     _version_log [expr {[llength $release_errors] == 0 ? {PASS} : {FAIL}}]
     # The new version becomes current only when it passed; a failed release
     # leaves the previous current version in place.
     if {[llength $release_errors] == 0} { _set_current }
+    # the approval is single-use: record the release it produced (process DB)
+    if {$_appr && [llength $release_errors] == 0} {
+        variable release_version
+        if {[catch {exec python3 $::env(CBFLOW_ROOT)/global/utils/commands/access_cmd.py gate-consume \
+                --project $::env(CBFLOW_PROJECT_NAME) --id [dict get $::cbflow_approval APPROVAL_ID] \
+                --release release=$release_dir version=$release_version flow=$flow_type tag=$release_tag 2>@1} _co]} {
+            handle_warning "approval [dict get $::cbflow_approval APPROVAL_ID] not marked used: $_co"
+        } else {
+            handle_info "approval [dict get $::cbflow_approval APPROVAL_ID] used: $_co"
+        }
+    }
 
     if {[llength $release_errors] == 0} {
         handle_info "RELEASE COMPLETE: $flow_type ($release_phase) — [llength $release_files_copied] files, 0 errors"

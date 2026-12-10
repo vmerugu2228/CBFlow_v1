@@ -1,0 +1,57 @@
+{
+ "source": {
+  "run": "/Users/vmerugu/projects/CBflow_clone/workarea/ctrl_subsys/P1_run_PV_ctrl_subsys_p1_drc1",
+  "design": "ctrl_subsys",
+  "phase": "P1",
+  "lib_tag": "OSS1",
+  "flow": "PV",
+  "kind": "pv",
+  "release_tag": "PRO_EXIT_ECO1",
+  "release_dir": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/ctrl_subsys/ECO/PRO_EXIT_ECO1",
+  "drc_report": "/Users/vmerugu/projects/CBflow_clone/workarea/ctrl_subsys/P1_run_PV_ctrl_subsys_p1_drc1/work/PV/drc1/outputs/drc.rpt",
+  "def": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/ctrl_subsys/ECO/PRO_EXIT_ECO1/def/ctrl_subsys.def"
+ },
+ "totals": {
+  "total": 1,
+  "by_rule": {
+   "m1.2": 1
+  },
+  "by_layer": {
+   "met1": 1
+  }
+ },
+ "hotspots": [
+  {
+   "rule": "m1.2",
+   "layer": "met1",
+   "count": 1,
+   "bbox": [
+    32.643,
+    140.35,
+    32.745,
+    140.46
+   ],
+   "nets": [
+    "_0072_"
+   ],
+   "insts": [
+    {
+     "name": "_0631_",
+     "cell": "sky130_fd_sc_hd__mux2_1"
+    },
+    {
+     "name": "_1212_",
+     "cell": "sky130_fd_sc_hd__buf_2"
+    }
+   ],
+   "samples": [
+    [
+     32.643,
+     140.35,
+     32.745,
+     140.46
+    ]
+   ]
+  }
+ ]
+}

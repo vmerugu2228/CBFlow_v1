@@ -1,0 +1,89 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╚═════════════════════════════════════════════════════╝
+  [1m============================================================[0m
+  [1mCBflow Run Creation[0m
+  ============================================================
+  Config:   uc_SYNTH_yosys.tcl
+  Project:  opensky
+  Design:   ctrl_subsys
+  Flow:     SYNTH
+  Phase:    
+  Release:  v1.0.0
+  ────────────────────────────────────────────────────────────
+
+  [[32m[0m----------------------------------------]   0%  Validating configuration...[WARNING] project(current_phase) could not be resolved from user_config, project config, or env — defaulting phase to 'P0'. If this run belongs to a non-P0 project, set project(current_phase) in project_config.tcl or project(phase) in user_config.tcl.
+[INFO]   RACE DAG: 18 jobs, 6 stages
+[INFO]   RACE DB:  /Users/vmerugu/projects/CBflow_clone/.race_area/opensky/opensky/PD/SYNTH/P0_run_SYNTH_oss_r1_vmerugu_d41a9a.db
+  [[32m####[0m------------------------------------]  11%  Resolving release components...  [[32m########[0m--------------------------------]  22%  Building environment...  [[32m#############[0m---------------------------]  33%  Creating directory structure...  [[32m#################[0m-----------------------]  44%  Verifying engine DAG...  [[32m######################[0m------------------]  55%  Generating stage makefiles...  [[32m##########################[0m--------------]  66%  Writing run environment...  [[32m###############################[0m---------]  77%  Copying user configuration...  [[32m###################################[0m-----]  88%  Finalizing run setup...  [[32m########################################[0m] 100%  Complete.                              
+
+  [32m============================================================[0m
+  [32;1mRun Created Successfully[0m
+  [32m============================================================[0m
+
+  Run Directory:  [1mP0_run_SYNTH_oss_r1[0m
+  Flow Type:      SYNTH
+  Design:         ctrl_subsys
+  Phase:          
+
+  Next steps:
+    [36mcd P0_run_SYNTH_oss_r1[0m
+    [36mcbflow run all[0m
+    [36mcbflow run status[0m
+
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Handshake: release_tag → P0_SYNTH_v1
+[INFO]   Release dir: /Users/vmerugu/projects/CBflow_clone/test_releases/P0/ctrl_subsys/P0_SYNTH_v1
+[INFO]     Available: netlist, sdc
+  [1m============================================================[0m
+  [1mCBflow Run Creation[0m
+  ============================================================
+  Config:   uc_PNR_openroad.tcl
+  Project:  opensky
+  Design:   ctrl_subsys
+  Flow:     PNR
+  Phase:    
+  Release:  v1.0.0
+  ────────────────────────────────────────────────────────────
+
+  [[32m[0m----------------------------------------]   0%  Validating configuration...[WARNING] project(current_phase) could not be resolved from user_config, project config, or env — defaulting phase to 'P0'. If this run belongs to a non-P0 project, set project(current_phase) in project_config.tcl or project(phase) in user_config.tcl.
+[INFO]   RACE DAG: 48 jobs, 12 stages
+[INFO]   RACE DB:  /Users/vmerugu/projects/CBflow_clone/.race_area/opensky/opensky/PD/PNR/P0_run_PNR_oss_r1_vmerugu_1b0a45.db
+  [[32m####[0m------------------------------------]  11%  Resolving release components...  [[32m########[0m--------------------------------]  22%  Building environment...  [[32m#############[0m---------------------------]  33%  Creating directory structure...  [[32m#################[0m-----------------------]  44%  Verifying engine DAG...  [[32m######################[0m------------------]  55%  Generating stage makefiles...  [[32m##########################[0m--------------]  66%  Writing run environment...  [[32m###############################[0m---------]  77%  Copying user configuration...  [[32m###################################[0m-----]  88%  Finalizing run setup...  [[32m########################################[0m] 100%  Complete.                              
+
+  [32m============================================================[0m
+  [32;1mRun Created Successfully[0m
+  [32m============================================================[0m
+
+  Run Directory:  [1mP0_run_PNR_oss_r1[0m
+  Flow Type:      PNR
+  Design:         ctrl_subsys
+  Phase:          
+
+  Next steps:
+    [36mcd P0_run_PNR_oss_r1[0m
+    [36mcbflow run all[0m
+    [36mcbflow run status[0m
+

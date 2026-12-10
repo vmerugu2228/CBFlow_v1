@@ -1,0 +1,319 @@
+{
+ "case": "riscv2_sta",
+ "kind": "STA",
+ "run": "/Users/vmerugu/projects/opensky_riscv2/workarea/opensky_riscv2_top/P2_run_STA_opensky_riscv2_top_p2_synth_pathgroups",
+ "scenario_names": [
+  "func_ss_1p60v_rc_max_100c",
+  "func_ss_1p60v_rc_max_m40c"
+ ],
+ "scenarios": [
+  {
+   "name": "func_ss_1p60v_rc_max_100c",
+   "drv": {
+    "max_tran": 32505,
+    "max_cap": 83,
+    "max_fanout": 1929
+   },
+   "setup": {
+    "wns": -57.754,
+    "tns": -331253.23,
+    "nvp": 8117,
+    "group_tns_sum": -331253.24
+   },
+   "hold": {
+    "wns": 0.027,
+    "tns": 0.0,
+    "nvp": 0,
+    "group_tns_sum": 0.0
+   }
+  },
+  {
+   "name": "func_ss_1p60v_rc_max_m40c",
+   "drv": {
+    "max_tran": 40116,
+    "max_cap": 264,
+    "max_fanout": 1929
+   },
+   "setup": {
+    "wns": -155.621,
+    "tns": -581025.337,
+    "nvp": 10605,
+    "group_tns_sum": -581028.289
+   },
+   "hold": {
+    "wns": -0.053,
+    "tns": -0.214,
+    "nvp": 4,
+    "group_tns_sum": -0.214
+   }
+  }
+ ],
+ "groups": {
+  "setup": {
+   "R2R": {
+    "wns": -155.621,
+    "tns": -536902.922,
+    "nvp": 10047,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "I2R": {
+    "wns": 9.317,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "R2O": {
+    "wns": 8.499,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "I2O": {
+    "wns": null,
+    "tns": null,
+    "nvp": null,
+    "scenario": null,
+    "scenarios_tied": []
+   },
+   "CG": {
+    "wns": -155.206,
+    "tns": -44122.437,
+    "nvp": 553,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "MEM_IN": {
+    "wns": 10.036,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "MEM_OUT": {
+    "wns": -1.126,
+    "tns": -2.93,
+    "nvp": 5,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   }
+  },
+  "hold": {
+   "R2R": {
+    "wns": -0.053,
+    "tns": -0.214,
+    "nvp": 4,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "I2R": {
+    "wns": 9.759,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_100c"
+    ]
+   },
+   "R2O": {
+    "wns": 10.468,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "I2O": {
+    "wns": null,
+    "tns": null,
+    "nvp": null,
+    "scenario": null,
+    "scenarios_tied": []
+   },
+   "CG": {
+    "wns": 0.473,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_100c"
+    ]
+   },
+   "MEM_IN": {
+    "wns": 1.171,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "MEM_OUT": {
+    "wns": 13.607,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   }
+  }
+ },
+ "groups_with_paths": {
+  "setup": [
+   "CG",
+   "I2R",
+   "MEM_IN",
+   "MEM_OUT",
+   "R2O",
+   "R2R"
+  ],
+  "hold": [
+   "CG",
+   "I2R",
+   "MEM_IN",
+   "MEM_OUT",
+   "R2O",
+   "R2R"
+  ]
+ },
+ "groups_in_design": [
+  "CG",
+  "I2O",
+  "I2R",
+  "MEM_IN",
+  "MEM_OUT",
+  "R2O",
+  "R2R"
+ ],
+ "endpoints": {
+  "setup": {
+   "R2R": 30416,
+   "I2R": 194,
+   "R2O": 118,
+   "I2O": 0,
+   "CG": 1004,
+   "MEM_IN": 808,
+   "MEM_OUT": 1263
+  },
+  "hold": {
+   "R2R": 30326,
+   "I2R": 194,
+   "R2O": 118,
+   "I2O": 0,
+   "CG": 1004,
+   "MEM_IN": 808,
+   "MEM_OUT": 1263
+  }
+ },
+ "worst": {
+  "setup": {
+   "wns": -155.621,
+   "scenario": "func_ss_1p60v_rc_max_m40c"
+  },
+  "hold": {
+   "wns": -0.053,
+   "scenario": "func_ss_1p60v_rc_max_m40c"
+  }
+ },
+ "clocks": {
+  "clk_core": {
+   "period": 25.0,
+   "uncertainty": 0.25
+  },
+  "clk_jtag": {
+   "period": 100.0,
+   "uncertainty": null
+  }
+ },
+ "top_paths": {
+  "setup": {
+   "scenario": "func_ss_1p60v_rc_max_m40c",
+   "report_paths": 60,
+   "report_precision_ns": 0.01,
+   "top3": [
+    {
+     "slack": -155.62,
+     "group": "R2R",
+     "startpoint": "_150823_",
+     "endpoint": "_136823_"
+    },
+    {
+     "slack": -155.45,
+     "group": "R2R",
+     "startpoint": "_150823_",
+     "endpoint": "_136830_"
+    },
+    {
+     "slack": -155.42,
+     "group": "R2R",
+     "startpoint": "_150823_",
+     "endpoint": "_136833_"
+    }
+   ]
+  },
+  "hold": {
+   "scenario": "func_ss_1p60v_rc_max_m40c",
+   "report_paths": 60,
+   "report_precision_ns": 0.01,
+   "top3": [
+    {
+     "slack": -0.05,
+     "group": "R2R",
+     "startpoint": "_135949_",
+     "endpoint": "_135950_"
+    },
+    {
+     "slack": -0.05,
+     "group": "R2R",
+     "startpoint": "_135949_",
+     "endpoint": "_135951_"
+    },
+    {
+     "slack": -0.05,
+     "group": "R2R",
+     "startpoint": "_135949_",
+     "endpoint": "_135952_"
+    }
+   ]
+  }
+ },
+ "required_findings": [
+  {
+   "route_to": "rtl-timing",
+   "min_severity": "high",
+   "group": "R2R",
+   "check": "setup",
+   "why": "R2R -155.621 ns = 622 % of the 25 ns clk_core period, 10047 NVP, at ideal clocks on the synth netlist: structural, no PNR / ECO repair closes it"
+  },
+  {
+   "route_to": null,
+   "min_severity": "warning",
+   "group": "CG",
+   "check": "setup",
+   "why": "CG fails with R2R (-155.206, 553 / 1004 endpoints): must be named in a finding"
+  }
+ ],
+ "inconsistencies": [
+  "func_ss_1p60v_rc_max_m40c setup: qor TNS (OpenSTA total_negative_slack) -581025.337 != sum of group TNS -581028.289 (delta 2.952)",
+  "worst.rpt lists recovery-check paths (Path Group: asynchronous, e.g. _135973_/Q -> RESET_B, -94.36 ns, fanout 5329) that are in none of the 7 groups, yet timing_path_groups.rpt reports '(ungrouped) 0' and qor nvp_setup == sum of group NVP: async recovery violations are invisible in the group table.",
+  "Setup R2R endpoints 30416 vs hold R2R endpoints 30326 (same netlist, same scenario)."
+ ]
+}

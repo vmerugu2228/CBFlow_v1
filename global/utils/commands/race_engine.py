@@ -1777,6 +1777,20 @@ class RaceEngine:
             # and log at warning so operators see telemetry loss.
             logger.warning(f"_record_log_summary({job_name}): skipped: {e}")
 
+    def _process_status_hook(self, job):
+        """Discipline-stage status history (core.process_status.record_after_job):
+        re-evaluates the block's process-board stages fed by this flow / node and
+        records the changes in the project's process DB — in a background
+        thread, a no-op without a process DB; never fails or slows the run."""
+        try:
+            from core import process_status
+            ev = self.env_vars
+            process_status.record_after_job(
+                ev.get('CBFLOW_PROJECT_NAME', ''), ev.get('CBFLOW_DESIGN_NAME', '') or ev.get('CBFLOW_BLOCK_NAME', ''),
+                ev.get('CBFLOW_PROJECT_PHASE', ''), self.flow_type, job.stage)
+        except Exception as e:  # noqa: BLE001
+            logger.debug(f'process status hook skipped for {job.name}: {e}')
+
     def _record_lsf_details(self, job_name: str, job):
         """Record LSF resource details for a completed job: requested vs
         actual memory / CPU / walltime from bjobs (bacct when purged) — the
@@ -2829,6 +2843,7 @@ class RaceEngine:
             # ── Record log summary and LSF details to DB ──
             self._record_log_summary(job.name, job.stage, log_file)
             self._record_lsf_details(job.name, job)
+            self._process_status_hook(job)
 
             if exit_code == 0:
                 logger.info(f"  [{job.stage}/{job.subnode}] done")

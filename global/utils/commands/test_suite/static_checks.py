@@ -2276,6 +2276,84 @@ puts "exempt\t[expr {[info exists a(release,exit_exempt_inputs)] ? $a(release,ex
 
 # ── Registry ────────────────────────────────────────────────────────────────
 
+def cat20_skill_mcp_servers(results, pd_dir, flows):
+    """Per-skill MCP servers (.claude/skills/<skill>/mcp/server.py, base
+    global/utils/mcp/skill_mcp.py): each speaks the stdio protocol (initialize,
+    ping, notifications unanswered, tools/list, unknown tool -> isError, an
+    unknown handle -> isError), keeps tool descriptions short, gates its write
+    tools on confirm; .mcp.json registers only existing servers; every agent in
+    .claude/agents/ names only tools its server provides."""
+    import glob
+    import json as _json
+    import subprocess
+    suite, category = 'static', 'cat20_skill_mcp_servers'
+    repo = os.path.dirname(os.path.abspath(pd_dir))
+    servers = sorted(glob.glob(os.path.join(repo, '.claude', 'skills', '*', 'mcp', 'server.py')))
+    if not servers:
+        results.passed(suite, category, 'no skill MCP servers')
+        return
+    provided = {}
+    for srv in servers:
+        skill = srv.split(os.sep)[-3]
+        msgs = [{'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {}},
+                {'jsonrpc': '2.0', 'method': 'notifications/initialized'},
+                {'jsonrpc': '2.0', 'id': 2, 'method': 'ping'},
+                {'jsonrpc': '2.0', 'id': 3, 'method': 'tools/list'},
+                {'jsonrpc': '2.0', 'id': 4, 'method': 'tools/call', 'params': {'name': 'no_such_tool', 'arguments': {}}},
+                {'jsonrpc': '2.0', 'id': 5, 'method': 'tools/call',
+                 'params': {'name': 'detail', 'arguments': {'handle': '000000000000', 'section': 'x'}}}]
+        try:
+            p = subprocess.run(['python3', srv], input='\n'.join(_json.dumps(m) for m in msgs) + '\n',
+                               capture_output=True, text=True, timeout=120)
+            out = {r.get('id'): r for r in (_json.loads(l) for l in p.stdout.splitlines() if l.strip())}
+        except (subprocess.SubprocessError, ValueError) as e:
+            results.failed(suite, category, f'{skill}: server does not run', str(e)[:300])
+            continue
+        bad = []
+        if set(out) != {1, 2, 3, 4, 5}:
+            bad.append(f'responses {sorted(out, key=str)} (expected 1-5; notifications unanswered)')
+        tools = (out.get(3, {}).get('result') or {}).get('tools', [])
+        provided[f'cbflow-{skill}'] = {t['name'] for t in tools}
+        for t in tools:
+            if len(t.get('description', '')) > 300:
+                bad.append(f"{t['name']}: description {len(t['description'])} chars > 300")
+            if t.get('inputSchema', {}).get('type') != 'object':
+                bad.append(f"{t['name']}: inputSchema not an object")
+        if not (out.get(4, {}).get('result') or {}).get('isError'):
+            bad.append('unknown tool not reported as isError')
+        if not (out.get(5, {}).get('result') or {}).get('isError'):
+            bad.append('unknown handle not reported as isError')
+        src = open(srv, encoding='utf-8').read()
+        for name in re.findall(r"@srv\.tool\('(\w+)'[^@]*?CONFIRM_SCHEMA", src, re.S):
+            body = src[src.index(f"def {name}("):]
+            body = body[:body.find('\n@srv.tool') if '\n@srv.tool' in body else len(body)]
+            if 'confirm_or_preview' not in body:
+                bad.append(f'{name}: takes confirm but never calls confirm_or_preview')
+        if bad:
+            results.failed(suite, category, f'{skill}: protocol / tools', '; '.join(bad)[:600])
+        else:
+            results.passed(suite, category, f'{skill}: {len(tools)} tools, protocol ok')
+    mj = os.path.join(repo, '.mcp.json')
+    if os.path.isfile(mj):
+        bad = []
+        for name, spec in _json.load(open(mj)).get('mcpServers', {}).items():
+            if name.startswith('cbflow-'):
+                arg = re.sub(r'\$\{CBFLOW_ROOT:-[^}]*\}', repo, (spec.get('args') or [''])[0])
+                if not os.path.isfile(arg):
+                    bad.append(f'{name}: {arg} missing')
+        (results.failed if bad else results.passed)(suite, category, '.mcp.json registrations', '; '.join(bad))
+    for ag in sorted(glob.glob(os.path.join(repo, '.claude', 'agents', '*.md'))):
+        t = open(ag, encoding='utf-8').read()
+        m = re.search(r'^tools:\s*(.+)$', t, re.M)
+        bad = []
+        for tool in (x.strip() for x in (m.group(1).split(',') if m else [])):
+            mm = re.match(r'mcp__(cbflow-[\w-]+)__(\w+)$', tool)
+            if mm and mm.group(2) not in provided.get(mm.group(1), set()):
+                bad.append(tool)
+        (results.failed if bad else results.passed)(suite, category, f'agent {os.path.basename(ag)} tools',
+                                                    f'unknown: {bad}' if bad else '')
+
+
 CATEGORIES = {
     1: ('Workspace & Run Creation', cat1_workspace_creation),
     2: ('Makefile & Handler Validation', cat2_makefiles_handlers),
@@ -2296,6 +2374,7 @@ CATEGORIES = {
    17: ('Release Folder Canonicality', cat17_release_folder_canonicality),
    18: ('No-Hardcode Audit (code)', cat18_hardcode_audit),
    19: ('Open-Source Flow Wiring (DFT / RTL / DV)', cat19_opensource_dft_wiring),
+   20: ('Skill MCP Servers', cat20_skill_mcp_servers),
 }
 
 # Named aliases accepted by `cbflow test --category <name>`.

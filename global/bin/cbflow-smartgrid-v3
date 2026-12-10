@@ -1,0 +1,20 @@
+#!/bin/bash
+# SmartGrid v3 — separate server next to the classic SmartGrid and SmartGrid v2.
+#   cbflow-smartgrid-v3 start|stop|restart|status --project <p>
+#       [--bind <addr>] [--tls-cert <pem> --tls-key <pem>] [--require-tls] [--insecure-lan]
+# Sign-in required; a non-loopback --bind without TLS is refused unless --insecure-lan.
+# All flags pass through to v3/server.py.
+# The classic SmartGrid and v2 are not touched (port: classic + 2 x port_span).
+_real="${BASH_SOURCE[0]}"
+while [ -L "$_real" ]; do
+    _dir="$(cd "$(dirname "$_real")" && pwd)"
+    _real="$(readlink "$_real")"
+    [[ "$_real" != /* ]] && _real="$_dir/$_real"
+done
+source "$(dirname "$_real")/_cbflow_paths.sh" "${BASH_SOURCE[0]}"
+case "${1:-}" in
+    start|restart)
+        [ -t 2 ] && PYTHONPATH="$CBFLOW_GLOBAL_DIR/utils" python3 -m core.branding banner
+        [ -t 2 ] && PYTHONPATH="$CBFLOW_GLOBAL_DIR/utils" python3 -m core.branding splash --what "SmartGrid v3" ;;
+esac
+exec python3 "$CBFLOW_GLOBAL_DIR/utils/project_dashboard/v3/server.py" "$@"

@@ -1,0 +1,243 @@
+{
+ "top": "gcd",
+ "ports": [
+  {
+   "name": "clk",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "reset",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "req_val",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "req_rdy",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "req_msg",
+   "dir": "in",
+   "width": 32
+  },
+  {
+   "name": "resp_val",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "resp_rdy",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "resp_msg",
+   "dir": "out",
+   "width": 16
+  },
+  {
+   "name": "s_apb_psel",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "s_apb_penable",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "s_apb_pwrite",
+   "dir": "in",
+   "width": 1
+  },
+  {
+   "name": "s_apb_pprot",
+   "dir": "in",
+   "width": 3
+  },
+  {
+   "name": "s_apb_paddr",
+   "dir": "in",
+   "width": 6
+  },
+  {
+   "name": "s_apb_pwdata",
+   "dir": "in",
+   "width": 32
+  },
+  {
+   "name": "s_apb_pstrb",
+   "dir": "in",
+   "width": 4
+  },
+  {
+   "name": "s_apb_pready",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "s_apb_prdata",
+   "dir": "out",
+   "width": 32
+  },
+  {
+   "name": "s_apb_pslverr",
+   "dir": "out",
+   "width": 1
+  },
+  {
+   "name": "irq",
+   "dir": "out",
+   "width": 1
+  }
+ ],
+ "tree": [
+  {
+   "path": "gcd",
+   "module": "gcd",
+   "flops": 96,
+   "cells": 218
+  },
+  {
+   "path": "u_regs",
+   "module": "gcd_regs",
+   "flops": 118,
+   "cells": 181
+  }
+ ],
+ "clocks": [
+  {
+   "net": "clk",
+   "edge": "pos",
+   "flops": 214,
+   "top_port": true
+  }
+ ],
+ "resets": [
+  {
+   "net": "reset",
+   "kind": "sync",
+   "active": "high",
+   "flops": 214,
+   "top_port": true
+  }
+ ],
+ "memories": [
+  {
+   "inst": "u_sram_job",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  },
+  {
+   "inst": "u_sram_res",
+   "macro": "sky130_sram_1kbyte_1rw1r_32x256_8",
+   "clocks": {
+    "clk0": "clk",
+    "clk1": "clk"
+   }
+  }
+ ],
+ "inferred_memories": [],
+ "fsm_candidates": [
+  {
+   "file": "/Users/vmerugu/projects/CBflow_clone/test_releases/P3/gcd/RTL_SPEC/SPEC_EXIT/rtl/gcd.sv",
+   "line": 71,
+   "type": "state_t",
+   "registers": [
+    "state"
+   ],
+   "states": [
+    "S_IDLE",
+    "// wait for a stream request or CTRL.start\n        S_FETCH",
+    "// queue: job SRAM read of job_idx issued\n        S_LOAD",
+    "// queue: job data valid -> operands\n        S_CALC",
+    "// subtract-and-swap until b\n        S_RESP",
+    "// stream: hold the response until resp_rdy\n        S_WRITE     // queue: result SRAM write of job_idx"
+   ]
+  }
+ ],
+ "interfaces": [
+  {
+   "protocol": "apb4",
+   "prefix": "s_apb_",
+   "mode": "slave"
+  },
+  {
+   "protocol": "valid_ready",
+   "name": "req",
+   "mode": "slave",
+   "signals": {
+    "valid": "req_val",
+    "ready": "req_rdy",
+    "data": "req_msg"
+   }
+  },
+  {
+   "protocol": "valid_ready",
+   "name": "resp",
+   "mode": "master",
+   "signals": {
+    "valid": "resp_val",
+    "ready": "resp_rdy",
+    "data": "resp_msg"
+   }
+  }
+ ],
+ "sdc": {
+  "clocks": [
+   {
+    "name": "core_clock",
+    "period_ns": 20.0,
+    "port": "clk"
+   }
+  ],
+  "generated": [],
+  "input_delay": [
+   {
+    "value": 2.0,
+    "clock": "core_clock"
+   }
+  ],
+  "output_delay": [
+   {
+    "value": 2.0,
+    "clock": "core_clock"
+   }
+  ],
+  "false_paths": 0,
+  "load": 0.033
+ },
+ "upf": {
+  "domains": [
+   {
+    "name": "PD_GCD",
+    "elements": [
+     "."
+    ],
+    "include_scope": true,
+    "supply": {
+     "power": "VPWR",
+     "ground": "VGND"
+    }
+   }
+  ],
+  "supply_nets": [
+   "VPWR",
+   "VGND"
+  ],
+  "isolation": [],
+  "level_shifters": 0,
+  "switches": 0
+ },
+ "docs": {},
+ "stat": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/stat.txt"
+}

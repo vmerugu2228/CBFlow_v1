@@ -1,0 +1,1 @@
+{{bottom:279-280 gcd_pwr_en} {bottom:280-288 host_addr?[0-9]*} {bottom:288-318 host_rdata?[0-9]*} {bottom:318-319 host_re} {bottom:319-349 host_wdata?[0-9]*} {bottom:349-350 host_we} {bottom:350-351 irq} {bottom:351-352 mac_pwr_en} {bottom:1352-1353 rst_n} {bottom:1353-1354 scan_enable_0} {bottom:1354-1355 scan_in_0}}

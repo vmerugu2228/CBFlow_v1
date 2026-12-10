@@ -14,67 +14,27 @@ description: Manage CBflow people and roles — who holds which role on which pr
 > OpenROAD / OpenSTA / verilator / magic / opencdc calls). If a needed analysis has no flow or
 > node yet, stop and propose adding it to the flow (cmd-manager / flow-manager, user approval).
 
-Backend: `cbflow flow access` (roles in `global/config/access/roles.json`, rules in
-`global/utils/core/access.py`). Helper:
-`U=.claude/skills/user-manager/scripts/um.py` (executable; call it from the repo
-root). Read [reference.md](reference.md) for the role matrix and rules.
+**Delegate to the `user-manager` agent** (`.claude/agents/user-manager.md`). It works through the
+`cbflow-user-manager` MCP server (`.claude/skills/user-manager/mcp/server.py`, registered in
+`.mcp.json`), whose tools do the multi-step work and return compact results, so the conversation stays
+small. Pass it the question or change (who has access, why X was denied, onboard / offboard / move a
+person, enforcement rollout) with logins, project, role and reason; relay its ≤ 30-line report.
 
-## 0. Who is asking
-Start with `bin/cbflow flow access whoami`. What the requester may change:
-- **cad_admin:** every role, enforcement, and the access configuration.
-- **chip_lead:** the roles of their own project (not chip_lead itself).
-- **Anyone else:** read only. Prepare a request for a chip lead or cad_admin
-  instead of changing anything.
+**Approval.** The agent returns "needs approval" with a preview: the exact `cbflow flow access
+grant|revoke|enforce` commands and their predicted outcome. Ask the user; when they approve, resume the
+same agent (SendMessage) with their words. It then calls the tool with `confirm=true,
+reason=<their words>`. No role or enforcement setting changes without that.
 
-## 1. Look
-```bash
-bin/cbflow flow access show [--project P] [--user U]
-$U report [--project P]           # users x projects x roles + problems
-bin/cbflow flow access check --action <action> --project P [--disc D] [--block B] --user U
-bin/cbflow flow access audit [--user U] [--project P] [--decision deny|would-deny]
-```
-`report` flags:
-- logins that don't exist on the host;
-- projects without a chip lead or a discipline lead (BTO / MTO then fall to the
-  chip lead);
-- a single cad_admin.
+Rules the agent follows (details in the agent file):
+- Every change goes through `cbflow flow access` (permission check, CHANGELOG). Roles live in the
+  site-wide identity DB shared with SmartGrid v3 (`flow(identity,db)`, `core/identity_db.py`;
+  SmartGrid roles map to CLI roles, the CLI user is the account's `unix_login`); `roles.json` is only the
+  fallback without the DB and an export (`cbflow flow access export`). Neither is edited by hand or sed;
+  the last cad_admin is never removed; the Super Admin is managed in SmartGrid.
+- Logins only (or `group:<unix group>`), never display names; never impersonate users.
+- Only cad_admin changes every role and enforcement; a chip lead changes their own project's roles;
+  anyone else gets a request to route to them. A denial is information, not an obstacle.
+- Enforcement goes on per project only after a readiness check.
 
-Explain a denial from the audit line: the action, the roles the user has, the roles
-needed, and who holds them.
-
-## 2. Change (dry run first; apply on the requester's yes)
-```bash
-$U onboard  --user U --project P --role R [--disc D | --block B] --reason "…" [--apply]
-$U offboard --user U [--project P] --reason "…" [--apply]      # every role the user holds
-bin/cbflow flow access grant|revoke --role R --user U [--project P] [--disc D] [--block B] --reason "…"
-```
-- **Users:** logins only (`pwd`), or `group:<unix group>`. Never display names.
-- **Roles that need a qualifier:** `discipline_lead` needs `--disc`, `block_owner`
-  needs `--block`, and `flow_owner` needs `--disc`.
-- **Cross-project read:** `grant_read` on project P lets a non-member read P. A
-  chip lead grants it.
-- **Moving someone between projects:** offboard from the old project, onboard on
-  the new one.
-- **Every change** is backed up (`global/config/access/backup/`) and logged
-  (`global/config/access/CHANGELOG.jsonl`) with who and why.
-- **The last cad_admin** can't be removed.
-
-## 3. Enforcement rollout (cad_admin)
-A project starts audit-only: denials are logged as `would-deny` and the action
-proceeds.
-1. `$U readiness --project P [--days 30]`: who would be blocked.
-2. Fix the roles (onboard), or confirm those users should be blocked.
-3. Turn it on: `bin/cbflow flow access enforce on --project P --reason "…"`. For
-   framework actions (flow releases, framework configs, base library tags):
-   `enforce on --framework`.
-4. Watch `bin/cbflow flow access audit --decision deny --project P` the first days.
-
-Turning it back off is `enforce off`, which is logged.
-
-## Rules
-- Never edit `roles.json` by hand or sed. Always go through `cbflow flow access`,
-  which applies the permission checks, backup and log.
-- Never impersonate users outside the test suite. (`CBFLOW_ACCESS_TEST` is only
-  honoured with `CBFLOW_ACCESS_TEST=1`, for tests.)
-- A denial is information, not an obstacle. Route the request to the role holder;
-  don't work around the gate.
+Without the MCP server (not registered or not approved yet), follow [procedure.md](procedure.md)
+(the full step-by-step procedure with the scripts) and [reference.md](reference.md).

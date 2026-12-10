@@ -241,16 +241,36 @@ def main():
     ap.add_argument('--powerplan-node', default='powerplan1')
     ap.add_argument('-o', '--output')
     a = ap.parse_args()
-    run = os.path.abspath(a.run)
-    fpn, ppn = a.floorplan_node, a.powerplan_node
     with open(a.inputs) as f:
         inp = json.load(f)
+    try:
+        doc = check(a.run, inp, a.floorplan_node, a.powerplan_node)
+    except ValueError as e:
+        sys.exit(str(e))
+    viol, info = doc['violations'], doc['info']
+    print(f"fp_check: {doc['verdict']} — {doc['macros']} macro(s), {doc['pins']} pins, {len(viol)} violation(s)", file=sys.stderr)
+    for v in viol[:30]:
+        print(f'  x {v}', file=sys.stderr)
+    for i in info:
+        print(f'  - {i}', file=sys.stderr)
+    out = json.dumps(doc, indent=1)
+    if a.output:
+        with open(a.output, 'w') as f:
+            f.write(out + '\n')
+    else:
+        print(out)
+    sys.exit(0 if not viol else 2)
+
+
+def check(run, inp, fpn='floorplan1', ppn='powerplan1'):
+    """The rule-check document of one candidate (inp = the fp_inputs document)."""
+    run = os.path.abspath(run)
     order = ((('export_data1', 'final.def'),) if fpn == 'floorplan1' else ()) + \
         ((ppn, 'powerplan.def'), (fpn, 'floorplan.def'))
     deff = next((p for p in [os.path.join(run, 'work', 'FP', n, 'outputs', f) for n, f in order]
                  if os.path.isfile(p)), '')
     if not deff:
-        sys.exit(f'fp_check: no floorplan DEF under {run}/work/FP/')
+        raise ValueError(f'fp_check: no floorplan DEF under {run}/work/FP/')
     d = read_def(deff)
     uc = tcl_sets(os.path.join(run, 'setup', 'user_config.tcl'))
     # the override files the floorplan node sourced, in cascade order (last writer wins)
@@ -405,18 +425,7 @@ def main():
         viol = viol[:40] + [f'... {len(viol) - 40} more']
     doc = {'run': run, 'floorplan_node': fpn, 'powerplan_node': ppn, 'def': deff, 'die': die, 'core': core, 'macros': len(placed), 'pins': npins,
            'verdict': 'PASS' if not viol else 'FAIL', 'violations': viol, 'info': info}
-    print(f"fp_check: {doc['verdict']} — {len(placed)} macro(s), {npins} pins, {len(viol)} violation(s)", file=sys.stderr)
-    for v in viol[:30]:
-        print(f'  x {v}', file=sys.stderr)
-    for i in info:
-        print(f'  - {i}', file=sys.stderr)
-    out = json.dumps(doc, indent=1)
-    if a.output:
-        with open(a.output, 'w') as f:
-            f.write(out + '\n')
-    else:
-        print(out)
-    sys.exit(0 if not viol else 2)
+    return doc
 
 
 if __name__ == '__main__':

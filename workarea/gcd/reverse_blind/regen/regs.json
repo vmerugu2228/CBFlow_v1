@@ -1,0 +1,15 @@
+{
+ "addrmap": "gcd_regs",
+ "registers": 9,
+ "size": 36,
+ "files": {
+  "rtl": [
+   "gcd_regs.sv",
+   "gcd_regs_pkg.sv"
+  ],
+  "uvm": "uvm/gcd_regs_ral_pkg.sv",
+  "c": "c/gcd_regs.h",
+  "ipxact": "ipxact/gcd_regs.memmap.xml",
+  "html": "html/index.html"
+ }
+}

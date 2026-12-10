@@ -46,10 +46,30 @@ array set synth {
     runtime,timeout,synthesis1 120
 }
 
+# ┌─ Constraints released with the netlist (synthesis.sdc) ────────────────────┐
+# The synthesis node writes the staged SDC plus:
+# oss,sdc,io_delay_pct: IO delay = this % of the port's clock period (40 = a
+#   60:40 split, 60 % inside the block); only when the SDC sets no IO delays;
+#   "" = off.
+# oss,sdc,io_clock: clock of the IO delays ("" = the SDC's first create_clock).
+# oss,sdc,io_clock_ports {{<clock> <port glob> ...} ...}: port groups timed on
+#   another clock (e.g. JTAG on clk_jtag).
+# oss,sdc,static_ports {<glob> ...}: straps / static ports — false paths, no
+#   IO delay.
+# oss,sdc,async_clocks: clock pairs the SDC leaves timed get set_max_delay
+#   <faster period> and no hold check, both ways.
+array set synth {
+    oss,sdc,io_delay_pct   40
+    oss,sdc,io_clock       ""
+    oss,sdc,io_clock_ports {}
+    oss,sdc,static_ports   {}
+    oss,sdc,async_clocks   true
+}
+
 # ┌─ Inputs / mandatory outputs (relative to work/SYNTH/<node>/outputs/) ──────┐
 set synth(required_inputs,synthesis1)    "work/SYNTH/rtl1/rtl work/SYNTH/sdc1/sdc work/SYNTH/upf1/upf"
 set synth(required_inputs,export_data1)  "work/SYNTH/synthesis1/outputs/synthesis.v"
 set synth(required_inputs,release_data1) "work/SYNTH/export_data1/outputs/final.v"
-set synth(mandatory_outputs,synthesis1)    {synthesis.v}
+set synth(mandatory_outputs,synthesis1)    {synthesis.v synthesis.sdc}
 set synth(mandatory_outputs,export_data1)  {final.v final.sdc final.upf}
 set synth(mandatory_outputs,release_data1) {release.manifest}

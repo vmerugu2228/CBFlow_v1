@@ -1,0 +1,38 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P0         ║
+  ║  Design:   mac_array            Flow:   PNR        ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (PNR)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete PNR Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+RACE DB sessions at 8/10 (80% threshold). Consider: cbflow manage list --path <race_area>
+[INFO] RACE: 49 jobs, 13 stages
+
+SIGTERM received — killing running jobs and stopping...
+  [route1/run] FAILED (exit=-15)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P0_run_PNR_mac_array_oss_u30/work/PNR/route1/run/route1_run.log
+  Process exited with code -15 (no ERROR lines found)
+  
+  Log tail:
+  INFO: route run...
+  INFO: Wrapper: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P0_run_PNR_mac_array_oss_u30/work/PNR/route1/run/launch_route.csh
+FAILED: route1_run (exit=-15)
+
+Interrupted. Completed 25/49 jobs.
+[INFO] Run completed: target=all result=FAIL

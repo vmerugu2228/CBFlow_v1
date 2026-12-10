@@ -1,0 +1,262 @@
+
+ /----------------------------------------------------------------------------\
+ |  yosys -- Yosys Open SYnthesis Suite                                       |
+ |  Copyright (C) 2012 - 2026  Claire Xenia Wolf <claire@yosyshq.com>         |
+ |  Distributed under an ISC-like license, type "license" to see terms        |
+ \----------------------------------------------------------------------------/
+ Yosys 0.70 (git sha1 28ba3cb92, Release, GNU /usr/bin/c++ 13.3.0)
+
+-- Running command `read_verilog -lib /Users/vmerugu/eda/lib_tags/skywater_130nm/OSS4/memory/verilog/sky130_sram_1kbyte_1rw1r_32x256_8.v; plugin -i slang; read_slang --top gcd --keep-hierarchy /Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/regen/rtl/gcd_regs_pkg.sv /Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/regen/rtl/gcd_regs.sv /Users/vmerugu/projects/CBflow_clone/test_releases/P3/gcd/RTL_SPEC/SPEC_EXIT/rtl/gcd.sv; hierarchy -top gcd' --
+
+1. Executing Verilog-2005 frontend: /Users/vmerugu/eda/lib_tags/skywater_130nm/OSS4/memory/verilog/sky130_sram_1kbyte_1rw1r_32x256_8.v
+Parsing Verilog input from `/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS4/memory/verilog/sky130_sram_1kbyte_1rw1r_32x256_8.v' to AST representation.
+Generating RTLIL representation for module `\sky130_sram_1kbyte_1rw1r_32x256_8'.
+Successfully finished Verilog frontend.
+
+2. Executing SLANG frontend.
+Top level design units:
+    gcd
+
+
+Build succeeded: 0 errors, 0 warnings
+
+2.1. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$173'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$165'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$156'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$148'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$139'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$135'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$125'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$121'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$112'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$108'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$99'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$95'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$86'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$82'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$73'.
+Removing empty process `gcd_regs$gcd.u_regs.$37'.
+Found and cleaned up 2 empty switches in `\gcd_regs$gcd.u_regs.$0'.
+Found and cleaned up 1 empty switch in `\gcd.$88'.
+Found and cleaned up 1 empty switch in `\gcd.$70'.
+Found and cleaned up 1 empty switch in `\gcd.$58'.
+Found and cleaned up 1 empty switch in `\gcd.$18'.
+Cleaned up 21 empty switches.
+
+2.2. Executing PROC_RMDEAD pass (remove dead branches from decision trees).
+Marked 2 switch rules as full_case in process $165 in module gcd_regs$gcd.u_regs.
+Marked 2 switch rules as full_case in process $148 in module gcd_regs$gcd.u_regs.
+Marked 2 switch rules as full_case in process $135 in module gcd_regs$gcd.u_regs.
+Marked 2 switch rules as full_case in process $125 in module gcd_regs$gcd.u_regs.
+Marked 2 switch rules as full_case in process $121 in module gcd_regs$gcd.u_regs.
+Marked 1 switch rules as full_case in process $112 in module gcd_regs$gcd.u_regs.
+Marked 2 switch rules as full_case in process $108 in module gcd_regs$gcd.u_regs.
+Marked 1 switch rules as full_case in process $99 in module gcd_regs$gcd.u_regs.
+Marked 2 switch rules as full_case in process $95 in module gcd_regs$gcd.u_regs.
+Marked 1 switch rules as full_case in process $86 in module gcd_regs$gcd.u_regs.
+Marked 2 switch rules as full_case in process $82 in module gcd_regs$gcd.u_regs.
+Marked 7 switch rules as full_case in process $173 in module gcd_regs$gcd.u_regs.
+Marked 5 switch rules as full_case in process $0 in module gcd_regs$gcd.u_regs.
+Marked 5 switch rules as full_case in process $88 in module gcd.
+Marked 4 switch rules as full_case in process $70 in module gcd.
+Marked 4 switch rules as full_case in process $58 in module gcd.
+Marked 14 switch rules as full_case in process $18 in module gcd.
+Removed a total of 0 dead cases.
+
+2.3. Executing PROC_PRUNE pass (remove redundant assignments in processes).
+Removed 42 redundant assignments.
+Promoted 0 assignments to connections.
+
+2.4. Executing PROC_INIT pass (extract init attributes).
+
+2.5. Executing PROC_ROM pass (convert switches to ROMs).
+Converted 0 switches.
+<suppressed ~86 debug messages>
+
+2.6. Executing PROC_MUX pass (convert decision trees to multiplexers).
+Creating decoders for process `\gcd_regs$gcd.u_regs.$165'.
+     1/2: $field_storage[7:0]$166
+     2/2: $field_storage[7:0]$167
+Creating decoders for process `\gcd_regs$gcd.u_regs.$156'.
+     1/2: $$121.load_next_c$163
+     2/2: $$121.next_c$162
+Creating decoders for process `\gcd_regs$gcd.u_regs.$148'.
+     1/2: $field_storage[39:8]$149
+     2/2: $field_storage[39:8]$150
+Creating decoders for process `\gcd_regs$gcd.u_regs.$139'.
+     1/2: $$112.load_next_c$146
+     2/2: $$112.next_c$145
+Creating decoders for process `\gcd_regs$gcd.u_regs.$135'.
+     1/2: $field_storage[40]$136
+     2/2: $field_storage[40]$137
+Creating decoders for process `\gcd_regs$gcd.u_regs.$125'.
+     1/4: $$106.load_next_c$131
+     2/4: $$106.next_c$130
+     3/4: $$106.load_next_c$133
+     4/4: $$106.next_c$132
+Creating decoders for process `\gcd_regs$gcd.u_regs.$121'.
+     1/2: $field_storage[41]$122
+     2/2: $field_storage[41]$123
+Creating decoders for process `\gcd_regs$gcd.u_regs.$112'.
+     1/2: $$100.load_next_c$119
+     2/2: $$100.next_c$118
+Creating decoders for process `\gcd_regs$gcd.u_regs.$108'.
+     1/2: $field_storage[42]$109
+     2/2: $field_storage[42]$110
+Creating decoders for process `\gcd_regs$gcd.u_regs.$99'.
+     1/2: $$94.load_next_c$106
+     2/2: $$94.next_c$105
+Creating decoders for process `\gcd_regs$gcd.u_regs.$95'.
+     1/2: $field_storage[43]$96
+     2/2: $field_storage[43]$97
+Creating decoders for process `\gcd_regs$gcd.u_regs.$86'.
+     1/2: $$88.load_next_c$93
+     2/2: $$88.next_c$92
+Creating decoders for process `\gcd_regs$gcd.u_regs.$82'.
+     1/2: $field_storage[44]$83
+     2/2: $field_storage[44]$84
+Creating decoders for process `\gcd_regs$gcd.u_regs.$73'.
+     1/2: $$82.load_next_c$80
+     2/2: $$82.next_c$79
+Creating decoders for process `\gcd_regs$gcd.u_regs.$173'.
+     1/8: $$140.readback_data_var[8:0]$189
+     2/8: $$140.readback_data_var[15:0]$187
+     3/8: $$140.readback_data_var[7:0]$185
+     4/8: $$140.readback_data_var[8:0]$183
+     5/8: $$140.readback_data_var[15:0]$181
+     6/8: $$140.readback_data_var[15:0]$179
+     7/8: $$140.readback_data_var[3:0]$177
+     8/8: $$140.readback_data_var[0]$175
+Creating decoders for process `\gcd_regs$gcd.u_regs.$0'.
+     1/19: $is_active$9
+     2/19: $is_active$15
+     3/19: $cpuif_req$10
+     4/19: $is_active$7
+     5/19: $cpuif_wr_biten$6
+     6/19: $cpuif_wr_data$5
+     7/19: $cpuif_addr$4
+     8/19: $cpuif_req_is_wr$3
+     9/19: $cpuif_req$2
+    10/19: $cpuif_wr_biten$14
+    11/19: $cpuif_wr_data$13
+    12/19: $cpuif_addr$12
+    13/19: $cpuif_req_is_wr$11
+    14/19: $is_active$21
+    15/19: $cpuif_wr_biten$20
+    16/19: $cpuif_wr_data$19
+    17/19: $cpuif_addr$18
+    18/19: $cpuif_req_is_wr$17
+    19/19: $cpuif_req$16
+Creating decoders for process `\gcd.$88'.
+     1/5: $op_count$91
+     2/5: $op_count$92
+     3/5: $last_result$89
+     4/5: $op_count$94
+     5/5: $last_result$93
+Creating decoders for process `\gcd.$70'.
+     1/4: $job_cnt$76
+     2/4: $job_cnt$77
+     3/4: $push_d$79
+     4/4: $job_cnt$78
+Creating decoders for process `\gcd.$58'.
+     1/3: $start_pend$60
+     2/3: $start_pend$61
+     3/3: $start_pend$62
+Creating decoders for process `\gcd.$18'.
+     1/32: $res_cnt$51
+     2/32: $state$40
+     3/32: $job_idx$42
+     4/32: $q_mode$41
+     5/32: $state$37
+     6/32: $a$33
+     7/32: $state$32
+     8/32: $a$35
+     9/32: $b$36
+    10/32: $state$34
+    11/32: $state$43
+    12/32: $b$22
+    13/32: $a$21
+    14/32: $q_mode$20
+    15/32: $state$19
+    16/32: $q_mode$24
+    17/32: $state$23
+    18/32: $res_cnt$28
+    19/32: $job_idx$27
+    20/32: $b$26
+    21/32: $a$25
+    22/32: $res_cnt$48
+    23/32: $job_idx$47
+    24/32: $b$46
+    25/32: $a$45
+    26/32: $q_mode$44
+    27/32: $res_cnt$57
+    28/32: $job_idx$56
+    29/32: $b$55
+    30/32: $a$54
+    31/32: $q_mode$53
+    32/32: $state$52
+
+2.7. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Found and cleaned up 3 empty switches in `\gcd_regs$gcd.u_regs.$165'.
+Removing empty process `gcd_regs$gcd.u_regs.$165'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$156'.
+Removing empty process `gcd_regs$gcd.u_regs.$156'.
+Found and cleaned up 3 empty switches in `\gcd_regs$gcd.u_regs.$148'.
+Removing empty process `gcd_regs$gcd.u_regs.$148'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$139'.
+Removing empty process `gcd_regs$gcd.u_regs.$139'.
+Found and cleaned up 3 empty switches in `\gcd_regs$gcd.u_regs.$135'.
+Removing empty process `gcd_regs$gcd.u_regs.$135'.
+Found and cleaned up 3 empty switches in `\gcd_regs$gcd.u_regs.$125'.
+Removing empty process `gcd_regs$gcd.u_regs.$125'.
+Found and cleaned up 3 empty switches in `\gcd_regs$gcd.u_regs.$121'.
+Removing empty process `gcd_regs$gcd.u_regs.$121'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$112'.
+Removing empty process `gcd_regs$gcd.u_regs.$112'.
+Found and cleaned up 3 empty switches in `\gcd_regs$gcd.u_regs.$108'.
+Removing empty process `gcd_regs$gcd.u_regs.$108'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$99'.
+Removing empty process `gcd_regs$gcd.u_regs.$99'.
+Found and cleaned up 3 empty switches in `\gcd_regs$gcd.u_regs.$95'.
+Removing empty process `gcd_regs$gcd.u_regs.$95'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$86'.
+Removing empty process `gcd_regs$gcd.u_regs.$86'.
+Found and cleaned up 3 empty switches in `\gcd_regs$gcd.u_regs.$82'.
+Removing empty process `gcd_regs$gcd.u_regs.$82'.
+Found and cleaned up 1 empty switch in `\gcd_regs$gcd.u_regs.$73'.
+Removing empty process `gcd_regs$gcd.u_regs.$73'.
+Found and cleaned up 15 empty switches in `\gcd_regs$gcd.u_regs.$173'.
+Removing empty process `gcd_regs$gcd.u_regs.$173'.
+Found and cleaned up 7 empty switches in `\gcd_regs$gcd.u_regs.$0'.
+Removing empty process `gcd_regs$gcd.u_regs.$0'.
+Found and cleaned up 7 empty switches in `\gcd.$88'.
+Removing empty process `gcd.$88'.
+Found and cleaned up 5 empty switches in `\gcd.$70'.
+Removing empty process `gcd.$70'.
+Found and cleaned up 5 empty switches in `\gcd.$58'.
+Removing empty process `gcd.$58'.
+Found and cleaned up 17 empty switches in `\gcd.$18'.
+Removing empty process `gcd.$18'.
+Cleaned up 86 empty switches.
+
+2.8. Executing OPT_EXPR pass (perform const folding).
+Optimizing module gcd_regs$gcd.u_regs.
+<suppressed ~15 debug messages>
+Optimizing module gcd.
+<suppressed ~25 debug messages>
+
+3. Executing HIERARCHY pass (managing design hierarchy).
+
+3.1. Analyzing design hierarchy..
+Top module:  \gcd
+Used module:     \gcd_regs$gcd.u_regs
+
+3.2. Analyzing design hierarchy..
+Top module:  \gcd
+Used module:     \gcd_regs$gcd.u_regs
+Removed 0 unused modules.
+
+End of script. Logfile hash: 7fd679ab7e, time: 0.09s, user: 0.09s, system: 0.05s, MEM: 41.75 MB peak
+Yosys 0.70 (git sha1 28ba3cb92, Release, GNU /usr/bin/c++ 13.3.0)
+Time spent: 56% 2x read_slang (0 sec), 21% 2x read_verilog (0 sec), ...

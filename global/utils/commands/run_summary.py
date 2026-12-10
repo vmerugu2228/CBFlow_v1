@@ -128,7 +128,40 @@ def q_pv(p):
 
 
 def q_sta(p):
-    return [('', ln.rstrip()) for ln in open(p, errors='replace') if ln.strip()][:40]
+    # the whole summary: per scenario, then per path group (setup / hold)
+    return [('', ln.rstrip()) for ln in open(p, errors='replace') if ln.strip()][:120]
+
+
+# path groups (<flow>(oss,path_groups)) in report order; others after, by name
+GROUP_ORDER = ['R2R', 'I2R', 'R2O', 'I2O', 'CG', 'MEM_IN', 'MEM_OUT']
+
+
+def group_worst(path):
+    """checklist_metrics.rpt '# scenario:' sections -> {(check, group): (wns, tns, nvp, scenario)}:
+    each path group's worst scenario for setup and for hold ('N/A' groups have nothing in the design)"""
+    vals, scen = collections.defaultdict(dict), None
+    rx = re.compile(r'^(Setup|Hold) (\S+) (WNS|TNS|NVP)\s*:\s*(\S+)')
+    for ln in open(path, errors='replace'):
+        if ln.startswith('# scenario:'):
+            scen = ln.split(':', 1)[1].strip()
+            continue
+        m = rx.match(ln)
+        if scen and m:
+            vals[(m.group(1), m.group(2), scen)][m.group(3)] = m.group(4)
+    worst = {}
+    for (chk, grp, sc), v in vals.items():
+        try:
+            w = float(v.get('WNS', ''))
+        except ValueError:
+            worst.setdefault((chk, grp), None)
+            continue
+        if worst.get((chk, grp)) is None or w < worst[(chk, grp)][0]:
+            worst[(chk, grp)] = (w, v.get('TNS', '-'), v.get('NVP', '-'), sc)
+    return worst
+
+
+def group_key(g):
+    return (GROUP_ORDER.index(g) if g in GROUP_ORDER else len(GROUP_ORDER), g)
 
 
 def q_synth(p):
@@ -346,6 +379,22 @@ def build(run_dir, stages_order=None, tool=None):
         L += ['', 'QoR BY STAGE  (reports/checklist_metrics.rpt)']
         L += ['  ' + x for x in table(['metric'] + list(pd), [[k] + [pd[s].get(k, '-') for s in pd] for k in keys],
                                       ['l'] + ['r'] * len(pd))]
+        # path groups: WNS (NVP) of each group's worst scenario, per stage
+        gw = {s: group_worst(os.path.join(work, s, 'reports', 'checklist_metrics.rpt')) for s in pd}
+        gw = {s: g for s, g in gw.items() if g}
+        if gw:
+            rows = []
+            for chk in ('Setup', 'Hold'):
+                for g in sorted({k[1] for d in gw.values() for k in d if k[0] == chk}, key=group_key):
+                    cells = []
+                    for s in gw:
+                        v = gw[s].get((chk, g), '-')
+                        cells.append('N/A' if v is None else v if v == '-' else f'{v[0]:.3f} ({v[2]})')
+                    rows.append([f'{chk} {g}'] + cells)
+            L += ['', 'PATH GROUPS BY STAGE  (WNS (NVP), worst scenario; N/A = nothing in the design; '
+                      'per-group paths: reports/<stage>_<setup|hold>_<group>_<scenario>.rpt, '
+                      'table: reports/<stage>_path_groups.rpt)']
+            L += ['  ' + x for x in table(['group'] + list(gw), rows, ['l'] + ['r'] * len(gw))]
     # ── QoR: the flows' own result reports ──
     qor, stale = [], set()
     for s in by_stage:

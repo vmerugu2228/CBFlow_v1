@@ -28,8 +28,8 @@ ACCESS = os.path.join(ROOT, 'global', 'utils', 'commands', 'access_cmd.py')
 
 
 def die(msg):
-    print(f'ERROR: {msg}', file=sys.stderr)
-    sys.exit(1)
+    """Library errors raise ValueError; main() prints `ERROR: <msg>` and exits 1."""
+    raise ValueError(msg)
 
 
 def data():
@@ -66,21 +66,20 @@ def login_exists(u):
         return False
 
 
-def cmd_report(a):
+# ── library (importable; the MCP server calls these) ───────────────────────
+def report_data(project=None):
+    """{'users': {login: [role[.q][@project]]}, 'problems': [...]}"""
     d = data()
-    ents = [e for e in entries(d) if not a.project or e[2] in ('', a.project)]
+    ents = [e for e in entries(d) if not project or e[2] in ('', project)]
     by_user = collections.defaultdict(list)
     for u, role, proj, q in ents:
         by_user[u].append(f'{role}{"." + q if q else ""}{"@" + proj if proj else ""}')
-    print(f'{len(by_user)} user(s){" on " + a.project if a.project else ""}:')
-    for u in sorted(by_user):
-        print(f'  {u:14s} {", ".join(sorted(by_user[u]))}')
     problems = []
     for u in sorted(by_user):
         if not login_exists(u):
             problems.append(f'{u}: no such login on this host (typo, left, or another host\'s account)')
     for proj, pr in sorted((d.get('projects') or {}).items()):
-        if a.project and proj != a.project:
+        if project and proj != project:
             continue
         if not pr.get('chip_lead'):
             problems.append(f'{proj}: no chip lead')
@@ -89,6 +88,70 @@ def cmd_report(a):
                 problems.append(f'{proj}: no {disc} discipline lead (only chip lead / cad_admin can release BTO / MTO for {disc})')
     if len(d.get('cad_admin', [])) < 2:
         problems.append('only one cad_admin — add a second for continuity')
+    return {'users': {u: sorted(by_user[u]) for u in sorted(by_user)}, 'problems': problems}
+
+
+def access_call(args):
+    """`cbflow flow access <args>` (its permission checks, backup, log): (rc, output)."""
+    r = subprocess.run([ACCESS] + args, capture_output=True, text=True)
+    return r.returncode, (r.stdout + r.stderr).strip()
+
+
+def onboard_args(user, role, project=None, disc=None, block=None, reason=None):
+    args = ['grant', '--role', role, '--user', user, '--reason', reason or '']
+    if project:
+        args += ['--project', project]
+    if disc:
+        args += ['--disc', disc]
+    if block:
+        args += ['--block', block]
+    return args
+
+
+def offboard_plans(user, project=None, reason=None):
+    """`revoke` argument lists for every role the user holds (on project)."""
+    d = data()
+    ents = [e for e in entries(d) if e[0] == user and (not project or e[2] == project)]
+    plans = []
+    for u, role, proj, q in ents:
+        args = ['revoke', '--role', role, '--user', u, '--reason', reason or '']
+        if proj:
+            args += ['--project', proj]
+        if role in ('discipline_lead', 'flow_owner') and q:
+            args += ['--disc', q]
+        if role == 'block_owner':
+            args += ['--block', q]
+        plans.append(args)
+    return plans
+
+
+def readiness_data(project, days=30):
+    since = datetime.datetime.now() - datetime.timedelta(days=days)
+    blocked = collections.defaultdict(collections.Counter)
+    total = 0
+    for f in [f for f in glob.glob(os.path.join(ROOT, '.access_audit', '*.jsonl')) if not os.path.basename(f).startswith('test-')]:
+        for l in open(f):
+            try:
+                r = json.loads(l)
+            except ValueError:
+                continue
+            if r.get('project') != project or datetime.datetime.fromisoformat(r['at']) < since:
+                continue
+            total += 1
+            if r['decision'] in ('would-deny', 'deny'):
+                blocked[r['user']][r['action']] += 1
+    d = access.load_roles() or {}
+    return {'project': project, 'days': days, 'enforced': access.enforced(project, d), 'decisions': total,
+            'blocked': {u: dict(c.most_common()) for u, c in sorted(blocked.items())}}
+
+
+# ── commands (CLI) ─────────────────────────────────────────────────────────
+def cmd_report(a):
+    r = report_data(a.project)
+    print(f'{len(r["users"])} user(s){" on " + a.project if a.project else ""}:')
+    for u, roles in r['users'].items():
+        print(f'  {u:14s} {", ".join(roles)}')
+    problems = r['problems']
     print('\nproblems:' if problems else '\nno problems')
     for p in problems:
         print(f'  - {p}')
@@ -96,21 +159,15 @@ def cmd_report(a):
 
 
 def run_access(args):
-    r = subprocess.run([ACCESS] + args, capture_output=True, text=True)
-    print((r.stdout + r.stderr).strip())
-    return r.returncode
+    code, out = access_call(args)
+    print(out)
+    return code
 
 
 def cmd_onboard(a):
     if not login_exists(a.user):
         print(f'WARN  {a.user} is not a login on this host')
-    args = ['grant', '--role', a.role, '--user', a.user, '--reason', a.reason or '']
-    if a.project:
-        args += ['--project', a.project]
-    if a.disc:
-        args += ['--disc', a.disc]
-    if a.block:
-        args += ['--block', a.block]
+    args = onboard_args(a.user, a.role, a.project, a.disc, a.block, a.reason)
     print('plan: cbflow flow access ' + ' '.join(args))
     if not a.apply:
         print('dry run — --apply to grant (needs cad_admin, or the chip lead for their project\'s roles)')
@@ -119,21 +176,10 @@ def cmd_onboard(a):
 
 
 def cmd_offboard(a):
-    d = data()
-    ents = [e for e in entries(d) if e[0] == a.user and (not a.project or e[2] == a.project)]
-    if not ents:
+    plans = offboard_plans(a.user, a.project, a.reason)
+    if not plans:
         print(f'{a.user} holds no role' + (f' on {a.project}' if a.project else ''))
         return 0
-    plans = []
-    for u, role, proj, q in ents:
-        args = ['revoke', '--role', role, '--user', u, '--reason', a.reason or '']
-        if proj:
-            args += ['--project', proj]
-        if role in ('discipline_lead', 'flow_owner') and q:
-            args += ['--disc', q]
-        if role == 'block_owner':
-            args += ['--block', q]
-        plans.append(args)
     for p in plans:
         print('plan: cbflow flow access ' + ' '.join(p))
     if not a.apply:
@@ -146,30 +192,16 @@ def cmd_offboard(a):
 
 
 def cmd_readiness(a):
-    since = datetime.datetime.now() - datetime.timedelta(days=a.days)
-    blocked = collections.defaultdict(collections.Counter)
-    total = 0
-    for f in [f for f in glob.glob(os.path.join(ROOT, '.access_audit', '*.jsonl')) if not os.path.basename(f).startswith('test-')]:
-        for l in open(f):
-            try:
-                r = json.loads(l)
-            except ValueError:
-                continue
-            if r.get('project') != a.project or datetime.datetime.fromisoformat(r['at']) < since:
-                continue
-            total += 1
-            if r['decision'] in ('would-deny', 'deny'):
-                blocked[r['user']][r['action']] += 1
-    d = access.load_roles() or {}
-    state = 'ON' if access.enforced(a.project, d) else 'OFF (audit only)'
-    print(f'{a.project}: enforcement {state}; {total} access decision(s) in {a.days} day(s)')
-    if not blocked:
+    r = readiness_data(a.project, a.days)
+    state = 'ON' if r['enforced'] else 'OFF (audit only)'
+    print(f'{a.project}: enforcement {state}; {r["decisions"]} access decision(s) in {a.days} day(s)')
+    if not r['blocked']:
         print('nobody would be blocked by enforcement — ready: cbflow flow access enforce on --project '
               f'{a.project} --reason "..." (cad_admin)')
         return 0
     print('would be blocked if enforcement were on:')
-    for u, acts in sorted(blocked.items()):
-        print(f'  {u:14s} ' + ', '.join(f'{k} x{v}' for k, v in acts.most_common()))
+    for u, acts in r['blocked'].items():
+        print(f'  {u:14s} ' + ', '.join(f'{k} x{v}' for k, v in acts.items()))
     print('grant the missing roles (um.py onboard) or confirm these users should be blocked, then enforce.')
     return 1
 
@@ -195,8 +227,12 @@ def main():
     p.add_argument('--project', required=True)
     p.add_argument('--days', type=int, default=30)
     a = ap.parse_args()
-    return {'report': cmd_report, 'onboard': cmd_onboard, 'offboard': cmd_offboard,
-            'readiness': cmd_readiness}[a.cmd](a)
+    try:
+        return {'report': cmd_report, 'onboard': cmd_onboard, 'offboard': cmd_offboard,
+                'readiness': cmd_readiness}[a.cmd](a)
+    except ValueError as e:
+        print(f'ERROR: {e}', file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':

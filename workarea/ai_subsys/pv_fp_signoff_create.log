@@ -1,0 +1,46 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Handshake: release_tag → FP_EXIT
+[INFO]   Release dir: /Users/vmerugu/projects/CBflow_clone/test_releases/P1/ai_subsys/FP/FP_EXIT
+[INFO]     Available: def, gds, netlist
+  [1m============================================================[0m
+  [1mCBflow Run Creation[0m
+  ============================================================
+  Config:   /Users/vmerugu/projects/CBflow_clone/workarea/ai_subsys/uc_PV_signoff_P1_FP_EXIT.tcl
+  Project:  opensky
+  Design:   ai_subsys
+  Flow:     PV
+  Phase:    
+  Release:  v1.0.0
+  ────────────────────────────────────────────────────────────
+
+  [[32m[0m----------------------------------------]   0%  Validating configuration...[INFO]   RACE DAG: 22 jobs, 6 stages
+[WARNING]   RACE DB from an earlier run at this path archived: /Users/vmerugu/projects/CBflow_clone/.race_area/opensky/opensky/PD/PV/P1_run_PV_ai_subsys_p1_b1_fp_vmerugu_fbf25c.db.stale-20261123-092115
+[INFO]   RACE DB:  /Users/vmerugu/projects/CBflow_clone/.race_area/opensky/opensky/PD/PV/P1_run_PV_ai_subsys_p1_b1_fp_vmerugu_fbf25c.db
+  [[32m####[0m------------------------------------]  11%  Resolving release components...  [[32m########[0m--------------------------------]  22%  Building environment...  [[32m#############[0m---------------------------]  33%  Creating directory structure...  [[32m#################[0m-----------------------]  44%  Verifying engine DAG...  [[32m######################[0m------------------]  55%  Generating stage makefiles...  [[32m##########################[0m--------------]  66%  Writing run environment...  [[32m###############################[0m---------]  77%  Copying user configuration...  [[32m###################################[0m-----]  88%  Finalizing run setup...  [[32m########################################[0m] 100%  Complete.                              
+
+  [32m============================================================[0m
+  [32;1mRun Created Successfully[0m
+  [32m============================================================[0m
+
+  Run Directory:  [1mP1_run_PV_ai_subsys_p1_b1_fp[0m
+  Flow Type:      PV
+  Design:         ai_subsys
+  Phase:          
+
+  Next steps:
+    [36mcd P1_run_PV_ai_subsys_p1_b1_fp[0m
+    [36mcbflow run all[0m
+    [36mcbflow run status[0m
+

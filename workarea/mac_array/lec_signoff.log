@@ -1,0 +1,46 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P1         ║
+  ║  Design:   mac_array            Flow:   LEC        ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (LEC)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete LEC Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+RACE DB session limit reached (11/10)! Run 'cbflow manage delete-db' to free sessions.
+[INFO] RACE: 12 jobs, 4 stages
+  [compare1/run] FAILED (exit=1)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P1_run_LEC_mac_array_p1_b1/work/LEC/compare1/run/compare1_run.log
+  ERRORS:
+  ERROR: wrapper-inside-xterm exited rc=137 for compare
+  
+  Log tail:
+  INFO: compare run...
+FAILED: compare1_run (exit=1)
+
+FAILED. 3/12 completed, 1 failed.
+[INFO] Run completed: target=all result=FAIL
+
+============================================================
+  FAILURE REPORT
+============================================================
+  FAILED: compare1_run
+    Command: tclsh "/Users/vmerugu/projects/CBflow_clone/PD/cmds/LEC/opensource/yosys/v1.0.0/...
+    Exit:    1
+    Started: 2026-11-22T23:43:57.038411
+============================================================
+

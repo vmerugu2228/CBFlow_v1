@@ -1,0 +1,24 @@
+[11:33:58] === A: bypass cts1..signoff1
+[11:34:25]   place1 PASS
+[11:34:25]   markers: cts_opt1 cts1 pro1 route1 signoff1 
+[11:34:40]   release_data1 PASS
+[11:34:40]   manifest: release_dir /Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/PLACE_EXIT design gcd level DL3 milestone PLACE_EXIT source_node place1 
+[11:34:40]   release files: ./db/gcd.odb ./def/gcd.def ./gds/gcd.gds ./images/routing_layout.png ./lef/gcd.lef ./MANIFEST.json ./metrics.rpt ./netlist/gcd.cdl ./netlist/gcd.lvs.v ./netlist/gcd.pt.v ./netlist/gcd.v ./RELEASE_COMPLETE ./sdc/gcd_func.sdc ./sdc/gcd.sdc ./timing_snapshot.json 
+[11:34:40]   report dirs: init_design1 place1 
+[11:34:40]   export.source: 
+  [INFO]   Published: http://127.0.0.1:25890/published/90
+[11:34:42] === B: set-dep export_data1 -> place1
+[11:35:24]   release_data1 PASS
+[11:35:24]   ran: netlist1 sdc1 def1 upf1 init_design1 place1 export_data1 release_data1 
+[11:35:24]   manifest: release_dir /Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/PNR/PLACE_EXIT design gcd level DL3 milestone PLACE_EXIT source_node place1 
+[11:35:25]   release files: ./db/gcd.odb ./def/gcd.def ./gds/gcd.gds ./images/routing_layout.png ./lef/gcd.lef ./MANIFEST.json ./metrics.rpt ./netlist/gcd.cdl ./netlist/gcd.lvs.v ./netlist/gcd.pt.v ./netlist/gcd.v ./RELEASE_COMPLETE ./sdc/gcd_func.sdc ./sdc/gcd.sdc ./timing_snapshot.json 
+[11:35:25]   report dirs: init_design1 place1 
+[11:35:25]   export.source: 
+  [INFO]   Published: http://127.0.0.1:25890/published/91
+[11:35:26] === C: add export_data2 / release_data2 under place1
+[11:35:36]   nodes added
+[11:35:52]   release_data2 FAILED (see gcd/optC_release.log)
+[11:35:52]   ran: netlist1 sdc1 def1 upf1 init_design1 place1 
+[11:35:52]   P2_run_PNR_gcd_optC release_data2: NO manifest
+  [ERROR] --from-run P2_run_PNR_gcd_optC: run has no release from its release_data stage
+[11:35:53] === done

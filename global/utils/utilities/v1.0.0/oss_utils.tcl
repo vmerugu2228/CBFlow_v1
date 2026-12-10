@@ -2207,14 +2207,71 @@ proc oss_dont_touch {} {
     }
 }
 
-# Path groups <flow>(oss,path_groups) (NAME {from to}, from / to:
-# all_registers | all_inputs | all_outputs) — defined after the SDC so
-# repair_timing and the reports see them.
-proc oss_path_groups {} {
-    foreach {_g _ft} [oss_get [oss_flow_arr] oss,path_groups] {
-        lassign $_ft _from _to
-        group_path -name $_g -from [$_from] -to [$_to]
+# Path groups <flow>(oss,path_groups) {NAME {from to} ...}. from / to are a
+# token or a token list (union):
+#   regs     sequential cells that are not memory macros or clock gates
+#   inputs   input ports           outputs  output ports
+#   mems     memory-macro instances (library tag memory category)
+#   icgs     integrated clock gates (tech(<track>,icg_cells) + the master of
+#            tech(<track>,icg_scan_cell))
+#   any      no restriction on that side
+# (all_registers / all_inputs / all_outputs: the raw tool sets.) With the
+# default set R2R I2R R2O I2O CG MEM_IN MEM_OUT every timed path is in exactly
+# one group (oss_group_timing reports what no group claims as ungrouped).
+proc oss_path_group_objs {tok} {
+    global oss_pg_cache
+    if {[info exists oss_pg_cache($tok)]} { return $oss_pg_cache($tok) }
+    switch -- $tok {
+        inputs - all_inputs   { set _o [all_inputs] }
+        outputs - all_outputs { set _o [all_outputs] }
+        all_registers         { set _o [all_registers] }
+        mems {
+            set _o {}
+            foreach _m [oss_memory_cells] { lappend _o {*}[get_cells -hierarchical -quiet -filter "ref_name == $_m"] }
+        }
+        icgs {
+            set _o {}
+            set _ms [concat [oss_trk icg_cells] [lindex [split [oss_trk icg_scan_cell] /] 0]]
+            foreach _m [lsort -unique $_ms] { lappend _o {*}[get_cells -hierarchical -quiet -filter "ref_name == $_m"] }
+        }
+        regs {
+            set _skip [dict create]
+            foreach _c [concat [oss_path_group_objs mems] [oss_path_group_objs icgs]] { dict set _skip [get_full_name $_c] 1 }
+            set _o {}
+            foreach _c [all_registers] { if {![dict exists $_skip [get_full_name $_c]]} { lappend _o $_c } }
+        }
+        default { error "path group token '$tok' unknown (regs inputs outputs mems icgs any)" }
     }
+    set oss_pg_cache($tok) $_o
+    return $_o
+}
+# Define <flow>(oss,path_groups) in the loaded design (fresh endpoint sets;
+# defining a group again is harmless). Returns the groups defined — a group
+# whose from / to matches nothing in the design is left out.
+proc oss_define_path_groups {} {
+    unset -nocomplain ::oss_pg_cache
+    set _defined {}
+    foreach {_g _ft} [oss_get [oss_flow_arr] oss,path_groups] {
+        set _a [oss_path_group_args {*}$_ft]
+        if {[llength $_a] == 0} continue
+        catch {group_path -name $_g {*}$_a}
+        lappend _defined $_g
+    }
+    return $_defined
+}
+# group_path arguments of a group's {from to}; {} when a side matches nothing
+# in this design (the group is then not defined — an empty -from / -to would
+# mean "everything").
+proc oss_path_group_args {from to} {
+    set _args {}
+    foreach {_opt _toks} [list -from $from -to $to] {
+        if {$_toks eq "any"} continue
+        set _o {}
+        foreach _tk $_toks { lappend _o {*}[oss_path_group_objs $_tk] }
+        if {[llength $_o] == 0} { return {} }
+        lappend _args $_opt $_o
+    }
+    return $_args
 }
 
 # Low-power cell placement: every isolation / level-shifter instance
@@ -2293,12 +2350,14 @@ proc oss_report {file args} {
 
 # Worst setup/hold slack across the node's corners, written to a metrics file
 # the validate step and dashboards can read.
-# Path-group timing: <flow>(oss,path_groups) {NAME {from to} ...} (from / to =
-# all_registers | all_inputs | all_outputs). For every view (corner; {} =
-# the single loaded corner) x group x setup/hold: report
-# <prefix>_<setup|hold>_<group>[_<view>].rpt (<flow>(oss,path_groups,
-# report_paths) paths) and return "# scenario:"-ready lines
-# "<Setup|Hold> <group> <WNS|TNS> : value" per view as {view lines ...}.
+# Path-group timing: <flow>(oss,path_groups) (tokens: oss_path_group_objs).
+# For every view (corner; {} = the single loaded corner) x setup/hold x group:
+# report <prefix>_<setup|hold>_<group>[_<view>].rpt (<flow>(oss,path_groups,
+# report_paths) paths), the table <prefix>_path_groups.rpt (WNS / TNS / NVP /
+# endpoints per view x check x group + the endpoints no group claims) and
+# return "# scenario:"-ready lines "<Setup|Hold> <group> <WNS|TNS|NVP> : value"
+# per view as {view lines ...}. A group that matches nothing in the design is
+# N/A.
 # Number of violating paths (endpoints with negative slack), max = setup,
 # min = hold; args e.g. -corner <view>. (sta::endpoint_violation_count
 # crashes this OpenROAD build.)
@@ -2311,17 +2370,24 @@ proc oss_group_timing {views prefix} {
     set _arr [oss_flow_arr]
     set _groups [oss_get $_arr oss,path_groups]
     set _np [oss_get $_arr oss,path_groups,report_paths]
-    foreach {_g _ft} $_groups {
-        lassign $_ft _from _to
-        catch {group_path -name $_g -from [$_from] -to [$_to]}
-    }
+    # fresh endpoint sets (CTS may have cloned clock gates since read_constraints)
+    set _defined [oss_define_path_groups]
     set _copt [oss_corner_opt find_timing_paths]
     set _out {}
+    set T [list "Path-group timing ([oss_flow_arr](oss,path_groups): [join [dict keys $_groups] { }]; every timed path is in one group)" \
+                "Per group: [file tail $prefix]_<setup|hold>_<group>\[_<view>\].rpt (worst $_np paths); full reports: the stage setup / hold reports" "" \
+                [format "%-36s %-5s %-9s %10s %12s %7s %9s" view check group WNS TNS NVP endpoints]]
     foreach _v [expr {[llength $views] ? $views : [list {}]}] {
         set _cor [expr {$_v eq "" ? {} : [list $_copt $_v]}]
         set _L {}
         foreach {_chk _mm} {Setup max Hold min} {
+            set _sum 0
             foreach {_g _ft} $_groups {
+                if {$_g ni $_defined} {
+                    lappend _L "$_chk $_g WNS : N/A" "$_chk $_g TNS : N/A" "$_chk $_g NVP : N/A"
+                    lappend T [format "%-36s %-5s %-9s %10s %12s %7s %9s" [expr {$_v eq "" ? "-" : $_v}] $_chk $_g N/A N/A N/A "none in design"]
+                    continue
+                }
                 set _ends [find_timing_paths -path_group $_g -path_delay $_mm {*}$_cor \
                                -group_path_count 1000000 -endpoint_path_count 1 -sort_by_slack]
                 set _w ""; set _t 0.0; set _nv 0
@@ -2330,16 +2396,24 @@ proc oss_group_timing {views prefix} {
                     if {$_w eq "" || $_sl < $_w} { set _w $_sl }
                     if {$_sl < 0} { set _t [expr {$_t + $_sl}]; incr _nv }
                 }
+                incr _sum [llength $_ends]
                 # (not an expr ternary: expr would turn "15.310" back into 15.31)
                 if {$_w eq ""} { set _ws N/A; set _ts N/A; set _nv N/A } else { set _ws [cbflow_fmt_slack $_w]; set _ts [cbflow_fmt_slack $_t] }
                 lappend _L "$_chk $_g WNS : $_ws" "$_chk $_g TNS : $_ts" "$_chk $_g NVP : $_nv"
+                lappend T [format "%-36s %-5s %-9s %10s %12s %7s %9s" [expr {$_v eq "" ? "-" : $_v}] $_chk $_g $_ws $_ts $_nv [llength $_ends]]
                 set _rpt "${prefix}_[string tolower $_chk]_${_g}[expr {$_v eq "" ? "" : "_$_v"}].rpt"
                 oss_report $_rpt report_checks -path_group $_g -path_delay $_mm {*}$_cor \
                     -group_path_count $_np -format full_clock_expanded
             }
+            # endpoints no group claims (async / unclocked / child-block pins …)
+            set _all [llength [find_timing_paths -path_delay $_mm {*}$_cor -group_path_count 1000000 -endpoint_path_count 1]]
+            set _ug [expr {$_all - $_sum}]
+            lappend _L "$_chk ungrouped endpoints : $_ug"
+            lappend T [format "%-36s %-5s %-9s %10s %12s %7s %9s" [expr {$_v eq "" ? "-" : $_v}] $_chk (ungrouped) - - - $_ug]
         }
         lappend _out $_v $_L
     }
+    set _fh [open "${prefix}_path_groups.rpt" w]; puts $_fh [join $T \n]; close $_fh
     return $_out
 }
 
@@ -2418,6 +2492,8 @@ proc oss_write_qor {tag} {
     puts $_fh "set qor(tns_setup) [sta::total_negative_slack -max]"
     puts $_fh "set qor(instances) [llength [[ord::get_db_block] getInsts]]"
     close $_fh
+    # full reports: the worst paths of every path group, labelled by group
+    oss_define_path_groups
     oss_report "$::REPORTS_DIR/${tag}_setup.rpt" report_checks -path_delay max -group_path_count 5
     oss_report "$::REPORTS_DIR/${tag}_hold.rpt" report_checks -path_delay min -group_path_count 5
     oss_report "$::REPORTS_DIR/${tag}_area.rpt" report_design_area

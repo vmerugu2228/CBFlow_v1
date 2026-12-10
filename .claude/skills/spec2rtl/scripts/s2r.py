@@ -228,6 +228,12 @@ def cmd_ctx(a):
     if rc:
         die(f'spec check failed (see {a.work}/spec_check.log):\n{out[-800:]}')
     regs = compile_regs(a.spec, s, a.work)
+    return write_ctx(a, s, regs)
+
+
+def write_ctx(a, s, regs):
+    """<work>/ctx.md from the checked spec (<work>/spec.json) and the register-block files
+    `regs`; prints the one-line summary (the MCP server calls it with regs of an RTL_SPEC run)."""
     L = [f'# {s["block"]} — design brief (from {os.path.basename(a.spec)})', '',
          (s.get('description') or '').strip(), '']
     L += ['## Clocks / resets'] + [f'- clock `{c["port"]}` {c.get("period_ns")} ns' for c in s.get('clocks', [])] + \

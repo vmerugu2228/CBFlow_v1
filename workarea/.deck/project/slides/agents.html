@@ -1,0 +1,46 @@
+<section id="agents">
+<p class="eyebrow">CBFLOW · AI AGENTS · NOV 2026</p>
+<h2 class="title">16 agents cover spec to GDS — 8 port as they are, 8 need tool adapters</h2>
+<div class="grid">
+<div class="col">
+<div class="group">
+<h3 class="ghead">Spec &amp; RTL</h3>
+<p class="row"><b>spec2rtl</b> — spec to RTL, reference model, lint · sim · formal gates · <span class="adapt">Adapter</span></p>
+<p class="row"><b>rtl-timing</b> — critical RTL chains per module, timing-fix rounds · <span class="adapt">Adapter</span></p>
+<p class="row"><b>flow-diagram</b> — block / pipeline diagrams from a data-only spec · <span class="ready">Ready</span></p>
+</div>
+<div class="group">
+<h3 class="ghead">Signoff &amp; compute</h3>
+<p class="row"><b>checklist</b> — exit checklists all disciplines, triage, verified-fix store · <span class="ready">Ready</span></p>
+<p class="row"><b>lsf-manager</b> — used vs allocated, right-sizing, stuck runs, idle sessions · <span class="ready">Ready</span></p>
+</div>
+</div>
+<div class="col">
+<div class="group">
+<h3 class="ghead">Implementation &amp; closure</h3>
+<p class="row"><b>rtl2gds</b> — hierarchy bottom-up SYNTH→PV, strict gates, releases, locks · <span class="adapt">Adapter</span></p>
+<p class="row"><b>floorplan</b> — die sizing, macros, pins, congestion probe · <span class="adapt">Adapter</span></p>
+<p class="row"><b>timing-eco</b> — minimal ECO list, no-regression gate · <span class="adapt">Adapter</span></p>
+<p class="row"><b>drc-fix</b> — classify, local repair, re-check with PV · <span class="adapt">Adapter</span></p>
+<p class="row"><b>mmmc-manager</b> — corners / scenarios, QoR across views · <span class="adapt">Adapter</span></p>
+<p class="row"><b>library-manager</b> — two-layer tags, view and cell checks · <span class="adapt">Adapter</span></p>
+</div>
+<div class="group">
+<h3 class="ghead">Platform &amp; governance</h3>
+<p class="row"><b>flow-manager · project-kickoff · config-manager · cmd-manager · user-manager</b> — frozen flow releases, new projects, owner-gated configs, roles &amp; audit · <span class="ready">Ready</span></p>
+</div>
+</div>
+<div class="panel">
+<p class="ph">Porting readiness</p>
+<div class="stats">
+<div class="stat stat-ready"><p class="num">8</p><p class="lbl">ready as they are</p></div>
+<div class="stat stat-adapt"><p class="num">8</p><p class="lbl">need tool adapters</p></div>
+</div>
+<p class="pt"><b>Portable today:</b> exit / release governance, roles &amp; audit, flow releases, script-enforced gates, node validation, learned fixes, compute tracking.</p>
+<p class="pt"><b>Adapter work:</b> report parsers + commands for PrimeTime / Tempus, Calibre / ICV, Innovus / FC — framework handlers already exist.</p>
+<p class="pt"><b>Proven on:</b> sky130 open-source flow, opensky hierarchy. LSF accounting unit-tested only.</p>
+<p class="pt"><b>Before a real tape-out:</b> IR/EM, SI, fill / density, RTL→gate LEC, MBIST.</p>
+</div>
+</div>
+<aside>Sixteen agents span the lifecycle. Ready means the agent drives CBflow itself — configs, releases, exits, roles, compute — so it works the same with commercial tools or another technology. Adapter means the agent reads open-source tool reports or emits open-source tool commands (OpenROAD, OpenSTA, Yosys, KLayout, Magic, Verilator); porting it means adding a parser and command emitter per commercial tool. Its gating and approval logic carries over unchanged. Everything so far is proven on the sky130 open-source flow; the LSF accounting path is unit-tested on sample output only. The signoff checks still missing for a foundry tape-out are listed bottom right.</aside>
+</section>

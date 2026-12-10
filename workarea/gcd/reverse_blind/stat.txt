@@ -1,0 +1,99 @@
+
+10. Printing statistics.
+
+=== gcd ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      234 wires
+     1435 wire bits
+       45 public wires
+      462 public wire bits
+       19 ports
+      137 port bits
+      217 cells
+        4   $add
+        1   $and
+       28   $eq
+       10   $logic_and
+       24   $logic_not
+        3   $logic_or
+        1   $lt
+       89   $mux
+       25   $ne
+        3   $not
+        6   $pmux
+        6   $reduce_and
+        2   $reduce_bool
+        1   $sdff
+       10   $sdffe
+        2   $sub
+        2   sky130_sram_1kbyte_1rw1r_32x256_8
+        1 submodules
+        1   gcd_regs$gcd.u_regs
+
+=== gcd_regs$gcd.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      187 wires
+     1303 wire bits
+       41 public wires
+      531 public wire bits
+       14 ports
+      200 port bits
+      181 cells
+       25   $and
+       10   $eq
+        9   $logic_and
+        5   $logic_not
+        1   $logic_or
+       70   $mux
+       22   $ne
+        8   $not
+        8   $or
+        9   $reduce_and
+        1   $reduce_or
+       13   $sdffe
+
+=== design hierarchy ===
+
+        +----------Count including submodules.
+        | 
+      398 gcd
+      181 gcd_regs$gcd.u_regs
+
+        +----------Count including submodules.
+        | 
+      421 wires
+     2738 wire bits
+       86 public wires
+      993 public wire bits
+       33 ports
+      337 port bits
+        - memories
+        - memory bits
+        - processes
+      398 cells
+        4   $add
+       26   $and
+       38   $eq
+       19   $logic_and
+       29   $logic_not
+        4   $logic_or
+        1   $lt
+      159   $mux
+       47   $ne
+       11   $not
+        8   $or
+        6   $pmux
+       15   $reduce_and
+        2   $reduce_bool
+        1   $reduce_or
+        1   $sdff
+       23   $sdffe
+        2   $sub
+        2   sky130_sram_1kbyte_1rw1r_32x256_8
+        1 submodules
+        1   gcd_regs$gcd.u_regs
+

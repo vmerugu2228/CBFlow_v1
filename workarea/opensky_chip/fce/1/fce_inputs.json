@@ -1,0 +1,625 @@
+{
+ "project": "opensky",
+ "phase": "P1",
+ "top": "opensky_chip",
+ "uc": "/Users/vmerugu/projects/CBflow_clone/workarea/opensky_chip/uc_FP_openroad_P1.tcl",
+ "workarea": "/Users/vmerugu/projects/CBflow_clone/workarea/opensky_chip",
+ "release_root": "/Users/vmerugu/projects/CBflow_clone/test_releases",
+ "lib_tag": "OSS1",
+ "hier": {
+  "opensky_chip": {
+   "level": "DL1",
+   "parent": "",
+   "children": [
+    "ctrl_subsys",
+    "ai_subsys"
+   ]
+  },
+  "ctrl_subsys": {
+   "level": "DL2",
+   "parent": "opensky_chip",
+   "children": [
+    "gcd"
+   ]
+  },
+  "ai_subsys": {
+   "level": "DL2",
+   "parent": "opensky_chip",
+   "children": [
+    "mac_array"
+   ]
+  },
+  "gcd": {
+   "level": "DL3",
+   "parent": "ctrl_subsys",
+   "children": []
+  },
+  "mac_array": {
+   "level": "DL3",
+   "parent": "ai_subsys",
+   "children": []
+  }
+ },
+ "netlist": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/opensky_chip/SYNTH/P1_SYNTH_v1/netlist/opensky_chip.v",
+ "synth_release": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/opensky_chip/SYNTH/P1_SYNTH_v1",
+ "die": [
+  0.0,
+  0.0,
+  4300.0,
+  4400.0
+ ],
+ "core": [
+  10.120000000000001,
+  10.88,
+  4289.88,
+  4389.12
+ ],
+ "core_margin": 10.0,
+ "halo": 10.0,
+ "halo_src": "FP_openroad_config.tcl",
+ "macro_channel": 60.0,
+ "top_util_pct": 10.0,
+ "top_std_area_um2": 53.8016,
+ "top_logic_um2": 538.0,
+ "tech": {
+  "site": 0.46,
+  "row": 2.72,
+  "grid": 0.005,
+  "rail_pitch": 54.4,
+  "stack": "5M",
+  "track": "hd",
+  "routing_layers": [
+   {
+    "layer": "met1",
+    "dir": "H",
+    "pitch_um": 0.34
+   },
+   {
+    "layer": "met2",
+    "dir": "V",
+    "pitch_um": 0.46
+   },
+   {
+    "layer": "met3",
+    "dir": "H",
+    "pitch_um": 0.68
+   },
+   {
+    "layer": "met4",
+    "dir": "V",
+    "pitch_um": 0.92
+   },
+   {
+    "layer": "met5",
+    "dir": "H",
+    "pitch_um": 3.4
+   }
+  ],
+  "pin_layers": {
+   "h": "met3",
+   "v": "met2"
+  }
+ },
+ "children": [
+  {
+   "master": "ai_subsys",
+   "insts": [
+    "u_ai_subsys"
+   ],
+   "inst": "u_ai_subsys",
+   "dl2": true,
+   "lef": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/block/ai_subsys/lef/ai_subsys.lef",
+   "lef_size": [
+    3779.58,
+    4260.9
+   ],
+   "lef_pin_sides": {
+    "top": 84
+   },
+   "lef_pins": 84,
+   "resize_allowed": false,
+   "uc": "/Users/vmerugu/projects/CBflow_clone/workarea/ai_subsys/uc_FP_openroad_P1.tcl",
+   "std_area_um2": 15806.4096,
+   "target_util_pct": 10.0,
+   "uc_die": [
+    0.0,
+    0.0,
+    3779.58,
+    4260.9
+   ],
+   "core_margin": 10.0,
+   "macros": [
+    {
+     "master": "mac_array",
+     "n": 1,
+     "size": [
+      3739.135,
+      3739.135
+     ]
+    }
+   ],
+   "macro_area_um2": 14131095.9,
+   "required_core_um2": 14289160.0,
+   "lef_core_um2": 15944002.8,
+   "achieved_util_pct": 0.87,
+   "port_dirs": {
+    "addr": "input",
+    "clk": "input",
+    "mac_iso": "input",
+    "rdata": "output",
+    "rst_n": "input",
+    "scan_enable_0": "input",
+    "scan_in_0": "input",
+    "scan_in_1": "input",
+    "scan_in_2": "input",
+    "scan_in_3": "input",
+    "scan_out_0": "output",
+    "scan_out_1": "output",
+    "scan_out_2": "output",
+    "scan_out_3": "output",
+    "sel": "input",
+    "wdata": "input",
+    "we": "input"
+   },
+   "port_names": [
+    "addr[0]",
+    "addr[1]",
+    "addr[2]",
+    "addr[3]",
+    "addr[4]",
+    "addr[5]",
+    "clk",
+    "mac_iso",
+    "rdata[0]",
+    "rdata[10]",
+    "rdata[11]",
+    "rdata[12]",
+    "rdata[13]",
+    "rdata[14]",
+    "rdata[15]",
+    "rdata[16]",
+    "rdata[17]",
+    "rdata[18]",
+    "rdata[19]",
+    "rdata[1]",
+    "rdata[20]",
+    "rdata[21]",
+    "rdata[22]",
+    "rdata[23]",
+    "rdata[24]",
+    "rdata[25]",
+    "rdata[26]",
+    "rdata[27]",
+    "rdata[28]",
+    "rdata[29]",
+    "rdata[2]",
+    "rdata[30]",
+    "rdata[31]",
+    "rdata[3]",
+    "rdata[4]",
+    "rdata[5]",
+    "rdata[6]",
+    "rdata[7]",
+    "rdata[8]",
+    "rdata[9]",
+    "rst_n",
+    "scan_enable_0",
+    "scan_in_0",
+    "scan_in_1",
+    "scan_in_2",
+    "scan_in_3",
+    "scan_out_0",
+    "scan_out_1",
+    "scan_out_2",
+    "scan_out_3",
+    "sel",
+    "wdata[0]",
+    "wdata[10]",
+    "wdata[11]",
+    "wdata[12]",
+    "wdata[13]",
+    "wdata[14]",
+    "wdata[15]",
+    "wdata[16]",
+    "wdata[17]",
+    "wdata[18]",
+    "wdata[19]",
+    "wdata[1]",
+    "wdata[20]",
+    "wdata[21]",
+    "wdata[22]",
+    "wdata[23]",
+    "wdata[24]",
+    "wdata[25]",
+    "wdata[26]",
+    "wdata[27]",
+    "wdata[28]",
+    "wdata[29]",
+    "wdata[2]",
+    "wdata[30]",
+    "wdata[31]",
+    "wdata[3]",
+    "wdata[4]",
+    "wdata[5]",
+    "wdata[6]",
+    "wdata[7]",
+    "wdata[8]",
+    "wdata[9]",
+    "we"
+   ],
+   "lef_port_sides": {
+    "addr": "top",
+    "clk": "top",
+    "mac_iso": "top",
+    "rdata": "top",
+    "rst_n": "top",
+    "scan_enable_0": "top",
+    "scan_in_0": "top",
+    "scan_in_1": "top",
+    "scan_in_2": "top",
+    "scan_in_3": "top",
+    "scan_out_0": "top",
+    "scan_out_1": "top",
+    "scan_out_2": "top",
+    "scan_out_3": "top",
+    "sel": "top",
+    "wdata": "top",
+    "we": "top"
+   },
+   "sizing": "fixed (LEF)",
+   "libs": {
+    "ss_1p60v_100c": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/block/ai_subsys/lib/ai_subsys__ss_1p60v_100c.lib",
+    "ss_1p60v_m40c": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/block/ai_subsys/lib/ai_subsys__ss_1p60v_m40c.lib"
+   },
+   "sdc": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/block/ai_subsys/sdc/ai_subsys.sdc"
+  },
+  {
+   "master": "ctrl_subsys",
+   "insts": [
+    "u_ctrl_subsys"
+   ],
+   "inst": "u_ctrl_subsys",
+   "dl2": true,
+   "lef": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/block/ctrl_subsys/lef/ctrl_subsys.lef",
+   "lef_size": [
+    350.28,
+    350.28
+   ],
+   "lef_pin_sides": {
+    "left": 152
+   },
+   "lef_pins": 152,
+   "resize_allowed": false,
+   "uc": "/Users/vmerugu/projects/CBflow_clone/workarea/ctrl_subsys/uc_FP_openroad_P1.tcl",
+   "std_area_um2": 6967.9328,
+   "target_util_pct": 10.0,
+   "uc_die": null,
+   "core_margin": 10.0,
+   "macros": [
+    {
+     "master": "gcd",
+     "n": 1,
+     "size": [
+      178.505,
+      178.505
+     ]
+    }
+   ],
+   "macro_area_um2": 39404.2,
+   "required_core_um2": 109083.6,
+   "lef_core_um2": 109084.9,
+   "achieved_util_pct": 10.0,
+   "port_dirs": {
+    "ai_addr": "output",
+    "ai_rdata": "input",
+    "ai_sel": "output",
+    "ai_wdata": "output",
+    "ai_we": "output",
+    "clk": "input",
+    "gcd_pwr_en": "output",
+    "host_addr": "input",
+    "host_rdata": "output",
+    "host_re": "input",
+    "host_wdata": "input",
+    "host_we": "input",
+    "irq": "output",
+    "mac_iso": "output",
+    "mac_pwr_en": "output",
+    "rst_n": "input"
+   },
+   "port_names": [
+    "ai_addr[0]",
+    "ai_addr[1]",
+    "ai_addr[2]",
+    "ai_addr[3]",
+    "ai_addr[4]",
+    "ai_addr[5]",
+    "ai_rdata[0]",
+    "ai_rdata[10]",
+    "ai_rdata[11]",
+    "ai_rdata[12]",
+    "ai_rdata[13]",
+    "ai_rdata[14]",
+    "ai_rdata[15]",
+    "ai_rdata[16]",
+    "ai_rdata[17]",
+    "ai_rdata[18]",
+    "ai_rdata[19]",
+    "ai_rdata[1]",
+    "ai_rdata[20]",
+    "ai_rdata[21]",
+    "ai_rdata[22]",
+    "ai_rdata[23]",
+    "ai_rdata[24]",
+    "ai_rdata[25]",
+    "ai_rdata[26]",
+    "ai_rdata[27]",
+    "ai_rdata[28]",
+    "ai_rdata[29]",
+    "ai_rdata[2]",
+    "ai_rdata[30]",
+    "ai_rdata[31]",
+    "ai_rdata[3]",
+    "ai_rdata[4]",
+    "ai_rdata[5]",
+    "ai_rdata[6]",
+    "ai_rdata[7]",
+    "ai_rdata[8]",
+    "ai_rdata[9]",
+    "ai_sel",
+    "ai_wdata[0]",
+    "ai_wdata[10]",
+    "ai_wdata[11]",
+    "ai_wdata[12]",
+    "ai_wdata[13]",
+    "ai_wdata[14]",
+    "ai_wdata[15]",
+    "ai_wdata[16]",
+    "ai_wdata[17]",
+    "ai_wdata[18]",
+    "ai_wdata[19]",
+    "ai_wdata[1]",
+    "ai_wdata[20]",
+    "ai_wdata[21]",
+    "ai_wdata[22]",
+    "ai_wdata[23]",
+    "ai_wdata[24]",
+    "ai_wdata[25]",
+    "ai_wdata[26]",
+    "ai_wdata[27]",
+    "ai_wdata[28]",
+    "ai_wdata[29]",
+    "ai_wdata[2]",
+    "ai_wdata[30]",
+    "ai_wdata[31]",
+    "ai_wdata[3]",
+    "ai_wdata[4]",
+    "ai_wdata[5]",
+    "ai_wdata[6]",
+    "ai_wdata[7]",
+    "ai_wdata[8]",
+    "ai_wdata[9]",
+    "ai_we",
+    "clk",
+    "gcd_pwr_en",
+    "host_addr[0]",
+    "host_addr[1]",
+    "host_addr[2]",
+    "host_addr[3]",
+    "host_addr[4]",
+    "host_addr[5]",
+    "host_addr[6]",
+    "host_addr[7]",
+    "host_rdata[0]",
+    "host_rdata[10]",
+    "host_rdata[11]",
+    "host_rdata[12]",
+    "host_rdata[13]",
+    "host_rdata[14]",
+    "host_rdata[15]",
+    "host_rdata[16]",
+    "host_rdata[17]",
+    "host_rdata[18]",
+    "host_rdata[19]",
+    "host_rdata[1]",
+    "host_rdata[20]",
+    "host_rdata[21]",
+    "host_rdata[22]",
+    "host_rdata[23]",
+    "host_rdata[24]",
+    "host_rdata[25]",
+    "host_rdata[26]",
+    "host_rdata[27]",
+    "host_rdata[28]",
+    "host_rdata[29]",
+    "host_rdata[2]",
+    "host_rdata[30]",
+    "host_rdata[31]",
+    "host_rdata[3]",
+    "host_rdata[4]",
+    "host_rdata[5]",
+    "host_rdata[6]",
+    "host_rdata[7]",
+    "host_rdata[8]",
+    "host_rdata[9]",
+    "host_re",
+    "host_wdata[0]",
+    "host_wdata[10]",
+    "host_wdata[11]",
+    "host_wdata[12]",
+    "host_wdata[13]",
+    "host_wdata[14]",
+    "host_wdata[15]",
+    "host_wdata[16]",
+    "host_wdata[17]",
+    "host_wdata[18]",
+    "host_wdata[19]",
+    "host_wdata[1]",
+    "host_wdata[20]",
+    "host_wdata[21]",
+    "host_wdata[22]",
+    "host_wdata[23]",
+    "host_wdata[24]",
+    "host_wdata[25]",
+    "host_wdata[26]",
+    "host_wdata[27]",
+    "host_wdata[28]",
+    "host_wdata[29]",
+    "host_wdata[2]",
+    "host_wdata[30]",
+    "host_wdata[31]",
+    "host_wdata[3]",
+    "host_wdata[4]",
+    "host_wdata[5]",
+    "host_wdata[6]",
+    "host_wdata[7]",
+    "host_wdata[8]",
+    "host_wdata[9]",
+    "host_we",
+    "irq",
+    "mac_iso",
+    "mac_pwr_en",
+    "rst_n"
+   ],
+   "lef_port_sides": {
+    "ai_addr": "left",
+    "ai_rdata": "left",
+    "ai_sel": "left",
+    "ai_wdata": "left",
+    "ai_we": "left",
+    "clk": "left",
+    "gcd_pwr_en": "left",
+    "host_addr": "left",
+    "host_rdata": "left",
+    "host_re": "left",
+    "host_wdata": "left",
+    "host_we": "left",
+    "irq": "left",
+    "mac_iso": "left",
+    "mac_pwr_en": "left",
+    "rst_n": "left"
+   },
+   "sizing": "fixed (LEF)",
+   "libs": {
+    "ss_1p60v_100c": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/block/ctrl_subsys/lib/ctrl_subsys__ss_1p60v_100c.lib",
+    "ss_1p60v_m40c": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/block/ctrl_subsys/lib/ctrl_subsys__ss_1p60v_m40c.lib"
+   },
+   "sdc": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/block/ctrl_subsys/sdc/ctrl_subsys.sdc"
+  }
+ ],
+ "timing": {
+  "views": [
+   {
+    "view": "func_ss_1p60v_rc_max_100c",
+    "lib_set": "ss_1p60v_100c",
+    "rc_corner": "rc_max",
+    "stdcell_lib": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/stdcell/lib/hd/svt_ss_1p60v_100c_sky130_fd_sc_hd__ss_100C_1v60.lib",
+    "layer_rc": {
+     "met1": [
+      0.0002452,
+      0.001321
+     ],
+     "met2": [
+      0.0001823,
+      0.001337
+     ],
+     "met3": [
+      0.0002778,
+      0.0001822
+     ],
+     "met4": [
+      0.0002134,
+      0.000183
+     ],
+     "met5": [
+      0.0002475,
+      2.028e-05
+     ]
+    }
+   },
+   {
+    "view": "func_ss_1p60v_rc_max_m40c",
+    "lib_set": "ss_1p60v_m40c",
+    "rc_corner": "rc_max",
+    "stdcell_lib": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/stdcell/lib/hd/svt_ss_1p60v_m40c_sky130_fd_sc_hd__ss_n40C_1v60.lib",
+    "layer_rc": {
+     "met1": [
+      0.0002452,
+      0.001321
+     ],
+     "met2": [
+      0.0001823,
+      0.001337
+     ],
+     "met3": [
+      0.0002778,
+      0.0001822
+     ],
+     "met4": [
+      0.0002134,
+      0.000183
+     ],
+     "met5": [
+      0.0002475,
+      2.028e-05
+     ]
+    }
+   }
+  ],
+  "buffer_cell": "sky130_fd_sc_hd__buf_2/A/X",
+  "wire_layer": "met2",
+  "derate_late": 1.05,
+  "max_transition": 0.5
+ },
+ "stdcell_lib": "/Users/vmerugu/eda/lib_tags/skywater_130nm/OSS1/stdcell/lib/hd/svt_ss_1p60v_100c_sky130_fd_sc_hd__ss_100C_1v60.lib",
+ "sdc": {
+  "sdc": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/opensky_chip/SYNTH/P1_SYNTH_v1/sdc/opensky_chip.sdc",
+  "clocks": {
+   "core_clock": {
+    "period": 20.0,
+    "ports": [
+     "clk"
+    ]
+   }
+  },
+  "uncertainty": 0.5,
+  "input_delay": {
+   "host_re": 4.0,
+   "host_we": 4.0,
+   "host_addr": 4.0,
+   "host_wdata": 4.0,
+   "scan_enable_0": 4.0,
+   "scan_in_0": 4.0
+  },
+  "output_delay": {
+   "gcd_pwr_en": 4.0,
+   "irq": 4.0,
+   "mac_pwr_en": 4.0,
+   "host_rdata": 4.0,
+   "scan_out_0": 4.0
+  },
+  "false_from": [
+   "rst_n"
+  ],
+  "period": 20.0
+ },
+ "sdc_path": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/opensky_chip/SYNTH/P1_SYNTH_v1/sdc/opensky_chip.sdc",
+ "sta_reports": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/opensky_chip/STA/PRO_EXIT/reports/sta",
+ "current_placement": {
+  "source": "inline coordinates in fp(oss,macro,placement) (should be a place_macro file)",
+  "insts": {
+   "u_ai_subsys": [
+    40.0,
+    54.4,
+    "R0"
+   ],
+   "u_ctrl_subsys": [
+    3880.0,
+    544.0,
+    "R0"
+   ]
+  }
+ },
+ "missing": [],
+ "resolved_from": "/Users/vmerugu/projects/CBflow_clone/workarea/opensky_chip/P1_run_FP_opensky_chip_p1_b1"
+}

@@ -1,0 +1,46 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P3         ║
+  ║  Design:   gcd                  Flow:   PNR        ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (PNR)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete PNR Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+RACE DB session limit reached (34/10)! Run 'cbflow manage delete-db' to free sessions.
+[INFO] RACE: 49 jobs, 13 stages
+  [release_data1/run] FAILED (exit=1)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/gcd/P3_run_PNR_gcd_p3_opts/work/PNR/release_data1/run/release_data1_run.log
+  ERRORS:
+  ERROR: wrapper-inside-xterm exited rc=1 for release_data
+  
+  Log tail:
+  INFO: release_data run...
+FAILED: release_data1_run (exit=1)
+
+FAILED. 45/49 completed, 1 failed.
+[INFO] Run completed: target=all result=FAIL
+
+============================================================
+  FAILURE REPORT
+============================================================
+  FAILED: release_data1_run
+    Command: tclsh "/Users/vmerugu/projects/CBflow_clone/PD/cmds/PNR/opensource/openroad/v1.0...
+    Exit:    1
+    Started: 2026-11-29T00:02:51.116980
+============================================================
+

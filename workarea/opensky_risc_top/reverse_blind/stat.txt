@@ -1,0 +1,1402 @@
+
+10. Printing statistics.
+
+=== opensky_risc_top ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      294 wires
+     3414 wire bits
+      197 public wires
+     3032 public wire bits
+       38 ports
+      221 port bits
+      144 cells
+        1   $and
+       15   $dff
+        9   $eq
+        1   $logic_not
+       32   $logic_or
+       66   $mux
+        1   $ne
+        2   $sdff
+        1   $sdffe
+       16   sky130_sram_1kbyte_1rw1r_32x256_8
+       19 submodules
+        1   sr_ahb2apb$opensky_risc_top.u_ahb2apb
+        1   sr_bootrom$opensky_risc_top.u_bootrom
+        1   sr_bus$opensky_risc_top.u_bus
+        1   sr_clint$opensky_risc_top.u_clint
+        1   sr_core$opensky_risc_top.u_core
+        1   sr_dm$opensky_risc_top.u_dm
+        1   sr_dtm$opensky_risc_top.u_dtm
+        1   sr_gpio$opensky_risc_top.u_gpio
+        1   sr_i2c$opensky_risc_top.u_i2c
+        1   sr_plic$opensky_risc_top.u_plic
+        1   sr_qspi$opensky_risc_top.u_qspi
+        1   sr_spi$opensky_risc_top.u_spi
+        1   sr_tcm_if$opensky_risc_top.u_dtcm_if
+        1   sr_tcm_if$opensky_risc_top.u_itcm_if
+        1   sr_timer$opensky_risc_top.u_timer
+        1   sr_uart$opensky_risc_top.u_uart
+        1   sr_wb2apb$opensky_risc_top.u_wb2apb
+        1   sr_wbs$opensky_risc_top.u_wbs
+        1   sr_wdt$opensky_risc_top.u_wdt
+
+=== sr_add$opensky_risc_top.u_core.u_add_br ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      139 wires
+      707 wire bits
+        8 public wires
+      514 public wire bits
+        5 ports
+       98 port bits
+      392 cells
+      260   $and
+      130   $or
+        2   $xor
+
+=== sr_add$opensky_risc_top.u_core.u_add_bt ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      139 wires
+      707 wire bits
+        8 public wires
+      514 public wire bits
+        5 ports
+       98 port bits
+      392 cells
+      260   $and
+      130   $or
+        2   $xor
+
+=== sr_add$opensky_risc_top.u_core.u_add_idt ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      139 wires
+      707 wire bits
+        8 public wires
+      514 public wire bits
+        5 ports
+       98 port bits
+      392 cells
+      260   $and
+      130   $or
+        2   $xor
+
+=== sr_add$opensky_risc_top.u_core.u_add_mul ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      345 wires
+     1789 wire bits
+        8 public wires
+     1322 public wire bits
+        5 ports
+      200 port bits
+     1010 cells
+      672   $and
+      336   $or
+        2   $xor
+
+=== sr_add$opensky_risc_top.u_core.u_alu.u_add ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      139 wires
+      707 wire bits
+        8 public wires
+      514 public wire bits
+        5 ports
+       98 port bits
+      392 cells
+      260   $and
+      130   $or
+        2   $xor
+
+=== sr_add$opensky_risc_top.u_core.u_alu.u_sub ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      139 wires
+      707 wire bits
+        8 public wires
+      514 public wire bits
+        5 ports
+       98 port bits
+      392 cells
+      260   $and
+      130   $or
+        2   $xor
+
+=== sr_add$opensky_risc_top.u_core.u_div.u_neg_a ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      139 wires
+      707 wire bits
+        8 public wires
+      514 public wire bits
+        5 ports
+       98 port bits
+      392 cells
+      260   $and
+      130   $or
+        2   $xor
+
+=== sr_add$opensky_risc_top.u_core.u_div.u_neg_b ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      139 wires
+      707 wire bits
+        8 public wires
+      514 public wire bits
+        5 ports
+       98 port bits
+      392 cells
+      260   $and
+      130   $or
+        2   $xor
+
+=== sr_add$opensky_risc_top.u_core.u_div.u_neg_q ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      139 wires
+      707 wire bits
+        8 public wires
+      514 public wire bits
+        5 ports
+       98 port bits
+      392 cells
+      260   $and
+      130   $or
+        2   $xor
+
+=== sr_add$opensky_risc_top.u_core.u_div.u_neg_r ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      139 wires
+      707 wire bits
+        8 public wires
+      514 public wire bits
+        5 ports
+       98 port bits
+      392 cells
+      260   $and
+      130   $or
+        2   $xor
+
+=== sr_add$opensky_risc_top.u_core.u_div.u_sub ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      145 wires
+      797 wire bits
+        8 public wires
+      596 public wire bits
+        5 ports
+      101 port bits
+      410 cells
+      272   $and
+      136   $or
+        2   $xor
+
+=== sr_ahb2apb$opensky_risc_top.u_ahb2apb ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      105 wires
+      715 wire bits
+       27 public wires
+      286 public wire bits
+       22 ports
+      216 port bits
+       88 cells
+       13   $eq
+        4   $logic_and
+       11   $logic_not
+        4   $logic_or
+       33   $mux
+       10   $ne
+        2   $pmux
+        5   $reduce_and
+        5   $sdffe
+        1   $shl
+
+=== sr_alu$opensky_risc_top.u_core.u_alu ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       29 wires
+      409 wire bits
+       15 public wires
+      271 public wire bits
+        5 ports
+      133 port bits
+       20 cells
+        1   $and
+        9   $eq
+        1   $logic_not
+        1   $mux
+        1   $not
+        1   $or
+        1   $pmux
+        1   $shl
+        1   $shr
+        1   $sshr
+        2   $xor
+        2 submodules
+        1   sr_add$opensky_risc_top.u_core.u_alu.u_add
+        1   sr_add$opensky_risc_top.u_core.u_alu.u_sub
+
+=== sr_bootrom$opensky_risc_top.u_bootrom ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       29 wires
+      119 wire bits
+       11 public wires
+       83 public wire bits
+       10 ports
+       73 port bits
+       20 cells
+       12   $eq
+        2   $logic_and
+        1   $logic_not
+        2   $mux
+        1   $ne
+        1   $pmux
+        1   $sdffe
+
+=== sr_bus$opensky_risc_top.u_bus ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      610 wires
+     2890 wire bits
+      107 public wires
+      928 public wire bits
+       62 ports
+      811 port bits
+      579 cells
+        5   $bmux
+        3   $demux
+       82   $eq
+       65   $logic_and
+       40   $logic_not
+       37   $logic_or
+      306   $mux
+       12   $ne
+        7   $pmux
+        1   $reduce_and
+       15   $sdff
+        6   $sdffe
+
+=== sr_clint$opensky_risc_top.u_clint ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       32 wires
+      638 wire bits
+       26 public wires
+      602 public wire bits
+       15 ports
+      160 port bits
+       13 cells
+        2   $add
+        2   $and
+        2   $ge
+        2   $mux
+        1   $not
+        1   $or
+        1   $reduce_or
+        2   $sdff
+        1 submodules
+        1   sr_clint_regs$opensky_risc_top.u_clint.u_regs
+
+=== sr_clint_regs$opensky_risc_top.u_clint.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      187 wires
+     2477 wire bits
+       41 public wires
+      864 public wire bits
+       14 ports
+      307 port bits
+      184 cells
+       24   $and
+       10   $eq
+       10   $logic_and
+        5   $logic_not
+        1   $logic_or
+       71   $mux
+       23   $ne
+        7   $not
+        8   $or
+       11   $reduce_and
+        2   $reduce_or
+       12   $sdffe
+
+=== sr_core$opensky_risc_top.u_core ===
+
+        +----------Local Count, excluding submodules.
+        | 
+     1865 wires
+    14398 wire bits
+      276 public wires
+     3873 public wire bits
+       43 ports
+      404 port bits
+     1946 cells
+        4   $add
+        2   $and
+      138   $dffe
+      152   $eq
+      223   $logic_and
+       96   $logic_not
+       82   $logic_or
+        4   $lt
+      604   $mux
+      321   $ne
+      138   $not
+        1   $or
+       10   $pmux
+      139   $reduce_and
+        4   $reduce_bool
+        2   $reduce_or
+       11   $sdff
+       11   $sdffe
+        1   $shl
+        1   $shr
+        2   $xor
+       14 submodules
+        1   sr_add$opensky_risc_top.u_core.u_add_br
+        1   sr_add$opensky_risc_top.u_core.u_add_bt
+        1   sr_add$opensky_risc_top.u_core.u_add_idt
+        1   sr_add$opensky_risc_top.u_core.u_add_mul
+        1   sr_alu$opensky_risc_top.u_core.u_alu
+        1   sr_csr$opensky_risc_top.u_core.u_csr
+        1   sr_decode$opensky_risc_top.u_core.u_decode
+        1   sr_div$opensky_risc_top.u_core.u_div
+        1   sr_fetch$opensky_risc_top.u_core.u_fetch
+        1   sr_mul$opensky_risc_top.u_core.g_mul.u_mul
+        1   sr_pmp$opensky_risc_top.u_core.u_pmp_d
+        1   sr_pmp$opensky_risc_top.u_core.u_pmp_if
+        1   sr_regfile$opensky_risc_top.u_core.u_regfile
+        1   sr_rvc$opensky_risc_top.u_core.u_rvc
+
+=== sr_csr$opensky_risc_top.u_core.u_csr ===
+
+        +----------Local Count, excluding submodules.
+        | 
+     1706 wires
+    19030 wire bits
+      104 public wires
+     2212 public wire bits
+       48 ports
+      843 port bits
+     2135 cells
+        7   $add
+        2   $and
+       21   $bmux
+       12   $bwmux
+       12   $demux
+      957   $eq
+        6   $ge
+        2   $gt
+        2   $le
+       70   $logic_and
+       64   $logic_not
+       20   $logic_or
+        6   $lt
+      480   $mux
+      234   $ne
+        1   $not
+        1   $or
+       25   $pmux
+       52   $reduce_and
+        4   $reduce_bool
+       88   $reduce_or
+       10   $sdff
+       53   $sdffe
+        6   $sub
+
+=== sr_decode$opensky_risc_top.u_core.u_decode ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      385 wires
+     1020 wire bits
+       17 public wires
+      285 public wire bits
+        7 ports
+       98 port bits
+      417 cells
+      233   $eq
+        1   $logic_and
+       24   $logic_not
+        4   $logic_or
+      120   $mux
+        4   $ne
+       25   $pmux
+        3   $reduce_bool
+        3   $reduce_or
+
+=== sr_div$opensky_risc_top.u_core.u_div ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      237 wires
+     2232 wire bits
+       40 public wires
+      550 public wire bits
+       12 ports
+      105 port bits
+      217 cells
+       11   $dffe
+       28   $eq
+        6   $logic_and
+       11   $logic_not
+        2   $logic_or
+      103   $mux
+       18   $ne
+       16   $not
+        4   $pmux
+       12   $reduce_and
+        1   $reduce_bool
+        1   $sdffe
+        1   $shl
+        2   $sub
+        1   $xor
+        5 submodules
+        1   sr_add$opensky_risc_top.u_core.u_div.u_neg_a
+        1   sr_add$opensky_risc_top.u_core.u_div.u_neg_b
+        1   sr_add$opensky_risc_top.u_core.u_div.u_neg_q
+        1   sr_add$opensky_risc_top.u_core.u_div.u_neg_r
+        1   sr_add$opensky_risc_top.u_core.u_div.u_sub
+
+=== sr_dm$opensky_risc_top.u_dm ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      715 wires
+     4835 wire bits
+       71 public wires
+      581 public wire bits
+       40 ports
+      344 port bits
+      685 cells
+        1   $add
+        2   $and
+      111   $eq
+       28   $logic_and
+       31   $logic_not
+        2   $logic_or
+      407   $mux
+       45   $ne
+        2   $not
+        8   $pmux
+       14   $reduce_and
+        5   $reduce_bool
+       14   $sdff
+       15   $sdffe
+
+=== sr_dtm$opensky_risc_top.u_dtm ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      189 wires
+     1055 wire bits
+       36 public wires
+      265 public wire bits
+       15 ports
+       83 port bits
+      181 cells
+        7   $adff
+        7   $adffe
+       55   $eq
+        9   $logic_and
+        7   $logic_not
+        3   $logic_or
+       54   $mux
+       18   $ne
+        7   $pmux
+        3   $reduce_and
+        1   $reduce_bool
+        1   $reduce_or
+        4   $sdff
+        5   $sdffe
+
+=== sr_fetch$opensky_risc_top.u_core.u_fetch ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      232 wires
+     2174 wire bits
+       50 public wires
+      445 public wire bits
+       20 ports
+      206 port bits
+      208 cells
+        9   $add
+        2   $eq
+        1   $ge
+       22   $logic_and
+       17   $logic_not
+        6   $logic_or
+        1   $lt
+        3   $mem_v2
+      126   $mux
+        4   $ne
+        1   $pmux
+        2   $reduce_bool
+        6   $sdff
+        2   $sdffe
+        6   $sub
+
+=== sr_gpio$opensky_risc_top.u_gpio ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       53 wires
+      627 wire bits
+       39 public wires
+      529 public wire bits
+       19 ports
+      180 port bits
+       32 cells
+       11   $and
+        1   $logic_not
+        5   $mux
+        5   $not
+        3   $or
+        4   $sdff
+        3   $xor
+        1 submodules
+        1   sr_gpio_regs$opensky_risc_top.u_gpio.u_regs
+
+=== sr_gpio_regs$opensky_risc_top.u_gpio.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      233 wires
+     1874 wire bits
+       48 public wires
+      725 public wire bits
+       14 ports
+      290 port bits
+      235 cells
+       36   $and
+       19   $eq
+        8   $logic_and
+        4   $logic_not
+        1   $logic_or
+       83   $mux
+       29   $ne
+       13   $not
+       13   $or
+       13   $reduce_and
+       16   $sdffe
+
+=== sr_i2c$opensky_risc_top.u_i2c ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      389 wires
+     1140 wire bits
+       62 public wires
+      244 public wire bits
+       17 ports
+       95 port bits
+      368 cells
+        1   $add
+       23   $and
+       56   $eq
+        3   $logic_and
+       11   $logic_not
+        3   $logic_or
+      184   $mux
+       29   $ne
+       11   $not
+       11   $or
+        4   $pmux
+       10   $reduce_and
+        2   $reduce_bool
+        6   $sdff
+       13   $sdffe
+        1   $sub
+        1 submodules
+        1   sr_i2c_regs$opensky_risc_top.u_i2c.u_regs
+
+=== sr_i2c_regs$opensky_risc_top.u_i2c.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      219 wires
+     1104 wire bits
+       41 public wires
+      434 public wire bits
+       14 ports
+      129 port bits
+      223 cells
+       34   $and
+        8   $eq
+       11   $logic_and
+        5   $logic_not
+        1   $logic_or
+       85   $mux
+       28   $ne
+       12   $not
+       11   $or
+       11   $reduce_and
+       17   $sdffe
+
+=== sr_mul$opensky_risc_top.u_core.g_mul.u_mul ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      199 wires
+    33198 wire bits
+        6 public wires
+    20460 public wire bits
+        4 ports
+      198 port bits
+      258 cells
+       96   $and
+       33   $mux
+        1   $not
+       64   $or
+       64   $xor
+
+=== sr_plic$opensky_risc_top.u_plic ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      188 wires
+     1014 wire bits
+       34 public wires
+      755 public wire bits
+       14 ports
+      117 port bits
+      257 cells
+        6   $and
+       32   $eq
+       31   $gt
+      128   $logic_and
+        2   $logic_not
+       46   $mux
+        4   $not
+        2   $or
+        2   $reduce_or
+        4   $sdff
+        1 submodules
+        1   sr_plic_regs$opensky_risc_top.u_plic.u_regs
+
+=== sr_plic_regs$opensky_risc_top.u_plic.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      363 wires
+     1886 wire bits
+       48 public wires
+      756 public wire bits
+       14 ports
+      283 port bits
+      405 cells
+       66   $and
+       40   $eq
+       18   $logic_and
+        3   $logic_not
+        1   $logic_or
+      133   $mux
+       49   $ne
+       23   $not
+       23   $or
+       23   $reduce_and
+       26   $sdffe
+
+=== sr_pmp$opensky_risc_top.u_core.u_pmp_d ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      155 wires
+     2093 wire bits
+       18 public wires
+      667 public wire bits
+       10 ports
+      359 port bits
+      151 cells
+        8   $add
+        8   $and
+       32   $eq
+        7   $ge
+       11   $logic_and
+       12   $logic_not
+        2   $logic_or
+        8   $lt
+       31   $mux
+        8   $not
+        8   $pmux
+       16   $xor
+
+=== sr_pmp$opensky_risc_top.u_core.u_pmp_if ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      155 wires
+     2093 wire bits
+       18 public wires
+      667 public wire bits
+       10 ports
+      359 port bits
+      151 cells
+        8   $add
+        8   $and
+       32   $eq
+        7   $ge
+       11   $logic_and
+       12   $logic_not
+        2   $logic_or
+        8   $lt
+       31   $mux
+        8   $not
+        8   $pmux
+       16   $xor
+
+=== sr_qspi$opensky_risc_top.u_qspi ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      665 wires
+     4004 wire bits
+      102 public wires
+      688 public wire bits
+       27 ports
+      179 port bits
+      635 cells
+        4   $add
+       28   $and
+        2   $demux
+       89   $eq
+        1   $ge
+        1   $gt
+       19   $logic_and
+       62   $logic_not
+        2   $mem_v2
+      260   $mux
+       55   $ne
+       12   $not
+       18   $or
+       25   $pmux
+       18   $reduce_and
+        2   $reduce_bool
+        3   $reduce_or
+        9   $sdff
+       22   $sdffe
+        1   $shiftx
+        1   $shl
+        1   $sub
+        1 submodules
+        1   sr_qspi_regs$opensky_risc_top.u_qspi.u_regs
+
+=== sr_qspi_regs$opensky_risc_top.u_qspi.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      241 wires
+     1190 wire bits
+       41 public wires
+      465 public wire bits
+       14 ports
+      136 port bits
+      257 cells
+       33   $and
+       10   $eq
+       21   $logic_and
+        5   $logic_not
+        1   $logic_or
+       92   $mux
+       34   $ne
+       12   $not
+       12   $or
+       16   $reduce_and
+        3   $reduce_or
+       18   $sdffe
+
+=== sr_regfile$opensky_risc_top.u_core.u_regfile ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       82 wires
+     1333 wire bits
+       10 public wires
+      176 public wire bits
+       10 ports
+      176 port bits
+       73 cells
+        2   $eq
+        2   $logic_and
+        1   $mem_v2
+       66   $mux
+        2   $reduce_bool
+
+=== sr_rvc$opensky_risc_top.u_core.u_rvc ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       95 wires
+      791 wire bits
+       11 public wires
+      118 public wire bits
+        3 ports
+       49 port bits
+       86 cells
+       46   $eq
+       12   $logic_not
+       23   $mux
+        5   $pmux
+
+=== sr_spi$opensky_risc_top.u_spi ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      332 wires
+     2041 wire bits
+       74 public wires
+      594 public wire bits
+       17 ports
+       98 port bits
+      303 cells
+        1   $add
+       20   $and
+       43   $eq
+        2   $logic_and
+       11   $logic_not
+        1   $logic_or
+      144   $mux
+       31   $ne
+        7   $not
+        7   $or
+        7   $pmux
+        6   $reduce_and
+        1   $reduce_bool
+        6   $sdff
+       13   $sdffe
+        1   $shl
+        2   $sub
+        3 submodules
+        1   sr_spi_fifo$opensky_risc_top.u_spi.u_rx_fifo
+        1   sr_spi_fifo$opensky_risc_top.u_spi.u_tx_fifo
+        1   sr_spi_regs$opensky_risc_top.u_spi.u_regs
+
+=== sr_spi_fifo$opensky_risc_top.u_spi.u_rx_fifo ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       37 wires
+      170 wire bits
+       13 public wires
+       82 public wire bits
+        8 ports
+       70 port bits
+       32 cells
+        3   $add
+        2   $and
+        1   $eq
+        2   $logic_and
+        3   $logic_not
+        1   $mem_v2
+       11   $mux
+        3   $ne
+        2   $not
+        3   $sdffe
+        1   $sub
+
+=== sr_spi_fifo$opensky_risc_top.u_spi.u_tx_fifo ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       37 wires
+      170 wire bits
+       13 public wires
+       82 public wire bits
+        8 ports
+       70 port bits
+       32 cells
+        3   $add
+        2   $and
+        1   $eq
+        2   $logic_and
+        3   $logic_not
+        1   $mem_v2
+       11   $mux
+        3   $ne
+        2   $not
+        3   $sdffe
+        1   $sub
+
+=== sr_spi_regs$opensky_risc_top.u_spi.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      280 wires
+     1474 wire bits
+       41 public wires
+      558 public wire bits
+       14 ports
+      188 port bits
+      303 cells
+       44   $and
+       10   $eq
+       17   $logic_and
+        6   $logic_not
+        1   $logic_or
+      112   $mux
+       41   $ne
+       16   $not
+       14   $or
+       20   $reduce_and
+        1   $reduce_or
+       21   $sdffe
+
+=== sr_tcm_if$opensky_risc_top.u_dtcm_if ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       27 wires
+      809 wire bits
+       21 public wires
+      713 public wire bits
+       19 ports
+      707 port bits
+       13 cells
+        2   $bmux
+        2   $demux
+        2   $dff
+        2   $dffe
+        1   $logic_not
+        2   $mux
+        2   $not
+
+=== sr_tcm_if$opensky_risc_top.u_itcm_if ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       27 wires
+      809 wire bits
+       21 public wires
+      713 public wire bits
+       19 ports
+      707 port bits
+       13 cells
+        2   $bmux
+        2   $demux
+        2   $dff
+        2   $dffe
+        1   $logic_not
+        2   $mux
+        2   $not
+
+=== sr_timer$opensky_risc_top.u_timer ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       79 wires
+      954 wire bits
+       40 public wires
+      673 public wire bits
+       14 ports
+       94 port bits
+       54 cells
+        4   $add
+       13   $and
+        6   $eq
+        3   $logic_not
+        2   $lt
+        1   $mem_v2
+       21   $mux
+        4   $or
+        1 submodules
+        1   sr_timer_regs$opensky_risc_top.u_timer.u_regs
+
+=== sr_timer_regs$opensky_risc_top.u_timer.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      361 wires
+     3419 wire bits
+       41 public wires
+     1121 public wire bits
+       14 ports
+      392 port bits
+      404 cells
+       58   $and
+       22   $eq
+       20   $logic_and
+        5   $logic_not
+        1   $logic_or
+      157   $mux
+       51   $ne
+       21   $not
+       18   $or
+       25   $reduce_and
+       26   $sdffe
+
+=== sr_uart$opensky_risc_top.u_uart ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      494 wires
+     1518 wire bits
+       95 public wires
+      573 public wire bits
+       15 ports
+       93 port bits
+      459 cells
+       10   $add
+       28   $and
+       66   $eq
+        3   $ge
+        9   $logic_and
+       12   $logic_not
+        3   $logic_or
+      206   $mux
+       44   $ne
+       12   $not
+       10   $or
+       11   $pmux
+       12   $reduce_and
+        5   $reduce_bool
+        7   $sdff
+       17   $sdffe
+        4   $xor
+        3 submodules
+        1   sr_uart_fifo$opensky_risc_top.u_uart.u_rx_fifo
+        1   sr_uart_fifo$opensky_risc_top.u_uart.u_tx_fifo
+        1   sr_uart_regs$opensky_risc_top.u_uart.u_regs
+
+=== sr_uart_fifo$opensky_risc_top.u_uart.u_rx_fifo ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       43 wires
+      107 wire bits
+       16 public wires
+       40 public wire bits
+       11 ports
+       28 port bits
+       35 cells
+        3   $add
+        2   $and
+        1   $eq
+        2   $logic_and
+        3   $logic_not
+        1   $logic_or
+        1   $mem_v2
+       12   $mux
+        3   $ne
+        2   $not
+        1   $reduce_bool
+        3   $sdffe
+        1   $sub
+
+=== sr_uart_fifo$opensky_risc_top.u_uart.u_tx_fifo ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       43 wires
+      107 wire bits
+       16 public wires
+       40 public wire bits
+       11 ports
+       28 port bits
+       35 cells
+        3   $add
+        2   $and
+        1   $eq
+        2   $logic_and
+        3   $logic_not
+        1   $logic_or
+        1   $mem_v2
+       12   $mux
+        3   $ne
+        2   $not
+        1   $reduce_bool
+        3   $sdffe
+        1   $sub
+
+=== sr_uart_regs$opensky_risc_top.u_uart.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      264 wires
+     1221 wire bits
+       48 public wires
+      586 public wire bits
+       14 ports
+      307 port bits
+      276 cells
+       37   $and
+        9   $eq
+       12   $logic_and
+       10   $logic_not
+        1   $logic_or
+      106   $mux
+       35   $ne
+       14   $not
+       17   $or
+       15   $reduce_and
+       20   $sdffe
+
+=== sr_wb2apb$opensky_risc_top.u_wb2apb ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       49 wires
+      387 wire bits
+       20 public wires
+      195 public wire bits
+       19 ports
+      193 port bits
+       35 cells
+        9   $eq
+        1   $logic_and
+        2   $logic_not
+        1   $logic_or
+       13   $mux
+        4   $ne
+        1   $pmux
+        2   $reduce_and
+        2   $sdffe
+
+=== sr_wbs$opensky_risc_top.u_wbs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       40 wires
+      357 wire bits
+       35 public wires
+      352 public wire bits
+       22 ports
+      172 port bits
+       17 cells
+        1   $add
+        6   $and
+        1   $logic_not
+        4   $mux
+        2   $not
+        1   $or
+        2   $sdff
+        1 submodules
+        1   sr_wbs_regs$opensky_risc_top.u_wbs.u_regs
+
+=== sr_wbs_regs$opensky_risc_top.u_wbs.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      159 wires
+     1004 wire bits
+       48 public wires
+      469 public wire bits
+       14 ports
+      210 port bits
+      137 cells
+       18   $and
+        6   $eq
+        2   $logic_and
+        5   $logic_not
+        1   $logic_or
+       57   $mux
+       17   $ne
+        7   $not
+        7   $or
+        7   $reduce_and
+       10   $sdffe
+
+=== sr_wdt$opensky_risc_top.u_wdt ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      101 wires
+      794 wire bits
+       39 public wires
+      516 public wire bits
+       15 ports
+       93 port bits
+       83 cells
+       18   $and
+        2   $eq
+        1   $gt
+        3   $logic_not
+        1   $lt
+       36   $mux
+        6   $ne
+        2   $not
+        4   $or
+        3   $reduce_and
+        1   $sdff
+        4   $sdffe
+        2   $sub
+        1 submodules
+        1   sr_wdt_regs$opensky_risc_top.u_wdt.u_regs
+
+=== sr_wdt_regs$opensky_risc_top.u_wdt.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      204 wires
+     1696 wire bits
+       48 public wires
+      735 public wire bits
+       14 ports
+      357 port bits
+      198 cells
+       29   $and
+       10   $eq
+       16   $logic_and
+        5   $logic_not
+        1   $logic_or
+       67   $mux
+       23   $ne
+       10   $not
+       12   $or
+       10   $reduce_and
+        2   $reduce_or
+       13   $sdffe
+
+=== design hierarchy ===
+
+        +----------Count including submodules.
+        | 
+    17345 opensky_risc_top
+       88 sr_ahb2apb$opensky_risc_top.u_ahb2apb
+       20 sr_bootrom$opensky_risc_top.u_bootrom
+      579 sr_bus$opensky_risc_top.u_bus
+       13 sr_clint$opensky_risc_top.u_clint
+      184   sr_clint_regs$opensky_risc_top.u_clint.u_regs
+     1946 sr_core$opensky_risc_top.u_core
+      392   sr_add$opensky_risc_top.u_core.u_add_br
+      392   sr_add$opensky_risc_top.u_core.u_add_bt
+      392   sr_add$opensky_risc_top.u_core.u_add_idt
+     1010   sr_add$opensky_risc_top.u_core.u_add_mul
+       20   sr_alu$opensky_risc_top.u_core.u_alu
+      392     sr_add$opensky_risc_top.u_core.u_alu.u_add
+      392     sr_add$opensky_risc_top.u_core.u_alu.u_sub
+     2135   sr_csr$opensky_risc_top.u_core.u_csr
+      417   sr_decode$opensky_risc_top.u_core.u_decode
+      217   sr_div$opensky_risc_top.u_core.u_div
+      392     sr_add$opensky_risc_top.u_core.u_div.u_neg_a
+      392     sr_add$opensky_risc_top.u_core.u_div.u_neg_b
+      392     sr_add$opensky_risc_top.u_core.u_div.u_neg_q
+      392     sr_add$opensky_risc_top.u_core.u_div.u_neg_r
+      410     sr_add$opensky_risc_top.u_core.u_div.u_sub
+      208   sr_fetch$opensky_risc_top.u_core.u_fetch
+      258   sr_mul$opensky_risc_top.u_core.g_mul.u_mul
+      151   sr_pmp$opensky_risc_top.u_core.u_pmp_d
+      151   sr_pmp$opensky_risc_top.u_core.u_pmp_if
+       73   sr_regfile$opensky_risc_top.u_core.u_regfile
+       86   sr_rvc$opensky_risc_top.u_core.u_rvc
+      685 sr_dm$opensky_risc_top.u_dm
+      181 sr_dtm$opensky_risc_top.u_dtm
+       32 sr_gpio$opensky_risc_top.u_gpio
+      235   sr_gpio_regs$opensky_risc_top.u_gpio.u_regs
+      368 sr_i2c$opensky_risc_top.u_i2c
+      223   sr_i2c_regs$opensky_risc_top.u_i2c.u_regs
+      257 sr_plic$opensky_risc_top.u_plic
+      405   sr_plic_regs$opensky_risc_top.u_plic.u_regs
+      635 sr_qspi$opensky_risc_top.u_qspi
+      257   sr_qspi_regs$opensky_risc_top.u_qspi.u_regs
+      303 sr_spi$opensky_risc_top.u_spi
+       32   sr_spi_fifo$opensky_risc_top.u_spi.u_rx_fifo
+       32   sr_spi_fifo$opensky_risc_top.u_spi.u_tx_fifo
+      303   sr_spi_regs$opensky_risc_top.u_spi.u_regs
+       13 sr_tcm_if$opensky_risc_top.u_dtcm_if
+       13 sr_tcm_if$opensky_risc_top.u_itcm_if
+       54 sr_timer$opensky_risc_top.u_timer
+      404   sr_timer_regs$opensky_risc_top.u_timer.u_regs
+      459 sr_uart$opensky_risc_top.u_uart
+       35   sr_uart_fifo$opensky_risc_top.u_uart.u_rx_fifo
+       35   sr_uart_fifo$opensky_risc_top.u_uart.u_tx_fifo
+      276   sr_uart_regs$opensky_risc_top.u_uart.u_regs
+       35 sr_wb2apb$opensky_risc_top.u_wb2apb
+       17 sr_wbs$opensky_risc_top.u_wbs
+      137   sr_wbs_regs$opensky_risc_top.u_wbs.u_regs
+       83 sr_wdt$opensky_risc_top.u_wdt
+      198   sr_wdt_regs$opensky_risc_top.u_wdt.u_regs
+
+        +----------Count including submodules.
+        | 
+    13970 wires
+   133739 wire bits
+     2213 public wires
+    55547 public wire bits
+      824 ports
+    11544 port bits
+        - memories
+        - memory bits
+        - processes
+    17345 cells
+       72   $add
+        7   $adff
+        7   $adffe
+     3946   $and
+       30   $bmux
+       12   $bwmux
+       21   $demux
+       19   $dff
+      153   $dffe
+     2226   $eq
+       27   $ge
+       35   $gt
+        2   $le
+      759   $logic_and
+      515   $logic_not
+      216   $logic_or
+       30   $lt
+       11   $mem_v2
+     4420   $mux
+     1179   $ne
+      378   $not
+     1905   $or
+      160   $pmux
+      428   $reduce_and
+       34   $reduce_bool
+      108   $reduce_or
+      103   $sdff
+      362   $sdffe
+        1   $shiftx
+        6   $shl
+        2   $shr
+        1   $sshr
+       24   $sub
+      130   $xor
+       16   sky130_sram_1kbyte_1rw1r_32x256_8
+       19 submodules
+        1   sr_ahb2apb$opensky_risc_top.u_ahb2apb
+        1   sr_bootrom$opensky_risc_top.u_bootrom
+        1   sr_bus$opensky_risc_top.u_bus
+        1   sr_clint$opensky_risc_top.u_clint
+        1   sr_core$opensky_risc_top.u_core
+        1   sr_dm$opensky_risc_top.u_dm
+        1   sr_dtm$opensky_risc_top.u_dtm
+        1   sr_gpio$opensky_risc_top.u_gpio
+        1   sr_i2c$opensky_risc_top.u_i2c
+        1   sr_plic$opensky_risc_top.u_plic
+        1   sr_qspi$opensky_risc_top.u_qspi
+        1   sr_spi$opensky_risc_top.u_spi
+        1   sr_tcm_if$opensky_risc_top.u_dtcm_if
+        1   sr_tcm_if$opensky_risc_top.u_itcm_if
+        1   sr_timer$opensky_risc_top.u_timer
+        1   sr_uart$opensky_risc_top.u_uart
+        1   sr_wb2apb$opensky_risc_top.u_wb2apb
+        1   sr_wbs$opensky_risc_top.u_wbs
+        1   sr_wdt$opensky_risc_top.u_wdt
+

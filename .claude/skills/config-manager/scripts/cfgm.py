@@ -53,8 +53,8 @@ OWNER_FIELD = {'PD': 'backend', 'DFT': 'backend', 'RTL': 'frontend', 'DV': 'veri
 
 
 def die(msg):
-    print(f'ERROR: {msg}', file=sys.stderr)
-    sys.exit(1)
+    """Library errors raise ValueError; main() prints `ERROR: <msg>` and exits 1."""
+    raise ValueError(msg)
 
 
 def registry():
@@ -195,48 +195,40 @@ def restricted(var):
     return any(fnmatch.fnmatchcase(var, x) for x in pats)
 
 
-# ── commands ────────────────────────────────────────────────────────────────
-def cmd_files(a):
-    for f in cascade(a.project, a.disc, a.flow, a.tool):
-        print(f'{scope_of(f, a.project)[0]:16s} {os.path.relpath(f, ROOT)}')
-    return 0
+# ── library (importable; the MCP server calls these) ───────────────────────
+def files_list(project, discs=None, flow=None, tool=None):
+    """[{'scope', 'file'}] of the cascade, in order."""
+    return [{'scope': scope_of(f, project)[0], 'file': os.path.relpath(f, ROOT)}
+            for f in cascade(project, discs, flow, tool)]
 
 
-def cmd_where(a):
-    files = cascade(a.project, a.disc, a.flow, a.tool)
+def where_hits(project, key, discs=None, flow=None, tool=None):
+    """Every setter of `key` (glob) in cascade order; the last of each var is effective."""
     hits = []
-    for f in files:
-        for ln, var, val in find_sets(f, a.key):
+    for f in cascade(project, discs, flow, tool):
+        for ln, var, val in find_sets(f, key):
             hits.append((f, ln, var, val))
-    if not hits:
-        print(f'{a.key}: not set in the {", ".join(a.disc or ["all"])} cascade of {a.project}'
-              + (f' ({a.flow})' if a.flow else ''))
-        return 1
     last = {}
     for f, ln, var, val in hits:
         last[var] = (f, ln)
-    print(f'{a.key} — in cascade order (the last setter wins unless guarded by info exists):')
-    for f, ln, var, val in hits:
-        mark = '  <- effective' if last[var] == (f, ln) else ''
-        print(f'  {scope_of(f)[0]:15s} {os.path.relpath(f, ROOT)}:{ln}  {var} = {val[:90]}{mark}')
-    return 0
+    return [{'scope': scope_of(f)[0], 'file': os.path.relpath(f, ROOT), 'line': ln, 'var': var, 'value': val,
+             'effective': last[var] == (f, ln)} for f, ln, var, val in hits]
 
 
-def cmd_grep(a):
-    rx = re.compile(a.text)
-    n = 0
-    for f in cascade(a.project, a.disc, a.flow, a.tool):
+def grep_hits(project, text, discs=None, flow=None, tool=None):
+    rx = re.compile(text)
+    out = []
+    for f in cascade(project, discs, flow, tool):
         for i, line in enumerate(open(f, errors='replace'), 1):
             if rx.search(line):
-                print(f'{os.path.relpath(f, ROOT)}:{i}: {line.rstrip()[:140]}')
-                n += 1
-    print(f'{n} match(es)')
-    return 0 if n else 1
+                out.append({'file': os.path.relpath(f, ROOT), 'line': i, 'text': line.rstrip()})
+    return out
 
 
-def cmd_show(a):
-    files = cascade(a.project, None, a.flow, a.tool)
-    arr, _, idx = a.key.partition('(')
+def show_rows(project, key, flow, tool=None):
+    """Source the cascade as a run does; [(file, value)] each time the value changed, and the file count."""
+    files = cascade(project, None, flow, tool)
+    arr, _, idx = key.partition('(')
     idx = idx.rstrip(')')
     script = ['set __last ""', 'set __hist {}']
     for f in files:
@@ -246,12 +238,142 @@ def cmd_show(a):
     script.append('foreach h $__hist { puts "[lindex $h 0]\\t[lindex $h 1]" }')
     # as a run: flow(type) set (flow configs exit without it); an `exit` in a
     # config becomes an error the per-file catch reports instead of ending the trace
-    pre = (f'array set project {{}}\narray set flow {{}}\nset flow(type) {a.flow}\n'
+    pre = (f'array set project {{}}\narray set flow {{}}\nset flow(type) {flow}\n'
            f'set flow(design_name) {{}}\nrename exit __exit\nproc exit {{args}} {{ error "exit $args" }}\n')
     r = tcl(pre + '\n'.join(script) + '\n')
-    rows = [l.split('\t', 1) for l in r.stdout.splitlines() if '\t' in l]
+    return [l.split('\t', 1) for l in r.stdout.splitlines() if '\t' in l], len(files)
+
+
+def owners_table(project, me=None):
+    me = me or getpass.getuser()
+    o = owners(project)
+    rows = []
+    for k in ('global',) + DISCS:
+        scope = 'project-global' if k == 'global' else f'project-{k}'
+        ok, _ = may_edit(scope, project, me)
+        rows.append({'scope': scope, 'owners': sorted(set(o[k])), 'may_edit': ok})
+    return {'project': project, 'chip_lead': o['_lead'], 'me': me, 'scopes': rows}
+
+
+def plan_set(file, key, value, reason=None, project=None, add=False, framework=False, restricted_ok=False):
+    """The edit `set` would make and every gate it fails (nothing written)."""
+    path = os.path.abspath(file)
+    if not os.path.isfile(path):
+        die(f'{path}: no such file')
+    scope, proj = scope_of(path)
+    project = project or proj
+    me = getpass.getuser()
+    text = open(path).read()
+    new, old = replace_stmt(text, key, value)
+    if new is None:
+        if not add:
+            die(f'{key} is not set in {os.path.relpath(path, ROOT)} (use --add to append it)')
+        new, old = text.rstrip('\n') + f'\nset {key} {value}\n', '(unset)'
+    problems = []
+    if scope.startswith('project-'):
+        ok, why = may_edit(scope, project, me)
+        if not ok:
+            problems.append(f'{me} may not edit {why}')
+    if scope in ('framework', 'tech', 'exit', 'registry') and not framework:
+        problems.append(f'{scope} config affects every project — needs --framework (the user\'s explicit go-ahead)')
+    if scope == 'run':
+        ow = owner_of_run(path)
+        if ow and ow != me:
+            problems.append(f'run owned by {ow}')
+    if restricted(key) and not restricted_ok:
+        problems.append(f'{key} is edit-restricted (edit_restricted_config.tcl) — needs --restricted')
+    if not reason:
+        problems.append('--reason is required')
+    return {'path': path, 'file': os.path.relpath(path, ROOT), 'scope': scope, 'project': project, 'user': me,
+            'key': key, 'old': old, 'new': value, 'reason': reason, 'problems': problems, 'text': new}
+
+
+def apply_set(plan):
+    """Write a plan with no problems: backup, rewrite, source check(s) (revert on failure), change log."""
+    if plan['problems']:
+        die('refused: ' + '; '.join(plan['problems']))
+    path, project = plan['path'], plan['project']
+    bdir = os.path.join(os.path.dirname(path), 'backup')
+    os.makedirs(bdir, exist_ok=True)
+    ts = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+    bak = os.path.join(bdir, f'{os.path.basename(path)}.{ts}.bak')
+    shutil.copy2(path, bak)
+    with open(path, 'w') as fh:
+        fh.write(plan['text'])
+    # checks: the file sources; a project config: the project cascade sources
+    r = tcl(f'array set project {{}}\narray set tech {{}}\narray set flow {{}}\n'
+            f'if {{[catch {{source {{{path}}}}} e]}} {{ puts stderr $e; exit 1 }}\n')
+    err = r.stderr.strip() if r.returncode else ''
+    if not err and project:
+        files = cascade(project)[:3]
+        r = tcl('\n'.join(f'if {{[catch {{source {{{f}}}}} e]}} {{ puts stderr "{os.path.basename(f)}: $e"; exit 1 }}'
+                          for f in files) + '\n')
+        err = r.stderr.strip() if r.returncode else ''
+    if err:
+        shutil.copy2(bak, path)
+        die(f'check failed, change reverted: {err[:300]}')
+    with open(os.path.join(bdir, 'CHANGELOG.jsonl'), 'a') as fh:
+        fh.write(json.dumps({'at': ts, 'user': plan['user'], 'file': plan['file'], 'key': plan['key'],
+                             'old': plan['old'], 'new': plan['new'], 'reason': plan['reason'],
+                             'backup': os.path.basename(bak)}) + '\n')
+    return {'backup': os.path.relpath(bak, ROOT), 'log': os.path.relpath(bdir, ROOT) + '/CHANGELOG.jsonl'}
+
+
+def history_rows(project, file=None):
+    """config-manager change-log rows, oldest first (rows of other writers that
+    carry `ts` / `change` instead of `at` / old -> new are normalized)."""
+    logs = glob.glob(os.path.join(ROOT, '*', 'config', 'project', project, 'v1.0.0', 'backup', 'CHANGELOG.jsonl')) + \
+        glob.glob(os.path.join(ROOT, '*', 'config', '**', 'backup', 'CHANGELOG.jsonl'), recursive=True)
+    rows = []
+    for lp in sorted(set(logs)):
+        for l in open(lp):
+            try:
+                r = json.loads(l)
+            except ValueError:
+                continue
+            if file and file not in r.get('file', ''):
+                continue
+            if 'at' not in r:
+                r['at'] = re.sub(r'[-:]', '', str(r.get('ts', ''))).replace('T', '-').rstrip('Z')
+                r.setdefault('old', '')
+                r.setdefault('new', r.get('change', ''))
+                r.setdefault('reason', '')
+            rows.append(r)
+    return sorted(rows, key=lambda r: r['at'])
+
+
+# ── commands (CLI) ─────────────────────────────────────────────────────────
+def cmd_files(a):
+    for r in files_list(a.project, a.disc, a.flow, a.tool):
+        print(f'{r["scope"]:16s} {r["file"]}')
+    return 0
+
+
+def cmd_where(a):
+    hits = where_hits(a.project, a.key, a.disc, a.flow, a.tool)
+    if not hits:
+        print(f'{a.key}: not set in the {", ".join(a.disc or ["all"])} cascade of {a.project}'
+              + (f' ({a.flow})' if a.flow else ''))
+        return 1
+    print(f'{a.key} — in cascade order (the last setter wins unless guarded by info exists):')
+    for h in hits:
+        mark = '  <- effective' if h['effective'] else ''
+        print(f'  {h["scope"]:15s} {h["file"]}:{h["line"]}  {h["var"]} = {h["value"][:90]}{mark}')
+    return 0
+
+
+def cmd_grep(a):
+    hits = grep_hits(a.project, a.text, a.disc, a.flow, a.tool)
+    for h in hits:
+        print(f'{h["file"]}:{h["line"]}: {h["text"][:140]}')
+    print(f'{len(hits)} match(es)')
+    return 0 if hits else 1
+
+
+def cmd_show(a):
+    rows, nfiles = show_rows(a.project, a.key, a.flow, a.tool)
     if not rows:
-        print(f'{a.key}: not set for {a.project} {a.flow} (cascade of {len(files)} files)')
+        print(f'{a.key}: not set for {a.project} {a.flow} (cascade of {nfiles} files)')
         return 1
     print(f'{a.key} for {a.project} {a.flow}' + (f' ({a.tool})' if a.tool else '') + ':')
     for f, v in rows:
@@ -261,13 +383,10 @@ def cmd_show(a):
 
 
 def cmd_owners(a):
-    o = owners(a.project)
-    me = getpass.getuser()
-    print(f'{a.project}: chip lead {o["_lead"] or "unset"}   (you: {me})')
-    for k in ('global',) + DISCS:
-        scope = 'project-global' if k == 'global' else f'project-{k}'
-        ok, _ = may_edit(scope, a.project, me)
-        print(f'  {scope:16s} owners {", ".join(sorted(set(o[k]))) or "-":30s} {"you may edit" if ok else "read-only for you"}')
+    t = owners_table(a.project)
+    print(f'{a.project}: chip lead {t["chip_lead"] or "unset"}   (you: {t["me"]})')
+    for r in t['scopes']:
+        print(f'  {r["scope"]:16s} owners {", ".join(r["owners"]) or "-":30s} {"you may edit" if r["may_edit"] else "read-only for you"}')
     print('  framework / tech / exit / registry: every project — only with the user\'s explicit go-ahead (--framework)')
     return 0
 
@@ -294,65 +413,18 @@ def replace_stmt(text, var, value):
 
 
 def cmd_set(a):
-    path = os.path.abspath(a.file)
-    if not os.path.isfile(path):
-        die(f'{path}: no such file')
-    scope, proj = scope_of(path)
-    project = a.project or proj
-    me = getpass.getuser()
-    text = open(path).read()
-    new, old = replace_stmt(text, a.key, a.value)
-    if new is None:
-        if not a.add:
-            die(f'{a.key} is not set in {os.path.relpath(path, ROOT)} (use --add to append it)')
-        new, old = text.rstrip('\n') + f'\nset {a.key} {a.value}\n', '(unset)'
-    print(f'{os.path.relpath(path, ROOT)}  [{scope}{" " + project if project else ""}]')
-    print(f'  {a.key}: {old}  ->  {a.value}')
-    problems = []
-    if scope.startswith('project-'):
-        ok, why = may_edit(scope, project, me)
-        if not ok:
-            problems.append(f'{me} may not edit {why}')
-    if scope in ('framework', 'tech', 'exit', 'registry') and not a.framework:
-        problems.append(f'{scope} config affects every project — needs --framework (the user\'s explicit go-ahead)')
-    if scope == 'run':
-        ow = owner_of_run(path)
-        if ow and ow != me:
-            problems.append(f'run owned by {ow}')
-    if restricted(a.key) and not a.restricted:
-        problems.append(f'{a.key} is edit-restricted (edit_restricted_config.tcl) — needs --restricted')
-    if not a.reason:
-        problems.append('--reason is required')
-    for p_ in problems:
+    p = plan_set(a.file, a.key, a.value, a.reason, a.project, a.add, a.framework, a.restricted)
+    print(f'{p["file"]}  [{p["scope"]}{" " + p["project"] if p["project"] else ""}]')
+    print(f'  {a.key}: {p["old"]}  ->  {a.value}')
+    for p_ in p['problems']:
         print(f'  REFUSED: {p_}')
-    if problems:
+    if p['problems']:
         return 1
     if not a.apply:
         print('  dry run — re-run with --apply to write it')
         return 0
-    bdir = os.path.join(os.path.dirname(path), 'backup')
-    os.makedirs(bdir, exist_ok=True)
-    ts = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
-    bak = os.path.join(bdir, f'{os.path.basename(path)}.{ts}.bak')
-    shutil.copy2(path, bak)
-    with open(path, 'w') as fh:
-        fh.write(new)
-    # checks: the file sources; a project config: the project cascade sources
-    r = tcl(f'array set project {{}}\narray set tech {{}}\narray set flow {{}}\n'
-            f'if {{[catch {{source {{{path}}}}} e]}} {{ puts stderr $e; exit 1 }}\n')
-    err = r.stderr.strip() if r.returncode else ''
-    if not err and project:
-        files = cascade(project)[:3]
-        r = tcl('\n'.join(f'if {{[catch {{source {{{f}}}}} e]}} {{ puts stderr "{os.path.basename(f)}: $e"; exit 1 }}'
-                          for f in files) + '\n')
-        err = r.stderr.strip() if r.returncode else ''
-    if err:
-        shutil.copy2(bak, path)
-        die(f'check failed, change reverted: {err[:300]}')
-    with open(os.path.join(bdir, 'CHANGELOG.jsonl'), 'a') as fh:
-        fh.write(json.dumps({'at': ts, 'user': me, 'file': os.path.relpath(path, ROOT), 'key': a.key,
-                             'old': old, 'new': a.value, 'reason': a.reason, 'backup': os.path.basename(bak)}) + '\n')
-    print(f'  applied; backup {os.path.relpath(bak, ROOT)}; logged in {os.path.relpath(bdir, ROOT)}/CHANGELOG.jsonl')
+    r = apply_set(p)
+    print(f'  applied; backup {r["backup"]}; logged in {r["log"]}')
     return 0
 
 
@@ -373,19 +445,8 @@ def owner_of_run(path):
 
 
 def cmd_history(a):
-    logs = glob.glob(os.path.join(ROOT, '*', 'config', 'project', a.project, 'v1.0.0', 'backup', 'CHANGELOG.jsonl')) + \
-        glob.glob(os.path.join(ROOT, '*', 'config', '**', 'backup', 'CHANGELOG.jsonl'), recursive=True)
-    rows = []
-    for lp in sorted(set(logs)):
-        for l in open(lp):
-            try:
-                r = json.loads(l)
-            except ValueError:
-                continue
-            if a.file and a.file not in r['file']:
-                continue
-            rows.append(r)
-    for r in sorted(rows, key=lambda r: r['at']):
+    rows = history_rows(a.project, a.file)
+    for r in rows:
         print(f'{r["at"]} {r["user"]:10s} {r["file"]}  {r["key"]}: {r["old"]} -> {r["new"]}  "{r["reason"]}"')
     if not rows:
         print('no config-manager changes recorded')
@@ -429,8 +490,12 @@ def main():
     p.add_argument('--project', required=True)
     p.add_argument('--file')
     a = ap.parse_args()
-    return {'files': cmd_files, 'where': cmd_where, 'grep': cmd_grep, 'show': cmd_show, 'owners': cmd_owners,
-            'set': cmd_set, 'history': cmd_history}[a.cmd](a)
+    try:
+        return {'files': cmd_files, 'where': cmd_where, 'grep': cmd_grep, 'show': cmd_show, 'owners': cmd_owners,
+                'set': cmd_set, 'history': cmd_history}[a.cmd](a)
+    except ValueError as e:
+        print(f'ERROR: {e}', file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':

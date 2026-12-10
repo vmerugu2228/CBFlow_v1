@@ -1,0 +1,42 @@
+                   6 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                  16 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                  26 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                  36 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                  46 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                  56 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                  66 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                  76 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                  86 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                  96 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 106 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 116 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 126 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 136 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+REGPASS reset gcd_regs.CTRL @0x0
+                 146 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 156 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 166 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 176 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 186 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 196 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+REGPASS rw gcd_regs.CTRL @0x0
+                 206 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 216 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 226 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+REGPASS reset gcd_regs.STATUS @0x4
+                 236 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 246 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 256 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+REGPASS reset gcd_regs.RES_ADDR @0x18
+                 266 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 276 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 286 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 296 Reading rev_regtb.dut.u_sram_res addr1=00000000 dout1=00000000000000000000000000000000
+                 306 Reading rev_regtb.dut.u_sram_res addr1=10100101 dout1=00000000000000000000000000000000
+                 316 Reading rev_regtb.dut.u_sram_res addr1=10100101 dout1=00000000000000000000000000000000
+REGPASS rw gcd_regs.RES_ADDR @0x18
+REGTB checks=5 errors=0
+- /Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/rev_regtb.sv:51: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.052 2026-09-05
+- Verilator: $finish at 325ns; walltime 0.000 s; speed 939.420 us/s
+- Verilator: cpu 0.000 s on 1 threads; allocated 3 MB

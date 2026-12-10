@@ -1208,6 +1208,31 @@ proc cbflow_can_or_error {action {block ""} {flow ""}} {
     }
 }
 
+# Approval gate (global/utils/core/approval_gate.py via `cbflow flow access gate`):
+# an approved SmartGrid v3 request of this kind / block / exit in the project's
+# process DB; mode per project off / warn (default: proceed, print the hint) /
+# enforce (error). Returns a dict APPROVAL_ID / APPROVED_BY / APPROVED_ROLE when
+# approved (also in ::cbflow_approval), else an empty dict. Test mode is exempt
+# unless CBFLOW_APPROVAL_GATE_TEST=1.
+proc cbflow_approval_gate {kind block flow exit phase {test_mode 0}} {
+    set ::cbflow_approval [dict create]
+    if {![info exists ::env(CBFLOW_ROOT)] || ![info exists ::env(CBFLOW_PROJECT_NAME)]} { return $::cbflow_approval }
+    set _cmd [list python3 $::env(CBFLOW_ROOT)/global/utils/commands/access_cmd.py gate --kind $kind \
+              --project $::env(CBFLOW_PROJECT_NAME) --block $block --flow $flow --exit $exit --phase $phase]
+    if {$test_mode} { lappend _cmd --test-mode }
+    if {[catch {exec {*}$_cmd 2>@1} _out]} {
+        error "ERROR: approval — $kind $exit of $block on $::env(CBFLOW_PROJECT_NAME): $_out"
+    }
+    foreach _l [split $_out \n] {
+        if {[regexp {^(APPROVAL_ID|APPROVED_BY|APPROVED_ROLE)=(.*)$} $_l -> _k _v]} {
+            dict set ::cbflow_approval $_k $_v
+        } elseif {$_l ne ""} {
+            puts $_l
+        }
+    }
+    return $::cbflow_approval
+}
+
 # The run's phase (P0 / P1 / ...): CBFLOW_PROJECT_PHASE from the run env
 # (workspace create: project(phase) in user_config, else
 # project(current_phase)). Releases and release-tag inputs use it.

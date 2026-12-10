@@ -43,8 +43,12 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..',
 OSS = os.path.join(ROOT, 'global', 'bin', 'cbflow-oss')
 
 
+class RttError(ValueError):
+    """A user-facing failure (the CLI prints it and exits 1)."""
+
+
 def die(msg):
-    sys.exit(f'rtt: {msg}')
+    raise RttError(f'rtt: {msg}')
 
 
 # ---------------------------------------------------------------------------- inputs
@@ -268,10 +272,11 @@ def tcl_val(v):
     return '{%s}' % v if re.search(r'[\s"$\[\]]', v) else f'"{v}"'
 
 
-def cmd_runs(a):
-    """Write the two user configs of one analysis round (SYNTH hierarchy kept + STA ideal
-    buffering) into the block workarea. Creates no run: the skill runs
-    `bin/cbflow workspace create --config <uc>` + `bin/cbflow run all` for each."""
+def round_configs(a):
+    """The two user configs of one analysis round (nothing written): {project, workarea, scenario,
+    lib_tag, syn_tag, base, files [(path, text)], synth_run, sta_run}. `a` carries the `runs`
+    options (block, phase, tag, project, synth_uc, synth_run, filelist, sdc, lib_tag, scenario,
+    max_fanout)."""
     if not re.fullmatch(r'[A-Za-z0-9_]+', a.tag):
         die(f'--tag {a.tag!r}: letters, digits and _ only (it is part of the run name)')
     project, wa_root = project_paths(a.block, a.project)
@@ -334,23 +339,42 @@ def cmd_runs(a):
                f'# SPEF), buffered without placement (OpenROAD repair_design), timed at {scen}.\n'
                f'# extraction1 has nothing to extract: bypass it before run all. Written by rtt.py runs.\n') + \
         ''.join(f'set {k:38} {tcl_val(x) if x else '{}'}\n' for k, x in sta.items())
+    files = [(os.path.join(wa, name), txt) for name, txt in
+             ((f'uc_SYNTH_yosys_{a.phase}_rtt_{a.tag}.tcl', syn), (f'uc_STA_{a.phase}_rtt_{a.tag}.tcl', sta_txt))]
+    srun = os.path.join(wa, f'{a.phase}_run_SYNTH_{v["flow(design_name)"]}_{run_name}')
+    trun = os.path.join(wa, f'{a.phase}_run_STA_{v["flow(design_name)"]}_{run_name}')
+    return {'project': project, 'workarea': wa, 'scenario': scen, 'lib_tag': lib_tag, 'syn_tag': syn_tag,
+            'base': base, 'files': files, 'synth_run': srun, 'sta_run': trun}
+
+
+def round_commands(r):
+    """The cbflow commands of a round (as `runs` prints them)."""
+    wa, srun, trun = r['workarea'], r['synth_run'], r['sta_run']
+    ucs = [p for p, _ in r['files']]
+    return [f'cd {wa} && {ROOT}/bin/cbflow workspace create --config {os.path.basename(ucs[0])}',
+            f'cd {srun} && {ROOT}/bin/cbflow run all',
+            f'cd {wa} && {ROOT}/bin/cbflow workspace create --config {os.path.basename(ucs[1])}',
+            f'cd {trun} && {ROOT}/bin/cbflow run bypass --stages extraction1 && {ROOT}/bin/cbflow run all',
+            f'{os.path.relpath(__file__, ROOT)} collect {trun}']
+
+
+def cmd_runs(a):
+    """Write the two user configs of one analysis round (SYNTH hierarchy kept + STA ideal
+    buffering) into the block workarea. Creates no run: the skill runs
+    `bin/cbflow workspace create --config <uc>` + `bin/cbflow run all` for each."""
+    r = round_configs(a)
     ucs = []
-    for name, txt in ((f'uc_SYNTH_yosys_{a.phase}_rtt_{a.tag}.tcl', syn), (f'uc_STA_{a.phase}_rtt_{a.tag}.tcl', sta_txt)):
-        p = os.path.join(wa, name)
+    for p, txt in r['files']:
         if os.path.exists(p) and not a.force:
             die(f'{p} exists (another round with this tag?) — pick a new --tag or pass --force')
         open(p, 'w').write(txt)
         ucs.append(p)
-    srun = os.path.join(wa, f'{a.phase}_run_SYNTH_{v["flow(design_name)"]}_{run_name}')
-    trun = os.path.join(wa, f'{a.phase}_run_STA_{v["flow(design_name)"]}_{run_name}')
+    srun, trun = r['synth_run'], r['sta_run']
     print(f'rtt: wrote {ucs[0]}\nrtt: wrote {ucs[1]}')
-    print(f'rtt: scenario {scen}  lib tag {lib_tag}  SYNTH release {syn_tag}')
+    print(f'rtt: scenario {r["scenario"]}  lib tag {r["lib_tag"]}  SYNTH release {r["syn_tag"]}')
     print('rtt: next (CBflow runs, from the workarea; xterms on):')
-    print(f'  cd {wa} && {ROOT}/bin/cbflow workspace create --config {os.path.basename(ucs[0])}')
-    print(f'  cd {srun} && {ROOT}/bin/cbflow run all')
-    print(f'  cd {wa} && {ROOT}/bin/cbflow workspace create --config {os.path.basename(ucs[1])}')
-    print(f'  cd {trun} && {ROOT}/bin/cbflow run bypass --stages extraction1 && {ROOT}/bin/cbflow run all')
-    print(f'  {os.path.relpath(__file__, ROOT)} collect {trun}')
+    for c in round_commands(r):
+        print(f'  {c}')
     if os.path.isdir(srun) or os.path.isdir(trun):
         print('rtt: note: a run with this name exists — use `bin/cbflow run retrace --from <first stage>` there')
 
@@ -364,10 +388,10 @@ def read_qor(f):
     return q
 
 
-def cmd_collect(a):
+def collect(sta_run, scenario=None, out=None):
     """Build an rtt work dir (meta.json + links to summary.rpt / worst.rpt / buffered.v) from one
-    scenario of an STA run timed with sta(oss,sta,ideal_buffering) true."""
-    run = os.path.abspath(a.sta_run)
+    scenario of an STA run timed with sta(oss,sta,ideal_buffering) true; returns (work, meta)."""
+    run = os.path.abspath(sta_run)
     uc = os.path.join(run, 'setup', 'user_config.tcl')
     if not os.path.isfile(uc):
         die(f'{run} is not a CBflow run (no setup/user_config.tcl)')
@@ -381,10 +405,10 @@ def cmd_collect(a):
                  for p in glob.glob(os.path.join(run, 'work', 'STA', 'timing*', '*', 'reports', 'summary.rpt'))}
     if not scen_dirs:
         die(f'no scenario of {run} has reports/summary.rpt — did timing run? (log_triage.py --run {run})')
-    if a.scenario:
-        if a.scenario not in scen_dirs:
-            die(f'scenario {a.scenario} not timed in {run} (have: {", ".join(sorted(scen_dirs))})')
-        scen = a.scenario
+    if scenario:
+        if scenario not in scen_dirs:
+            die(f'scenario {scenario} not timed in {run} (have: {", ".join(sorted(scen_dirs))})')
+        scen = scenario
     else:   # the worst setup scenario
         def wns(s):
             q = os.path.join(scen_dirs[s], 'reports', 'qor.tcl')
@@ -406,7 +430,7 @@ def cmd_collect(a):
             if m:
                 ctx[m.group(1)] = m.group(2)
     q = read_qor(os.path.join(rep, 'qor.tcl'))
-    work = os.path.abspath(a.out) if a.out else os.path.join(run, 'rtt', scen)
+    work = os.path.abspath(out) if out else os.path.join(run, 'rtt', scen)
     os.makedirs(work, exist_ok=True)
     for f in ('summary.rpt', 'worst.rpt', 'buffered.v'):
         dst = os.path.join(work, f)
@@ -441,7 +465,12 @@ def cmd_collect(a):
             'design': v.get('flow(design_name)'), 'wns': num('wns_setup'), 'tns': num('tns_setup'), 'area': area,
             'collected': datetime.datetime.now().isoformat(timespec='seconds')}
     json.dump(meta, open(os.path.join(work, 'meta.json'), 'w'), indent=1)
-    print(f'rtt: work dir {work}  (scenario {scen}, WNS {meta["wns"]}, TNS {meta["tns"]})')
+    return work, meta
+
+
+def cmd_collect(a):
+    work, meta = collect(a.sta_run, a.scenario, a.out)
+    print(f'rtt: work dir {work}  (scenario {meta["scenario"]}, WNS {meta["wns"]}, TNS {meta["tns"]})')
     if a.report:
         report(work, a.families, a.paths)
 
@@ -525,7 +554,9 @@ def flags(p):
     return f
 
 
-def report(work, nfam=15, npath=8):
+def report_data(work, nfam=15, npath=8):
+    """Families and the worst path of each distinct module sequence, as data:
+    {meta, violating, families [{start, end, n, worst, ex}], paths [{start, end, slack, segs, flags}]}."""
     meta = json.load(open(os.path.join(work, 'meta.json'))) if os.path.isfile(os.path.join(work, 'meta.json')) else {}
     q = qnames(os.path.join(work, 'buffered.v'))
     fam = collections.OrderedDict()
@@ -541,16 +572,8 @@ def report(work, nfam=15, npath=8):
         f['n'] += 1
         if sl < f['worst']:
             f['worst'], f['ex'] = sl, f'{rtl(q, s)} -> {rtl(q, e)}'
-    lines = []
-    if meta:
-        lines.append(f'{meta.get("block")} {meta.get("phase")}  corner {meta.get("lib_set")}  '
-                     f'WNS {meta.get("wns", 0):.2f} ns  TNS {meta.get("tns", 0):.1f} ns  violating endpoints {n}  '
-                     f'area {meta.get("area")}')
-        lines.append(f'RTL: {meta.get("filelist")}')
-    lines.append('\n== families (start module -> end module): endpoints, worst slack, example')
-    for (sm, em), f in sorted(fam.items(), key=lambda x: x[1]['worst'])[:nfam]:
-        lines.append(f'{f["n"]:6d} {f["worst"]:8.2f}  {sm:24} -> {em:24}  {f["ex"]}')
-    lines.append('\n== worst path of each distinct module sequence (arrival, delay in module, cells)')
+    families = [dict(f, start=sm, end=em) for (sm, em), f in sorted(fam.items(), key=lambda x: x[1]['worst'])[:nfam]]
+    paths = []
     seen, shown = set(), 0
     for p in parse_paths(os.path.join(work, 'worst.rpt')):
         if p['slack'] >= 0 or shown >= npath:
@@ -561,10 +584,29 @@ def report(work, nfam=15, npath=8):
             continue
         seen.add(sig)
         shown += 1
-        lines.append(f'\n### {rtl(q, p["start"])} -> {rtl(q, p["end"])}   slack {p["slack"]:.2f}')
-        for s in seg:
+        paths.append({'start': rtl(q, p['start']), 'end': rtl(q, p['end']), 'slack': p['slack'], 'segs': seg,
+                      'flags': flags(p)})
+    return {'meta': meta, 'violating': n, 'families': families, 'paths': paths}
+
+
+def report(work, nfam=15, npath=8):
+    r = report_data(work, nfam, npath)
+    meta, n = r['meta'], r['violating']
+    lines = []
+    if meta:
+        lines.append(f'{meta.get("block")} {meta.get("phase")}  corner {meta.get("lib_set")}  '
+                     f'WNS {meta.get("wns", 0):.2f} ns  TNS {meta.get("tns", 0):.1f} ns  violating endpoints {n}  '
+                     f'area {meta.get("area")}')
+        lines.append(f'RTL: {meta.get("filelist")}')
+    lines.append('\n== families (start module -> end module): endpoints, worst slack, example')
+    for f in r['families']:
+        lines.append(f'{f["n"]:6d} {f["worst"]:8.2f}  {f["start"]:24} -> {f["end"]:24}  {f["ex"]}')
+    lines.append('\n== worst path of each distinct module sequence (arrival, delay in module, cells)')
+    for p in r['paths']:
+        lines.append(f'\n### {p["start"]} -> {p["end"]}   slack {p["slack"]:.2f}')
+        for s in p['segs']:
             lines.append(f'  {s["t"]:7.2f}  +{s["d"]:6.2f}  {s["n"]:3d} cells  {s["mod"]}')
-        for fl in flags(p):
+        for fl in p['flags']:
             lines.append(f'  ! {fl}')
     txt = '\n'.join(lines)
     open(os.path.join(work, 'report.txt'), 'w').write(txt + '\n')
@@ -575,39 +617,46 @@ def cmd_report(a):
     report(a.work, a.families, a.paths)
 
 
-def cmd_path(a):
+def path_data(work, frm=None, to=None, through=None, nmax=5):
     """Paths of worst.rpt (worst path per endpoint, from the CBflow STA run) whose start / end /
-    a pin on the way match the given names (glob patterns on instance or pin names). Launches
-    no tool (run rule): a path that is not some endpoint's worst path needs an STA run."""
+    a pin on the way match the given names (glob patterns on instance or pin names), at most
+    nmax: [{start, end, slack, segs, flags, rows}]. Launches no tool (run rule): a path that is
+    not some endpoint's worst path needs an STA run."""
     import fnmatch
-    if not (a.frm or a.to or a.through):
+    if not (frm or to or through):
         die('give --from / --to / --through')
 
     def hit(pat, name):
         inst = name.rsplit('/', 1)[0] if '/' in name else name
         return fnmatch.fnmatchcase(name, pat) or fnmatch.fnmatchcase(inst, pat)
-    q = qnames(os.path.join(a.work, 'buffered.v'))
-    n = 0
-    for pth in parse_paths(os.path.join(a.work, 'worst.rpt')):
-        if a.frm and not hit(a.frm, pth['start']):
+    q = qnames(os.path.join(work, 'buffered.v'))
+    out = []
+    for pth in parse_paths(os.path.join(work, 'worst.rpt')):
+        if frm and not hit(frm, pth['start']):
             continue
-        if a.to and not hit(a.to, pth['end']):
+        if to and not hit(to, pth['end']):
             continue
-        if a.through and not any(hit(a.through, r[3]) for r in pth['rows']):
+        if through and not any(hit(through, r[3]) for r in pth['rows']):
             continue
-        n += 1
-        if n > a.max:
+        if len(out) >= nmax:
             break
-        print(f'### {rtl(q, pth["start"])} -> {rtl(q, pth["end"])}   slack {pth["slack"]:.2f}')
-        for s in segments(pth['rows']):
+        out.append({'start': rtl(q, pth['start']), 'end': rtl(q, pth['end']), 'slack': pth['slack'],
+                    'segs': segments(pth['rows']), 'flags': flags(pth), 'rows': pth['rows']})
+    if not out:
+        die('no matching path in worst.rpt (it holds the worst path of each endpoint only)')
+    return out
+
+
+def cmd_path(a):
+    for p in path_data(a.work, a.frm, a.to, a.through, a.max):
+        print(f'### {p["start"]} -> {p["end"]}   slack {p["slack"]:.2f}')
+        for s in p['segs']:
             print(f'  {s["t"]:7.2f}  +{s["d"]:6.2f}  {s["n"]:3d} cells  {s["mod"]}')
-        for fl in flags(pth):
+        for fl in p['flags']:
             print(f'  ! {fl}')
         print('\n  cells:')
-        for fo, d, tt, pin, cell in pth['rows']:
+        for fo, d, tt, pin, cell in p['rows']:
             print(f'  {fo or "":>5} {d:6.2f} {tt:7.2f}  {pin}  {cell}')
-    if not n:
-        die('no matching path in worst.rpt (it holds the worst path of each endpoint only)')
 
 
 def families_of(work):
@@ -622,18 +671,25 @@ def families_of(work):
     return fam
 
 
+def compare_data(wa, wb):
+    """Two rounds side by side: {meta_a, meta_b, n_a, n_b, families [(key, a|None, b|None)]} (worst first)."""
+    ma, mb = (json.load(open(os.path.join(w, 'meta.json'))) for w in (wa, wb))
+    fa, fb = families_of(wa), families_of(wb)
+    keys = sorted(set(fa) | set(fb), key=lambda k: min(fa.get(k, [0, 0])[1], fb.get(k, [0, 0])[1]))
+    return {'meta_a': ma, 'meta_b': mb, 'n_a': sum(v[0] for v in fa.values()), 'n_b': sum(v[0] for v in fb.values()),
+            'families': [(k, fa.get(k), fb.get(k)) for k in keys]}
+
+
 def cmd_compare(a):
-    ma, mb = (json.load(open(os.path.join(w, 'meta.json'))) for w in (a.a, a.b))
-    fa, fb = families_of(a.a), families_of(a.b)
-    na, nb = sum(v[0] for v in fa.values()), sum(v[0] for v in fb.values())
+    c = compare_data(a.a, a.b)
+    ma, mb, na, nb = c['meta_a'], c['meta_b'], c['n_a'], c['n_b']
     print(f'{"":28} {"A":>12} {"B":>12}')
     print(f'{"WNS (ns)":28} {ma["wns"]:12.2f} {mb["wns"]:12.2f}')
     print(f'{"TNS (ns)":28} {ma["tns"]:12.1f} {mb["tns"]:12.1f}')
     print(f'{"violating endpoints":28} {na:12d} {nb:12d}')
     print(f'{"area (um2)":28} {ma.get("area") or 0:12.0f} {mb.get("area") or 0:12.0f}')
     print('\nfamilies (endpoints / worst):')
-    for k in sorted(set(fa) | set(fb), key=lambda k: min(fa.get(k, [0, 0])[1], fb.get(k, [0, 0])[1])):
-        va, vb = fa.get(k), fb.get(k)
+    for k, va, vb in c['families']:
         sa = f'{va[0]:5d} {va[1]:7.2f}' if va else f'{"—":>13}'
         sb = f'{vb[0]:5d} {vb[1]:7.2f}' if vb else f'{"gone":>13}'
         print(f'  {k[0]:22} -> {k[1]:22} {sa}   {sb}')
@@ -693,7 +749,10 @@ def main():
     p.add_argument('b')
     p.set_defaults(fn=cmd_compare)
     a = ap.parse_args()
-    a.fn(a)
+    try:
+        a.fn(a)
+    except RttError as e:
+        sys.exit(str(e))
 
 
 if __name__ == '__main__':

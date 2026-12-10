@@ -1,0 +1,268 @@
+{
+ "source": {
+  "run": "/Users/vmerugu/projects/CBflow_clone/workarea/ctrl_subsys/P1_run_PV_ctrl_subsys_p1_b1",
+  "design": "ctrl_subsys",
+  "phase": "P1",
+  "lib_tag": "OSS1",
+  "flow": "PV",
+  "kind": "pv",
+  "release_tag": "PRO_EXIT",
+  "release_dir": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/ctrl_subsys/PNR/PRO_EXIT",
+  "drc_report": "/Users/vmerugu/projects/CBflow_clone/workarea/ctrl_subsys/P1_run_PV_ctrl_subsys_p1_b1/work/PV/drc1/outputs/drc.rpt",
+  "def": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/ctrl_subsys/PNR/PRO_EXIT/def/ctrl_subsys.def"
+ },
+ "totals": {
+  "total": 6,
+  "by_rule": {
+   "m3.6": 6
+  },
+  "by_layer": {
+   "met3": 6
+  },
+  "child_total": 1,
+  "child_by_rule": {
+   "gcd:m3.6": 1
+  }
+ },
+ "hotspots": [
+  {
+   "rule": "m3.6",
+   "scope": "own",
+   "layer": "met3",
+   "count": 2,
+   "bbox": [
+    16.83,
+    100.135,
+    18.13,
+    103.185
+   ],
+   "nets": [
+    "host_wdata[15]"
+   ],
+   "insts": [
+    {
+     "name": "PHY_EDGE_ROW_32_1_Left_152",
+     "cell": "sky130_fd_sc_hd__decap_3"
+    },
+    {
+     "name": "PHY_EDGE_ROW_33_1_Left_153",
+     "cell": "sky130_fd_sc_hd__decap_3"
+    },
+    {
+     "name": "PHY_EDGE_ROW_34_1_Left_154",
+     "cell": "sky130_fd_sc_hd__decap_3"
+    },
+    {
+     "name": "_0872_",
+     "cell": "sky130_fd_sc_hd__buf_2"
+    },
+    {
+     "name": "_0883_",
+     "cell": "sky130_fd_sc_hd__buf_2"
+    },
+    {
+     "name": "_0891_",
+     "cell": "sky130_fd_sc_hd__buf_2"
+    },
+    {
+     "name": "_1175_",
+     "cell": "sky130_fd_sc_hd__buf_2"
+    },
+    {
+     "name": "_1229_",
+     "cell": "sky130_fd_sc_hd__buf_2"
+    }
+   ],
+   "samples": [
+    [
+     16.83,
+     102.855,
+     17.415,
+     103.185
+    ],
+    [
+     17.545,
+     100.135,
+     18.13,
+     100.465
+    ]
+   ]
+  },
+  {
+   "rule": "m3.6",
+   "cell": "gcd",
+   "scope": "child",
+   "layer": "met3",
+   "count": 1,
+   "bbox": [
+    111.385,
+    109.655,
+    111.97,
+    109.985
+   ],
+   "nets": [],
+   "insts": [],
+   "note": "inside child cell gcd (gcd coordinates) \u2014 fix in gcd's release, then re-stream",
+   "samples": [
+    [
+     111.385,
+     109.655,
+     111.97,
+     109.985
+    ]
+   ]
+  },
+  {
+   "rule": "m3.6",
+   "scope": "own",
+   "layer": "met3",
+   "count": 1,
+   "bbox": [
+    19.385,
+    244.975,
+    19.97,
+    245.305
+   ],
+   "nets": [],
+   "insts": [
+    {
+     "name": "PHY_EDGE_ROW_85_1_Left_205",
+     "cell": "sky130_fd_sc_hd__decap_3"
+    },
+    {
+     "name": "PHY_EDGE_ROW_86_1_Left_206",
+     "cell": "sky130_fd_sc_hd__decap_3"
+    },
+    {
+     "name": "_0634_",
+     "cell": "sky130_fd_sc_hd__mux2_1"
+    },
+    {
+     "name": "_1167_",
+     "cell": "sky130_fd_sc_hd__buf_2"
+    }
+   ],
+   "samples": [
+    [
+     19.385,
+     244.975,
+     19.97,
+     245.305
+    ]
+   ]
+  },
+  {
+   "rule": "m3.6",
+   "scope": "own",
+   "layer": "met3",
+   "count": 1,
+   "bbox": [
+    19.59,
+    166.095,
+    20.175,
+    166.425
+   ],
+   "nets": [],
+   "insts": [
+    {
+     "name": "PHY_EDGE_ROW_56_1_Left_176",
+     "cell": "sky130_fd_sc_hd__decap_3"
+    },
+    {
+     "name": "PHY_EDGE_ROW_57_1_Left_177",
+     "cell": "sky130_fd_sc_hd__decap_3"
+    },
+    {
+     "name": "_0620_",
+     "cell": "sky130_fd_sc_hd__mux2_1"
+    },
+    {
+     "name": "_1181_",
+     "cell": "sky130_fd_sc_hd__buf_2"
+    }
+   ],
+   "samples": [
+    [
+     19.59,
+     166.095,
+     20.175,
+     166.425
+    ]
+   ]
+  },
+  {
+   "rule": "m3.6",
+   "scope": "own",
+   "layer": "met3",
+   "count": 1,
+   "bbox": [
+    66.51,
+    284.415,
+    67.095,
+    284.745
+   ],
+   "nets": [
+    "clknet_0_clk_regs"
+   ],
+   "insts": [
+    {
+     "name": "_0729_",
+     "cell": "sky130_fd_sc_hd__mux2_1"
+    },
+    {
+     "name": "_1111_",
+     "cell": "sky130_fd_sc_hd__buf_2"
+    },
+    {
+     "name": "_1112_",
+     "cell": "sky130_fd_sc_hd__buf_2"
+    },
+    {
+     "name": "clkbuf_4_9_0_clk_regs",
+     "cell": "sky130_fd_sc_hd__clkbuf_16"
+    },
+    {
+     "name": "clkload9",
+     "cell": "sky130_fd_sc_hd__clkinvlp_2"
+    }
+   ],
+   "samples": [
+    [
+     66.51,
+     284.415,
+     67.095,
+     284.745
+    ]
+   ]
+  },
+  {
+   "rule": "m3.6",
+   "scope": "own",
+   "layer": "met3",
+   "count": 1,
+   "bbox": [
+    200.83,
+    288.495,
+    201.415,
+    288.825
+   ],
+   "nets": [
+    "clknet_0_clk_regs"
+   ],
+   "insts": [
+    {
+     "name": "clkbuf_4_13_0_clk_regs",
+     "cell": "sky130_fd_sc_hd__clkbuf_16"
+    }
+   ],
+   "samples": [
+    [
+     200.83,
+     288.495,
+     201.415,
+     288.825
+    ]
+   ]
+  }
+ ]
+}

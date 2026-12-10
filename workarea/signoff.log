@@ -1,0 +1,122 @@
+[11:29:01] gcd PV: start (input PRO_EXIT)
+[11:29:01] gcd STA: start (input PRO_EXIT)
+[11:29:01] gcd LEC: start (input PRO_EXIT)
+[11:29:28] gcd LEC: run done, verdict PASS -> release gcd/LEC/PRO_EXIT
+gcd P0_run_LEC_gcd_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/19
+[11:29:37] gcd STA: run done, verdict PASS -> release gcd/STA/PRO_EXIT
+gcd P0_run_STA_gcd_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/21
+[11:30:44] gcd PV: run done, verdict FAIL -> release gcd/PV/PRO_EXIT
+gcd P0_run_PV_gcd_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/23
+[11:30:45] gcd signoff done
+[11:31:47] ctrl_subsys PV: start (input PRO_EXIT)
+[11:31:47] ctrl_subsys STA: start (input PRO_EXIT)
+[11:31:47] ctrl_subsys LEC: start (input PRO_EXIT)
+[11:32:10] ctrl_subsys LEC: run done, verdict PASS -> release ctrl_subsys/LEC/PRO_EXIT
+ctrl_subsys P0_run_LEC_ctrl_subsys_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/25
+[11:32:25] ctrl_subsys STA: run done, verdict PASS -> release ctrl_subsys/STA/PRO_EXIT
+ctrl_subsys P0_run_STA_ctrl_subsys_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/26
+[11:37:37] ctrl_subsys PV: run done, verdict FAIL -> release ctrl_subsys/PV/PRO_EXIT
+ctrl_subsys P0_run_PV_ctrl_subsys_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/27
+[11:37:38] ctrl_subsys signoff done
+[13:30:58] mac_array LEC: start (input PRO_EXIT)
+[13:30:58] mac_array PV: start (input PRO_EXIT)
+[13:30:58] mac_array STA: start (input PRO_EXIT)
+[13:34:27] mac_array STA: run done, verdict FAIL -> release mac_array/STA/PRO_EXIT
+mac_array P0_run_STA_mac_array_oss_b1: [INFO]   Published: http://127.0.0.1:25890/published/35
+[13:37:45] mac_array LEC: RUN FAILED — see mac_array/lec_signoff.log
+[14:34:45] mac_array PV: RUN FAILED — see mac_array/pv_signoff.log
+[14:34:45] mac_array signoff done
+[15:41:28] gcd STA: start (P1, input PRO_EXIT)
+[15:41:28] gcd PV: start (P1, input PRO_EXIT)
+[15:41:28] gcd LEC: start (P1, input PRO_EXIT)
+[15:42:01] gcd LEC: run done, verdict PASS -> release gcd/LEC/PRO_EXIT
+gcd P1_run_LEC_gcd_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/54
+[15:42:14] gcd STA: run done, verdict PASS -> release gcd/STA/PRO_EXIT
+gcd P1_run_STA_gcd_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/55
+[15:43:34] gcd PV: run done, verdict FAIL -> release gcd/PV/PRO_EXIT
+gcd P1_run_PV_gcd_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/57
+[15:43:35] gcd signoff done
+[16:12:03] gcd PV: start (P1, input FP_EXIT)
+[16:12:44] gcd PV: run done, verdict FAIL -> release gcd/PV/FP_EXIT
+gcd P1_run_PV_gcd_p1_b1_fp: [INFO]   Published: http://127.0.0.1:25890/published/62
+[16:12:48] gcd signoff done
+[16:46:50] mac_array STA: start (P1, input PRO_EXIT)
+[16:46:50] mac_array LEC: start (P1, input PRO_EXIT)
+[16:46:50] mac_array PV: start (P1, input PRO_EXIT)
+[16:50:58] mac_array PV: RUN FAILED — see mac_array/pv_signoff.log
+[16:54:52] mac_array STA: run done, verdict FAIL -> release mac_array/STA/PRO_EXIT
+mac_array P1_run_STA_mac_array_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/64
+[17:09:12] mac_array LEC: RUN FAILED — see mac_array/lec_signoff.log
+[17:09:12] mac_array signoff done
+[17:30:42] ctrl_subsys PV: start (P1, input FP_EXIT)
+[17:33:03] ctrl_subsys STA: start (P1, input PRO_EXIT)
+[17:33:03] ctrl_subsys PV: start (P1, input PRO_EXIT)
+[17:33:03] ctrl_subsys LEC: start (P1, input PRO_EXIT)
+[17:33:39] ctrl_subsys LEC: run done, verdict PASS -> release ctrl_subsys/LEC/PRO_EXIT
+ctrl_subsys P1_run_LEC_ctrl_subsys_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/67
+[17:33:49] ctrl_subsys PV: run done, verdict FAIL -> release ctrl_subsys/PV/FP_EXIT
+ctrl_subsys P1_run_PV_ctrl_subsys_p1_b1_fp: [INFO]   Published: http://127.0.0.1:25890/published/68
+[17:33:51] ctrl_subsys signoff done
+[17:33:53] ctrl_subsys STA: run done, verdict PASS -> release ctrl_subsys/STA/PRO_EXIT
+ctrl_subsys P1_run_STA_ctrl_subsys_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/69
+[17:41:29] ctrl_subsys PV: run done, verdict FAIL -> release ctrl_subsys/PV/PRO_EXIT
+ctrl_subsys P1_run_PV_ctrl_subsys_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/70
+[17:41:30] ctrl_subsys signoff done
+[22:18:19] gcd PV: start (P2, input PRO_EXIT)
+[22:18:19] gcd STA: start (P2, input PRO_EXIT)
+[22:18:19] gcd LEC: start (P2, input PRO_EXIT)
+[22:18:19] gcd PV: RUN FAILED — see gcd/pv_signoff.log
+[22:18:19] gcd STA: RUN FAILED — see gcd/sta_signoff.log
+[22:18:33] gcd LEC: RUN FAILED — see gcd/lec_signoff.log
+[22:18:33] gcd signoff done
+[23:43:44] mac_array LEC: start (P1, input PRO_EXIT)
+[23:43:44] mac_array PV: start (P1, input PRO_EXIT)
+[23:43:44] mac_array STA: start (P1, input PRO_EXIT)
+[23:47:11] mac_array PV: RUN FAILED — see mac_array/pv_signoff.log
+[00:05:01] mac_array LEC: RUN FAILED — see mac_array/lec_signoff.log
+[00:21:02] mac_array STA: RUN FAILED — see mac_array/sta_signoff.log
+[00:21:02] mac_array signoff done
+[09:14:06] ai_subsys PV: start (P1, input FP_EXIT)
+[09:15:52] ai_subsys PV: RUN FAILED — see ai_subsys/pv_fp_signoff.log
+[09:15:52] ai_subsys signoff done
+[09:18:14] ai_subsys PV: start (P1, input FP_EXIT)
+[09:19:01] ai_subsys PV: RUN FAILED — see ai_subsys/pv_fp_signoff.log
+[09:19:01] ai_subsys signoff done
+[09:21:15] ai_subsys PV: start (P1, input FP_EXIT)
+[09:37:57] ai_subsys PV: RUN FAILED — see ai_subsys/pv_fp_signoff.log
+[09:37:57] ai_subsys signoff done
+[09:46:08] ai_subsys STA: start (P1, input PRO_EXIT)
+[09:46:47] ai_subsys STA: run done, verdict FAIL -> release ai_subsys/STA/PRO_EXIT
+ai_subsys P1_run_STA_ai_subsys_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/84
+[09:46:48] ai_subsys signoff done
+[09:48:13] opensky_chip PV: start (P1, input FP_EXIT)
+[09:57:33] opensky_chip STA: start (P1, input PRO_EXIT)
+[10:03:02] opensky_chip PV: RUN FAILED — see opensky_chip/pv_fp_signoff.log
+[10:03:02] opensky_chip signoff done
+[10:03:15] gcd STA: start (P1, input PRO_EXIT)
+[10:03:52] gcd STA: run done, verdict PASS -> release gcd/STA/PRO_EXIT
+gcd P1_run_STA_gcd_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/87
+[10:03:53] gcd signoff done
+[10:04:07] opensky_chip STA: start (P1, input PRO_EXIT)
+[10:15:23] opensky_chip STA: run done, verdict UNKNOWN -> release 
+opensky_chip P1_run_STA_opensky_chip_p1_b1: [ERROR] --from-run P1_run_STA_opensky_chip_p1_b1: run has no release from its release_data stage
+[10:15:24] opensky_chip signoff done
+[10:21:19] opensky_chip PV: start (P1, input PRO_EXIT)
+[10:37:05] opensky_chip PV: start (P1, input PRO_EXIT)
+[11:58:17] gcd STA: start (P2, input PRO_EXIT)
+[11:58:51] gcd STA: run done, verdict PASS -> release gcd/STA/PRO_EXIT
+gcd P2_run_STA_gcd_p2_b1: [INFO]   Published: http://127.0.0.1:25890/published/97
+[11:58:52] gcd signoff done
+[12:07:23] opensky_chip PV: run done, verdict FAIL -> release opensky_chip/PV/PRO_EXIT_HIER
+opensky_chip P1_run_PV_opensky_chip_p1_pvhier: [INFO]   Published: http://127.0.0.1:25890/published/98
+[12:07:24] opensky_chip signoff done
+[12:07:24] opensky_chip PV: start (P1, input PRO_EXIT)
+[13:00:47] gcd LEC: start (P2, input BTO)
+[13:00:47] gcd STA: start (P2, input BTO)
+[13:01:18] gcd LEC: run done, verdict PASS -> release gcd/LEC/BTO
+gcd P2_run_LEC_gcd_p2_b1: [ERROR]   Not published: gcd / P2 has no BTO entry to attach LEC to — publish the BTO release first.
+[13:01:26] gcd STA: run done, verdict PASS -> release gcd/STA/BTO
+gcd P2_run_STA_gcd_p2_b1: [ERROR]   Not published: gcd / P2 has no BTO entry to attach STA to — publish the BTO release first.
+[13:01:27] gcd signoff done
+[00:03:08] opensky_chip PV: RUN FAILED — see opensky_chip/pv_signoff.log
+[00:03:08] opensky_chip signoff done

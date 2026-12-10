@@ -196,24 +196,9 @@ def main():
     a = ap.parse_args()
     with open(a.inputs) as f:
         d = json.load(f)
-    arrs = ['bottom_row', 'left_column'] if any(m.get('size') for m in d['macros']) else ['none']
-    cands = [candidate(d, float(u), float(r), arr, a) for u in a.util.split(',') for r in a.aspect.split(',') for arr in arrs]
-    order = {'ok': 0, 'tight': 1, 'over': 2}
-    pin_bad = lambda c: sum('do not face' in n for n in c['notes'])
-    cands.sort(key=lambda c: (order[c['verdict']], pin_bad(c), c['die_area_um2']))
-    doc = {'block': d['block'], 'phase': d['phase'], 'model': {'k': a.k, 'min_band_rows': a.min_band_rows},
-           'candidates': cands}
-    # Macro placement goes to a file per candidate (never coordinates in the variable, user
-    # 2026-12-07): <output dir>/macro_placement_<n>.tcl, place_macro lines (pin-snapped by the flow).
     pdir = os.path.dirname(os.path.abspath(a.output)) if a.output else os.getcwd()
-    for n, c in enumerate(cands):
-        if c['macro_placement']:
-            pf = os.path.join(pdir, f'macro_placement_{n}.tcl')
-            with open(pf, 'w') as f:
-                f.write(f"# {d['block']} {d['phase']} fp_estimate candidate {n}: {c['arrangement']} util {c['util_target']:g} aspect {c['aspect']:g}\n")
-                f.writelines(f'place_macro -macro_name {i} -location {{{x:g} {y:g}}} -orientation {o}\n'
-                             for i, x, y, o in c['macro_placement'])
-            c['uc']['fp(oss,macro,placement)'] = pf
+    doc = estimate(d, a, pdir)
+    cands = doc['candidates']
     out = json.dumps(doc, indent=1)
     if a.output:
         with open(a.output, 'w') as f:
@@ -225,6 +210,29 @@ def main():
         print(f"{n:>2} {c['arrangement']:<12} {c['util_target']:>5g} {c['aspect']:>4g} {c['die_area'][2]:>9g}x{c['die_area'][3]:<10g} "
               f"{c['logic_band_um']:>7g} {c['routing']['util_h_pct']:>6} {c['routing']['util_v_pct']:>6} {c['verdict']} {'; '.join(c['notes'])[:60]}",
               file=sys.stderr)
+
+
+def estimate(d, a, pdir):
+    """Candidates of an inputs document; `a` has util, aspect (comma lists), k, min_band_rows,
+    target. Writes each candidate's macro placement file into pdir."""
+    arrs = ['bottom_row', 'left_column'] if any(m.get('size') for m in d['macros']) else ['none']
+    cands = [candidate(d, float(u), float(r), arr, a) for u in a.util.split(',') for r in a.aspect.split(',') for arr in arrs]
+    order = {'ok': 0, 'tight': 1, 'over': 2}
+    pin_bad = lambda c: sum('do not face' in n for n in c['notes'])
+    cands.sort(key=lambda c: (order[c['verdict']], pin_bad(c), c['die_area_um2']))
+    doc = {'block': d['block'], 'phase': d['phase'], 'model': {'k': a.k, 'min_band_rows': a.min_band_rows},
+           'candidates': cands}
+    # Macro placement goes to a file per candidate (never coordinates in the variable, user
+    # 2026-12-07): <output dir>/macro_placement_<n>.tcl, place_macro lines (pin-snapped by the flow).
+    for n, c in enumerate(cands):
+        if c['macro_placement']:
+            pf = os.path.join(pdir, f'macro_placement_{n}.tcl')
+            with open(pf, 'w') as f:
+                f.write(f"# {d['block']} {d['phase']} fp_estimate candidate {n}: {c['arrangement']} util {c['util_target']:g} aspect {c['aspect']:g}\n")
+                f.writelines(f'place_macro -macro_name {i} -location {{{x:g} {y:g}}} -orientation {o}\n'
+                             for i, x, y, o in c['macro_placement'])
+            c['uc']['fp(oss,macro,placement)'] = pf
+    return doc
 
 
 if __name__ == '__main__':

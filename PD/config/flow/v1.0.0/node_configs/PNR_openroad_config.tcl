@@ -344,12 +344,21 @@ set pnr(mandatory_outputs,export_data1)  {final.gds}
 set pnr(mandatory_outputs,release_data1) {release.manifest}
 
 # ┌─ Path groups (timing by group: report + WNS / TNS per corner) ─────────────┐
-# NAME {from to} — from / to: all_registers | all_inputs | all_outputs.
+# NAME {from to} — from / to: a token or a token list (union): regs (flops /
+# latches that are not memories or clock gates), inputs, outputs, mems (memory
+# macros), icgs (tech(<track>,icg_cells) + icg_scan_cell), any. Mandatory set
+# (user 2026-12-07): every timed path lands in exactly one group; a group with
+# nothing in the design is N/A; endpoints no group claims are reported as
+# ungrouped. Reports per group (+ the full setup / hold report) and the table
+# <prefix>_path_groups.rpt; summaries show every group.
 # report_paths: paths per <stage>_<setup|hold>_<group>_<corner>.rpt.
 set pnr(oss,path_groups) {
-    R2R {all_registers all_registers}
-    I2R {all_inputs    all_registers}
-    R2O {all_registers all_outputs}
-    I2O {all_inputs    all_outputs}
+    R2R     {regs   regs}
+    I2R     {inputs regs}
+    R2O     {regs   outputs}
+    I2O     {inputs outputs}
+    CG      {any    icgs}
+    MEM_IN  {any    mems}
+    MEM_OUT {mems   {regs outputs}}
 }
 set pnr(oss,path_groups,report_paths) 10

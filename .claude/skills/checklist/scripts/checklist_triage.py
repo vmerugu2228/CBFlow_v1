@@ -103,20 +103,13 @@ def likely_cause(r, cfg, ctx, report_rel, state, ev_found):
     return ''
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('run_dir')
-    ap.add_argument('--milestone', required=True)
-    ap.add_argument('--status', help='status JSON (default: newest logs/checklist_status_<M>_*.json)')
-    ap.add_argument('--all', action='store_true', help='detail no-data checks too')
-    ap.add_argument('--json', help='write the ranked items as JSON')
-    a = ap.parse_args()
-    M = a.milestone
-    ctx = C.run_context(a.run_dir)
-    src, data = C.latest_status(ctx['run_dir'], M, a.status)
+def triage(run_dir, M, status=None):
+    """Ranked checklist items of a run's latest status for milestone M (dict)."""
+    ctx = C.run_context(run_dir)
+    src, data = C.latest_status(ctx['run_dir'], M, status)
     if not data:
-        sys.exit(f'triage: no status for {M} in {a.run_dir} - run first:\n'
-                 f'  bin/cbflow flow checklist status --milestone {M} --run-dir {a.run_dir}')
+        raise ValueError(f'triage: no status for {M} in {run_dir} - run first:\n'
+                 f'  bin/cbflow flow checklist status --milestone {M} --run-dir {run_dir}')
     cfg, cfg_path = C.resolved_config(M, ctx['run_dir'])
     order, tapeout = C.release_lists()
     is_tapeout = M in tapeout
@@ -195,6 +188,22 @@ def main():
                       'learned': [e for e in learned if e['check'] == p][-3:]})
     items.sort(key=lambda i: (i['tier'], SEV.get(i['severity'], 3), i['name']))
 
+    return {k: v for k, v in locals().items() if k in ['M', 'ctx', 'src', 'data', 'cfg_path', 'counts', 'newest_rpt', 'learned', 'waivable', 'max_days', 'items', 'is_tapeout']}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('run_dir')
+    ap.add_argument('--milestone', required=True)
+    ap.add_argument('--status', help='status JSON (default: newest logs/checklist_status_<M>_*.json)')
+    ap.add_argument('--all', action='store_true', help='detail no-data checks too')
+    ap.add_argument('--json', help='write the ranked items as JSON')
+    a = ap.parse_args()
+    try:
+        r = triage(a.run_dir, a.milestone, a.status)
+    except ValueError as e:
+        sys.exit(str(e))
+    M, ctx, src, data, cfg_path, counts, newest_rpt, learned, waivable, max_days, items, is_tapeout = (r[k] for k in ['M', 'ctx', 'src', 'data', 'cfg_path', 'counts', 'newest_rpt', 'learned', 'waivable', 'max_days', 'items', 'is_tapeout'])
     # ── report ──
     print(f"CHECKLIST TRIAGE  {M}  ({'tape-out: strictest' if is_tapeout else C.cc().get_milestone_discipline(M)})")
     print(f"run      : {ctx['run_dir']}")

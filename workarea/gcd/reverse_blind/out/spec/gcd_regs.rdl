@@ -1,0 +1,39 @@
+// gcd register map — recovered from the RTL (reverse-engineering skill).
+// Evidence: decoder gcd_regs.sv:113-121, field storage :211-377, read-back mux :403-428,
+// hardware use gcd.sv:94-204.
+addrmap gcd_regs {
+    default regwidth = 32;
+    default accesswidth = 32;
+    littleendian = true;
+
+    reg {
+        desc = "control (gcd_regs.sv:211-305)";
+        field { sw = rw; hw = r; desc = "interrupt enable: irq = STATUS.irq & irq_en (gcd.sv:204)"; } irq_en[0:0] = 0;
+        field { sw = w; hw = r; singlepulse; desc = "clear OPCOUNT (gcd.sv:190)"; } cnt_clr[1:1] = 0;
+        field { sw = w; hw = r; singlepulse; desc = "start the job queue (gcd.sv:94,159)"; } start[2:2] = 0;
+        field { sw = w; hw = r; singlepulse; desc = "clear job / result queues when idle (gcd.sv:150,174)"; } q_clr[3:3] = 0;
+    } CTRL @ 0x00;
+
+    reg {
+        desc = "status (read-back gcd_regs.sv:406-410)";
+        field { sw = r; hw = w; desc = "engine busy (gcd.sv:195)"; } busy[0:0];
+        field { sw = r; hw = w; desc = "result held for the response port (gcd.sv:196)"; } done[1:1];
+        field { sw = rw; hw = r; onwrite = woclr; hwset; desc = "interrupt pending, set on response / queue done (gcd.sv:197)"; } irq[2:2] = 0;
+        field { sw = r; hw = w; desc = "queue mode active (gcd.sv:198)"; } q_busy[3:3];
+    } STATUS @ 0x04;
+
+    reg { desc = "last result (gcd.sv:199)";
+        field { sw = r; hw = w; } value[15:0]; } RESULT @ 0x08;
+    reg { desc = "completed operations (gcd.sv:190,200)";
+        field { sw = r; hw = w; } count[15:0]; } OPCOUNT @ 0x0C;
+    reg { desc = "push one job {a, b} into the job SRAM (gcd.sv:173,180)";
+        field { sw = w; hw = r; swmod; } data[31:0] = 0; } JOB_DATA @ 0x10;
+    reg { desc = "jobs queued (gcd.sv:201)";
+        field { sw = r; hw = w; } count[8:0]; } JOB_COUNT @ 0x14;
+    reg { desc = "result SRAM read address (gcd.sv:218)";
+        field { sw = rw; hw = r; } addr[7:0] = 0; } RES_ADDR @ 0x18;
+    reg { desc = "result SRAM data at RES_ADDR (gcd.sv:202)";
+        field { sw = r; hw = w; } data[15:0]; } RES_DATA @ 0x1C;
+    reg { desc = "results stored (gcd.sv:203)";
+        field { sw = r; hw = w; } count[8:0]; } RES_COUNT @ 0x20;
+};

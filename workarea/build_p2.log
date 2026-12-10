@@ -1,0 +1,9 @@
+[22:15:42] start: P2 DL3 blocks (p2_b1, from FP)
+[22:15:42] gcd FP: start
+[22:16:31] gcd FP: PASS
+gcd P2_run_FP_gcd_p2_b1: [INFO]   Published: http://127.0.0.1:25890/published/76
+[22:16:32] gcd PNR: start
+[22:18:18] gcd PNR: PASS
+gcd P2_run_PNR_gcd_p2_b1: [ERROR]   Not published: BTO cannot release before PLACE_EXIT, CTS_EXIT, PRO_EXIT for gcd / P2.
+gcd P2_run_PNR_gcd_p2_b1: [ERROR]   Release in order: FP_EXIT -> PLACE_EXIT -> CTS_EXIT -> PRO_EXIT -> BTO -> MTO (next: PLACE_EXIT).
+[22:18:19] P2 DL3 done

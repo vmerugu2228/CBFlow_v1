@@ -1,0 +1,17 @@
+set project(name)              "opensky"
+set flow(type)                 "ECO"
+set flow(design_name)          "gcd"
+set flow(run_name)             "p2_drcnets"
+set flow(run_type)             "hier"
+set flow(test_mode)            "false"
+set flow(use_lsf)              "false"
+set project(phase)             "P2"
+set project(release,phase)     "P2"
+set project(lib_config_tag)    "OSS2"
+set eco(tool,name)             "openroad"             ;# selects ECO_openroad_config.tcl
+set eco(input,release_tag)     "BTO_ECO1"                  ;# routed db + SDC of the PNR BTO release
+set eco(oss,mode)              "drc"
+set eco(input,change_file)     "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/eco/drcnets/drc1_changes.tcl"
+set project(release,tag)       "BTO_ECO2"
+set flow(use_xterm)            "false"
+set eco(oss,route,scope)       "nets"

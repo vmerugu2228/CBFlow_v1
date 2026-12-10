@@ -1,9 +1,11 @@
 """
 CBflow Core — roles and access.
 
-Who may do what, per project. Roles live in global/config/access/roles.json
-(data only, edited through `cbflow flow access`); the action -> roles rules
-live here. Every write path calls require(); it raises AccessDenied (a
+Who may do what, per project. Roles come from the site-wide identity DB
+(core/identity_db.py, shared with SmartGrid v3; flow(identity,db)) when it
+exists, else from global/config/access/roles.json (the fallback, and an export
+of the DB: `cbflow flow access export`); both edited through `cbflow flow
+access`. The action -> roles rules live here. Every write path calls require(); it raises AccessDenied (a
 PermissionError, so dashboards answer 403) when the user's roles do not allow
 the action and enforcement is on for that scope. With enforcement off the
 decision is only audited ("would deny") — the rollout mode.
@@ -67,9 +69,34 @@ def roles_path():
     return os.path.join(get_cbflow_global_dir(), 'config', 'access', 'roles.json')
 
 
+def roles_source():
+    """('identity', <db>) when the identity DB exists, else ('roles.json', <path>);
+    an explicit roles file (CBFLOW_ACCESS_ROLES) wins."""
+    p = os.environ.get('CBFLOW_ACCESS_ROLES')
+    if p:
+        return 'roles.json', p
+    from core import identity_db
+    try:
+        db = identity_db.db_path()
+    except identity_db.IdentityError:
+        db = ''
+    if db and os.path.isfile(db):
+        return 'identity', db
+    return 'roles.json', roles_path()
+
+
 def load_roles(path=None):
-    """roles.json, or None when access is not configured yet (audit-only mode)."""
-    p = path or os.environ.get('CBFLOW_ACCESS_ROLES') or roles_path()
+    """The roles dict (roles.json shape), or None when access is not configured
+    yet (audit-only mode). Built from the site-wide identity DB
+    (core/identity_db.py to_roles_dict) when it exists; roles.json is the
+    fallback (and the explicit path / CBFLOW_ACCESS_ROLES)."""
+    if path:
+        kind, p = 'roles.json', path
+    else:
+        kind, p = roles_source()
+    if kind == 'identity':
+        from core import identity_db
+        return identity_db.load_roles_dict(p)
     if not os.path.exists(p):
         return None
     with open(p) as fh:

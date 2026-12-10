@@ -1,0 +1,8 @@
+{
+ "registers": 9,
+ "checks": 5,
+ "errors": 0,
+ "fails": [],
+ "build_log": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/regtb_build.log",
+ "sim_log": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/regtb_sim.log"
+}

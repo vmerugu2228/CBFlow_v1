@@ -35,14 +35,14 @@ flow_proc load_design {
         if {$_m ni $_modes} { lappend _modes $_m }
     }
     if {[llength $_modes] != 1} { error "opensource flow times one mode per design; synthesis views use: $_modes" }
-    set _sdc [lindex [glob -nocomplain "$::SDC_DIR/${design_name}.[lindex $_modes 0].sdc" "$::SDC_DIR/${design_name}.sdc"] 0]
-    if {$_sdc eq ""} { error "SDC not staged in $::SDC_DIR (expected ${design_name}.[lindex $_modes 0].sdc or ${design_name}.sdc)" }
     set _upf "$::UPF_DIR/${design_name}.upf"
     if {![file exists $_upf]} { error "UPF not staged: $_upf" }
-    # DFT: the synthesis node wrote the functional SDC (scan enable held 0)
+    # The synthesis node wrote synthesis.sdc (staged SDC + generated IO delays /
+    # exceptions); with DFT the functional SDC on top of it (scan enable held 0)
     # and the scan-shift SDC next to the scan netlist
     set _sn "[cbflow_node_dir [oss_chain_node synthesis]]/outputs"
-    if {[is_true [oss_get project dft,enable]]} { set _sdc "$_sn/synthesis.func.sdc" }
+    set _sdc [expr {[is_true [oss_get project dft,enable]] ? "$_sn/synthesis.func.sdc" : "$_sn/synthesis.sdc"}]
+    if {![file exists $_sdc]} { error "synthesis node wrote no $_sdc" }
     set ::export_sdc $_sdc
     set ::export_upf $_upf
     set ::export_scan_sdc "$_sn/synthesis.scan.sdc"

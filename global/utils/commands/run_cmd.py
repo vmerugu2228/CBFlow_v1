@@ -4696,9 +4696,19 @@ def cmd_db_manage(args):
     # --delete: delete specific run's DB (ownership check)
     if getattr(args, 'delete', None):
         target = args.delete
-        found = [d for d in dbs if target in d['run_dir']]
+        # exact run name only: a substring would also take runs whose names extend
+        # it (…_p2_fp also matches …_p2_fp_f)
+        name = os.path.basename(os.path.normpath(target))
+        # the run named in run_info, else the DB file name .race_<run>_<user>_<hash>.db
+        stem_rx = _re_mod.compile(r'^\.?(?:race_)?' + _re_mod.escape(name) + r'_[^_]+_[0-9a-f]+$')
+        found = [d for d in dbs
+                 if name in (os.path.basename(os.path.normpath(d.get('run_dir_abs') or '')),
+                             os.path.basename(os.path.normpath(d['run_dir'])))
+                 or stem_rx.match(os.path.splitext(os.path.basename(d['path']))[0])]
         if not found:
-            logger.error(f"  No database found matching '{target}'")
+            similar = [os.path.basename(os.path.normpath(d['run_dir'])) for d in dbs if name in d['run_dir']]
+            logger.error(f"  No database found for run '{name}'"
+                         + (f" (exact run name needed; similar: {', '.join(similar[:8])})" if similar else ""))
             return 1
         current_uid = str(os.getuid())
         for d in found:
@@ -4924,7 +4934,10 @@ def main() -> int:
 
     if args.command in commands:
         _access_gate(args)
-        return commands[args.command](args)
+        rc = commands[args.command](args)
+        if args.command == 'release' and rc == 0 and _APPROVAL.get('request'):
+            _approval_consume(args)
+        return rc
     else:
         logger.error(f"Unknown command: {args.command}")
         return 1
@@ -4962,6 +4975,8 @@ def _access_gate(args):
         except Exception:  # noqa: BLE001
             disc = ''
     if not project:
+        if verb == 'release':
+            _approval_gate_workspace(args)
         return       # no project context (e.g. list from a workarea): nothing to scope
     tgt = os.path.basename(os.path.abspath(run_dir))
     if verb == 'db-manage':
@@ -4976,8 +4991,119 @@ def _access_gate(args):
             access.require_cli('release.publish', project, disc, block, tgt)
         if getattr(args, 'override', False):
             access.require_cli('release.override', project, disc, block, tgt)
+        _approval_gate(args, run_dir, env, project, block, flow)
     else:
         access.require_cli('run.mutate', project, disc, block, tgt)
+
+
+# ── approval gate (core.approval_gate): an approved SmartGrid request ───────
+# for `cbflow run release` (kind release; --publish / --override / --to-phase
+# must be in the approved request). Mode per project: off / warn / enforce.
+_APPROVAL = {}
+
+
+def _approval_gate(args, run_dir, env, project, block, flow):
+    import time as _t
+    from core import approval_gate
+    tag = getattr(args, 'tag', None) or ''
+    base = ''
+    if getattr(args, 'from_run', None):
+        try:
+            man = _flow_release_manifest(os.path.abspath(args.from_run), getattr(args, 'node', None) or '')
+        except Exception:  # noqa: BLE001
+            man = {}
+        tag = tag or man.get('milestone', '')
+        if man.get('release_dir'):          # <base>/<phase>/<block>/<FLOW>/<tag>: the run's own release tree
+            base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(man['release_dir']))))
+    phase = env.get('CBFLOW_PROJECT_PHASE', '')
+    r = approval_gate.check(project, 'release', block, phase, flow, tag,
+                            publish=bool(getattr(args, 'publish', None)), override=bool(getattr(args, 'override', False)),
+                            to_phase=getattr(args, 'to_phase', None) or '',
+                            test_mode=approval_gate.run_test_mode(run_dir, env))
+    if r['status'] == 'refused':
+        print(f'ERROR: {r["message"]}', file=sys.stderr)
+        sys.exit(1)
+    if r['status'] == 'warn':
+        print(f'WARNING: {r["message"]}', file=sys.stderr)
+    if r['status'] == 'approved':
+        print(f'INFO: {r["message"]}', file=sys.stderr)
+        _APPROVAL.update(request=r['request'], project=project, block=block, tag=tag, started=_t.time(),
+                         phase=getattr(args, 'to_phase', None) or phase)
+        if base:
+            _APPROVAL_BASE[project] = base
+        _APPROVAL['before'] = set(_approval_release_dirs())
+
+
+def _approval_gate_workspace(args):
+    """Workspace-level `cbflow run release --tag X` (no run env): the project /
+    block / phase of the workspace's first run, as cmd_release reads them."""
+    ws = os.getcwd()
+    try:
+        runs = sorted(d for d in os.listdir(ws) if os.path.isdir(d) and _is_run_dir_name(d))
+    except OSError:
+        return
+    for run in runs:
+        try:
+            from core.env import load_run_env
+            env = load_run_env(os.path.join(ws, run))
+        except Exception:  # noqa: BLE001
+            continue
+        project = env.get('CBFLOW_PROJECT_NAME', '')
+        if project:
+            _approval_gate(args, os.path.join(ws, run), env, project, env.get('CBFLOW_DESIGN_NAME', ''), '')
+        return
+
+
+def _approval_consume(args):
+    """After a successful release: mark the approval used, record the release
+    it produced and stamp APPROVAL_ID / APPROVED_BY into its RELEASE_COMPLETE."""
+    from core import approval_gate
+    from core.paths import atomic_write
+    a, q = _APPROVAL, _APPROVAL['request']
+    dirs = []
+    for d in _approval_release_dirs():          # the version(s) this command made current / stamped
+        st = os.path.join(d, 'RELEASE_COMPLETE')
+        if os.path.isfile(st) and (d not in a.get('before', set()) or os.path.getmtime(st) >= a['started'] - 1):
+            dirs.append(d)
+    for d in dirs:
+        st = os.path.join(d, 'RELEASE_COMPLETE')
+        try:
+            txt = open(st).read()
+            if f'APPROVAL_ID={q["id"]}' not in txt:
+                atomic_write(st, txt.rstrip('\n') + f'\nAPPROVAL_ID={q["id"]}\nAPPROVED_BY={q["decided_label"]} '
+                                                  f'({q["decided_role"]})\n')
+        except OSError as e:
+            logger.warning(f"  could not stamp {st}: {e}")
+    rel = {'command': ' '.join(['cbflow', 'run'] + sys.argv[1:]), 'run_dir': os.getcwd(),
+           'release': ', '.join(dirs) or f'{a.get("phase")}/{a.get("block")}/{a.get("tag")}',
+           'version': ', '.join(os.path.basename(d) for d in dirs)}
+    approval_gate.consume(a['project'], q['id'], rel, label=f'unix:{_login()}')
+    logger.info(f"  approval {q['id']} used (single use)" + (f" — stamped {', '.join(dirs)}" if dirs else ''))
+
+
+def _approval_release_dirs():
+    """Current version dirs <release,path>/<phase>/<block>/*/<tag> of the gated release."""
+    a = _APPROVAL
+    try:
+        base = _APPROVAL_BASE.get(a['project'])
+        if base is None:
+            base = _APPROVAL_BASE[a['project']] = registry.project_value(a['project'], 'release,path') or ''
+        if not (base and a.get('phase') and a.get('block') and a.get('tag')):
+            return []
+        return sorted({os.path.realpath(d) for d in glob.glob(os.path.join(base, a['phase'], a['block'], '*', a['tag']))})
+    except Exception:  # noqa: BLE001
+        return []
+
+
+_APPROVAL_BASE = {}
+
+
+def _login():
+    try:
+        from core import access
+        return access.whoami()
+    except Exception:  # noqa: BLE001
+        return ''
 
 
 if __name__ == '__main__':

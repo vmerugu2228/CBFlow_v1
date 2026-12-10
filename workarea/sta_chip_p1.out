@@ -1,0 +1,6 @@
+[10:04:07] opensky_chip STA: start (P1, input PRO_EXIT)
+awk: can't open file /Users/vmerugu/projects/CBflow_clone/workarea/opensky_chip/P1_run_STA_opensky_chip_p1_b1/work/STA/release_data1/outputs/release.manifest
+ source line number 1
+[10:15:23] opensky_chip STA: run done, verdict UNKNOWN -> release 
+opensky_chip P1_run_STA_opensky_chip_p1_b1: [ERROR] --from-run P1_run_STA_opensky_chip_p1_b1: run has no release from its release_data stage
+[10:15:24] opensky_chip signoff done

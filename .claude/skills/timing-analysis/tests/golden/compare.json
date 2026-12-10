@@ -1,0 +1,612 @@
+{
+ "case": "compare",
+ "min_delta_ns": 0.05,
+ "route1_vs_signoff1": {
+  "a": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/P3_run_PNR_gcd_p3_pathgroups",
+  "a_stage": "route1",
+  "b": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/P3_run_PNR_gcd_p3_pathgroups",
+  "b_stage": "signoff1",
+  "rows": [
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "setup",
+    "group": "R2R",
+    "before": 15.154,
+    "after": 15.328,
+    "delta": 0.174,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "setup",
+    "group": "I2R",
+    "before": 15.496,
+    "after": 15.738,
+    "delta": 0.242,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "setup",
+    "group": "R2O",
+    "before": 15.578,
+    "after": 15.75,
+    "delta": 0.172,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "setup",
+    "group": "MEM_IN",
+    "before": 18.352,
+    "after": 18.199,
+    "delta": -0.153,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "setup",
+    "group": "MEM_OUT",
+    "before": 4.663,
+    "after": 4.068,
+    "delta": -0.595,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "hold",
+    "group": "R2R",
+    "before": 0.068,
+    "after": 0.046,
+    "delta": -0.022,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "hold",
+    "group": "I2R",
+    "before": 1.955,
+    "after": 1.951,
+    "delta": -0.004,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "hold",
+    "group": "R2O",
+    "before": 2.164,
+    "after": 2.143,
+    "delta": -0.021,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "hold",
+    "group": "MEM_IN",
+    "before": 0.153,
+    "after": 0.174,
+    "delta": 0.021,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "hold",
+    "group": "MEM_OUT",
+    "before": 11.165,
+    "after": 11.196,
+    "delta": 0.031,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "setup",
+    "group": "R2R",
+    "before": 15.181,
+    "after": 15.354,
+    "delta": 0.173,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "setup",
+    "group": "I2R",
+    "before": 15.481,
+    "after": 15.742,
+    "delta": 0.261,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "setup",
+    "group": "R2O",
+    "before": 15.584,
+    "after": 15.762,
+    "delta": 0.178,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "setup",
+    "group": "MEM_IN",
+    "before": 18.344,
+    "after": 18.181,
+    "delta": -0.163,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "setup",
+    "group": "MEM_OUT",
+    "before": 4.68,
+    "after": 4.041,
+    "delta": -0.639,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "hold",
+    "group": "R2R",
+    "before": 0.05,
+    "after": 0.025,
+    "delta": -0.025,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "hold",
+    "group": "I2R",
+    "before": 1.937,
+    "after": 1.93,
+    "delta": -0.007,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "hold",
+    "group": "R2O",
+    "before": 2.124,
+    "after": 2.106,
+    "delta": -0.018,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "hold",
+    "group": "MEM_IN",
+    "before": 0.137,
+    "after": 0.158,
+    "delta": 0.021,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "hold",
+    "group": "MEM_OUT",
+    "before": 11.156,
+    "after": 11.167,
+    "delta": 0.011,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "setup",
+    "group": "R2R",
+    "before": 1.715,
+    "after": 2.051,
+    "delta": 0.336,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "setup",
+    "group": "I2R",
+    "before": 9.656,
+    "after": 10.303,
+    "delta": 0.647,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "setup",
+    "group": "R2O",
+    "before": 10.485,
+    "after": 10.907,
+    "delta": 0.422,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "setup",
+    "group": "MEM_IN",
+    "before": 15.436,
+    "after": 14.756,
+    "delta": -0.68,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "setup",
+    "group": "MEM_OUT",
+    "before": 0.428,
+    "after": -1.779,
+    "delta": -2.207,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "hold",
+    "group": "R2R",
+    "before": 0.712,
+    "after": 0.685,
+    "delta": -0.027,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "hold",
+    "group": "I2R",
+    "before": 2.39,
+    "after": 2.349,
+    "delta": -0.041,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "hold",
+    "group": "R2O",
+    "before": 2.91,
+    "after": 2.893,
+    "delta": -0.017,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "hold",
+    "group": "MEM_IN",
+    "before": 0.78,
+    "after": 0.898,
+    "delta": 0.118,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "hold",
+    "group": "MEM_OUT",
+    "before": 13.333,
+    "after": 13.627,
+    "delta": 0.294,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "setup",
+    "group": "R2R",
+    "before": 0.017,
+    "after": 0.373,
+    "delta": 0.356,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "setup",
+    "group": "I2R",
+    "before": 8.112,
+    "after": 8.969,
+    "delta": 0.857,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "setup",
+    "group": "R2O",
+    "before": 9.525,
+    "after": 10.047,
+    "delta": 0.522,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "setup",
+    "group": "MEM_IN",
+    "before": 14.638,
+    "after": 13.526,
+    "delta": -1.112,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "setup",
+    "group": "MEM_OUT",
+    "before": -0.597,
+    "after": -2.894,
+    "delta": -2.297,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "hold",
+    "group": "R2R",
+    "before": 0.703,
+    "after": 0.679,
+    "delta": -0.024,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "hold",
+    "group": "I2R",
+    "before": 2.379,
+    "after": 2.358,
+    "delta": -0.021,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "hold",
+    "group": "R2O",
+    "before": 2.852,
+    "after": 2.839,
+    "delta": -0.013,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "hold",
+    "group": "MEM_IN",
+    "before": 0.833,
+    "after": 0.939,
+    "delta": 0.106,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "hold",
+    "group": "MEM_OUT",
+    "before": 13.546,
+    "after": 13.978,
+    "delta": 0.432,
+    "status": "improved"
+   }
+  ]
+ },
+ "opts_vs_pathgroups": {
+  "a": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/P3_run_PNR_gcd_p3_opts",
+  "b": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/P3_run_PNR_gcd_p3_pathgroups",
+  "stage": "signoff1",
+  "groups_a": [
+   "I2R",
+   "R2O",
+   "R2R"
+  ],
+  "groups_b": [
+   "I2R",
+   "MEM_IN",
+   "MEM_OUT",
+   "R2O",
+   "R2R"
+  ],
+  "common_groups": [
+   "I2R",
+   "R2O",
+   "R2R"
+  ],
+  "rows": [
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "setup",
+    "group": "I2R",
+    "before": 15.78,
+    "after": 15.738,
+    "delta": -0.042,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "setup",
+    "group": "R2O",
+    "before": 5.627,
+    "after": 15.75,
+    "delta": 10.123,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "setup",
+    "group": "R2R",
+    "before": 7.873,
+    "after": 15.328,
+    "delta": 7.455,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "hold",
+    "group": "I2R",
+    "before": 1.954,
+    "after": 1.951,
+    "delta": -0.003,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "hold",
+    "group": "R2O",
+    "before": 2.262,
+    "after": 2.143,
+    "delta": -0.119,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "check": "hold",
+    "group": "R2R",
+    "before": 0.08,
+    "after": 0.046,
+    "delta": -0.034,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "setup",
+    "group": "I2R",
+    "before": 15.786,
+    "after": 15.742,
+    "delta": -0.044,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "setup",
+    "group": "R2O",
+    "before": 5.657,
+    "after": 15.762,
+    "delta": 10.105,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "setup",
+    "group": "R2R",
+    "before": 7.872,
+    "after": 15.354,
+    "delta": 7.482,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "hold",
+    "group": "I2R",
+    "before": 1.937,
+    "after": 1.93,
+    "delta": -0.007,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "hold",
+    "group": "R2O",
+    "before": 2.215,
+    "after": 2.106,
+    "delta": -0.109,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "check": "hold",
+    "group": "R2R",
+    "before": 0.063,
+    "after": 0.025,
+    "delta": -0.038,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "setup",
+    "group": "I2R",
+    "before": 10.474,
+    "after": 10.303,
+    "delta": -0.171,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "setup",
+    "group": "R2O",
+    "before": 2.652,
+    "after": 10.907,
+    "delta": 8.255,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "setup",
+    "group": "R2R",
+    "before": 1.765,
+    "after": 2.051,
+    "delta": 0.286,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "hold",
+    "group": "I2R",
+    "before": 2.382,
+    "after": 2.349,
+    "delta": -0.033,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "hold",
+    "group": "R2O",
+    "before": 3.211,
+    "after": 2.893,
+    "delta": -0.318,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_100c",
+    "check": "hold",
+    "group": "R2R",
+    "before": 0.589,
+    "after": 0.685,
+    "delta": 0.096,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "setup",
+    "group": "I2R",
+    "before": 9.211,
+    "after": 8.969,
+    "delta": -0.242,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "setup",
+    "group": "R2O",
+    "before": 2.146,
+    "after": 10.047,
+    "delta": 7.901,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "setup",
+    "group": "R2R",
+    "before": -0.119,
+    "after": 0.373,
+    "delta": 0.492,
+    "status": "improved"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "hold",
+    "group": "I2R",
+    "before": 2.379,
+    "after": 2.358,
+    "delta": -0.021,
+    "status": "small"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "hold",
+    "group": "R2O",
+    "before": 3.15,
+    "after": 2.839,
+    "delta": -0.311,
+    "status": "regressed"
+   },
+   {
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "check": "hold",
+    "group": "R2R",
+    "before": 0.625,
+    "after": 0.679,
+    "delta": 0.054,
+    "status": "improved"
+   }
+  ]
+ }
+}

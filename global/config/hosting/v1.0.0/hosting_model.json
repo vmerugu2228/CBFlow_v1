@@ -1,0 +1,153 @@
+{
+  "_doc": "CBflow hosting sizing model (data only, owner-editable). Read by .claude/skills/software-architect/scripts/sa.py. Every number the sizing prints is either measured (*.rusage, du, docker image inspect), read from repo config (file:line), a user input, or a value in THIS file (printed as [model:<key>]). Edit the values here; the code holds no sizing numbers.",
+  "schema": "1.0",
+  "owner": "CAD / chip lead",
+  "prices": "NOT INCLUDED. No price guesses: price the instance plan with the AWS pricing calculator or the on-prem vendor quote.",
+  "units": "RAM and disk in GB (GiB), CPU in vCPU (AWS) or hardware threads (on-prem)",
+
+  "margins": {
+    "job_mem": 1.3,
+    "job_cpu": 1.2,
+    "host_ram_usable": 0.85,
+    "storage_headroom": 1.5,
+    "_doc": "job_mem / job_cpu multiply measured job peaks; host_ram_usable = share of a host's RAM given to jobs / sessions after the OS reserve; storage_headroom multiplies measured data sizes"
+  },
+  "os_reserve_gb": 4,
+
+  "container": {
+    "image_size_gb": 16.7,
+    "image_size_source": "docker image inspect hpretl/iic-osic-tools (pinned digest in global/bin/cbflow-oss) on the dev host, 2026-12-10; inventory re-measures it when docker is available",
+    "docker_scratch_gb_per_job": 20,
+    "_doc": "every compute node and every remote-desktop host that opens tool GUIs (cbflow-oss gui) pulls the image"
+  },
+
+  "service": {
+    "_doc": "service host = TLS reverse proxy + SmartGrid v3 (one daemon per project) + run-dashboard daemons (per user x project x discipline) + RACE engines + the SQLite DBs (race / process / identity) on LOCAL disk",
+    "smartgrid_mem_mb": 250,
+    "dashboard_daemon_mem_mb": 150,
+    "dashboard_daemon_vcpu": 0.1,
+    "engine_mem_mb_per_run": 400,
+    "engine_vcpu_per_run": 0.25,
+    "proxy_mem_mb": 256,
+    "projects_per_user": 2,
+    "disciplines_per_user": 1.5,
+    "min_vcpu": 2,
+    "min_ram_gb": 8,
+    "root_disk_gb": 50,
+    "db_disk_gb_per_project": 5,
+    "aws_families": ["m7i", "t3"],
+    "ha_mode": "warm standby (SQLite has no multi-host HA: block-level replication / snapshots, manual failover)"
+  },
+
+  "remote_desktop": {
+    "_doc": "VNC / TurboVNC / NICE DCV hosts for flow(use_xterm) xterms and tool GUIs (KLayout, OpenROAD GUI, Magic) in docker",
+    "session_mem_gb": 6,
+    "session_vcpu": 1.5,
+    "host_vcpu": 16,
+    "host_ram_gb": 64,
+    "root_disk_gb": 100,
+    "aws_families": ["m7i", "r7i"],
+    "aws_product": "NICE DCV (no licence fee on EC2)",
+    "onprem_product": "TurboVNC + VirtualGL, or NICE DCV (licensed on-prem)"
+  },
+
+  "compute": {
+    "_doc": "exec nodes: docker + the tool image, same uid/gid and same absolute paths as every other host",
+    "parallel_jobs_per_run": 2,
+    "parallel_jobs_note": "flow(max_parallel_jobs) is 0 (= unlimited) in flow_registry.tcl, so the concurrent jobs of one run come from here",
+    "fallback_job_peak_gb": 16,
+    "fallback_job_vcpu": 2,
+    "fallback_note": "used ONLY when no *.rusage is measured",
+    "aws_families": ["r7i", "m7i", "c7i"],
+    "min_node_vcpu": 4,
+    "max_node_vcpu": 64,
+    "root_disk_gb": 50
+  },
+
+  "storage": {
+    "_doc": "one shared file system mounted at IDENTICAL absolute paths on every host (workareas, releases, race areas excluded, lib_tags, pdks, tools, CBFLOW_ROOT)",
+    "horizon_months": 12,
+    "fallback_project_gb": 50,
+    "fallback_note": "used ONLY when no project directory can be measured",
+    "aws_options": "Amazon EFS (Elastic throughput) for small teams; FSx for NetApp ONTAP or FSx for OpenZFS for metadata-heavy EDA trees",
+    "onprem_options": "NFS v4.1 server / NAS (dual controller for HA)",
+    "backup_retention_factor": 2.0
+  },
+
+  "single_box": {
+    "_doc": "one host runs everything (service + compute + remote desktop + local NFS export) when ALL limits hold and --ha is off",
+    "max_users": 5,
+    "max_concurrent_runs": 3,
+    "max_gui_users": 3,
+    "max_vcpu": 64,
+    "max_ram_gb": 512,
+    "aws_families": ["r7i", "m7i"]
+  },
+
+  "lsf": {
+    "master_vcpu": 4,
+    "master_ram_gb": 16,
+    "dedicated_master_min_nodes": 10,
+    "licence_note": "IBM Spectrum LSF licences are not included"
+  },
+
+  "small_vm": {"vcpu": 2, "ram_gb": 4, "disk_gb": 30},
+
+  "ports": {
+    "https": 443,
+    "ssh": 22,
+    "dcv": 8443,
+    "vnc_base": 5901,
+    "nfs": [2049, 111],
+    "smtp": [25, 587],
+    "flexlm": [27000, 27009],
+    "lsf": {"lim": 7869, "res": 6878, "mbd": 6881, "sbd": 6882},
+    "linux_ephemeral": [32768, 60999],
+    "_doc": "service defaults (LSF / FlexLM / DCV / VNC / Linux net.ipv4.ip_local_port_range); edit when the site changes them"
+  },
+
+  "aws_catalog_note": "vCPU / RAM from the AWS published instance specifications. Prices not included.",
+  "aws_catalog": [
+    {"type": "t3.small", "family": "t3", "vcpu": 2, "ram_gb": 2},
+    {"type": "t3.medium", "family": "t3", "vcpu": 2, "ram_gb": 4},
+    {"type": "t3.large", "family": "t3", "vcpu": 2, "ram_gb": 8},
+    {"type": "t3.xlarge", "family": "t3", "vcpu": 4, "ram_gb": 16},
+    {"type": "t3.2xlarge", "family": "t3", "vcpu": 8, "ram_gb": 32},
+    {"type": "m7i.large", "family": "m7i", "vcpu": 2, "ram_gb": 8},
+    {"type": "m7i.xlarge", "family": "m7i", "vcpu": 4, "ram_gb": 16},
+    {"type": "m7i.2xlarge", "family": "m7i", "vcpu": 8, "ram_gb": 32},
+    {"type": "m7i.4xlarge", "family": "m7i", "vcpu": 16, "ram_gb": 64},
+    {"type": "m7i.8xlarge", "family": "m7i", "vcpu": 32, "ram_gb": 128},
+    {"type": "m7i.12xlarge", "family": "m7i", "vcpu": 48, "ram_gb": 192},
+    {"type": "m7i.16xlarge", "family": "m7i", "vcpu": 64, "ram_gb": 256},
+    {"type": "m7i.24xlarge", "family": "m7i", "vcpu": 96, "ram_gb": 384},
+    {"type": "r7i.large", "family": "r7i", "vcpu": 2, "ram_gb": 16},
+    {"type": "r7i.xlarge", "family": "r7i", "vcpu": 4, "ram_gb": 32},
+    {"type": "r7i.2xlarge", "family": "r7i", "vcpu": 8, "ram_gb": 64},
+    {"type": "r7i.4xlarge", "family": "r7i", "vcpu": 16, "ram_gb": 128},
+    {"type": "r7i.8xlarge", "family": "r7i", "vcpu": 32, "ram_gb": 256},
+    {"type": "r7i.12xlarge", "family": "r7i", "vcpu": 48, "ram_gb": 384},
+    {"type": "r7i.16xlarge", "family": "r7i", "vcpu": 64, "ram_gb": 512},
+    {"type": "r7i.24xlarge", "family": "r7i", "vcpu": 96, "ram_gb": 768},
+    {"type": "c7i.large", "family": "c7i", "vcpu": 2, "ram_gb": 4},
+    {"type": "c7i.xlarge", "family": "c7i", "vcpu": 4, "ram_gb": 8},
+    {"type": "c7i.2xlarge", "family": "c7i", "vcpu": 8, "ram_gb": 16},
+    {"type": "c7i.4xlarge", "family": "c7i", "vcpu": 16, "ram_gb": 32},
+    {"type": "c7i.8xlarge", "family": "c7i", "vcpu": 32, "ram_gb": 64},
+    {"type": "c7i.12xlarge", "family": "c7i", "vcpu": 48, "ram_gb": 96},
+    {"type": "c7i.16xlarge", "family": "c7i", "vcpu": 64, "ram_gb": 128},
+    {"type": "c7i.24xlarge", "family": "c7i", "vcpu": 96, "ram_gb": 192}
+  ],
+
+  "onprem_classes_note": "generic server classes; the owner maps them to the site's vendor SKUs. Prices not included.",
+  "onprem_classes": [
+    {"type": "VM-S (2 vCPU / 4 GB)", "vcpu": 2, "ram_gb": 4},
+    {"type": "VM-M (4 vCPU / 16 GB)", "vcpu": 4, "ram_gb": 16},
+    {"type": "VM-L (8 vCPU / 32 GB)", "vcpu": 8, "ram_gb": 32},
+    {"type": "1U 16-thread / 64 GB", "vcpu": 16, "ram_gb": 64},
+    {"type": "1U 32-thread / 128 GB", "vcpu": 32, "ram_gb": 128},
+    {"type": "2U 32-thread / 256 GB", "vcpu": 32, "ram_gb": 256},
+    {"type": "2U 64-thread / 512 GB", "vcpu": 64, "ram_gb": 512},
+    {"type": "2U 96-thread / 1024 GB", "vcpu": 96, "ram_gb": 1024}
+  ]
+}

@@ -41,8 +41,8 @@ os.environ.setdefault('CBFLOW_ROOT', ROOT)
 
 
 def die(msg):
-    print(f'ERROR: {msg}', file=sys.stderr)
-    sys.exit(1)
+    """Library errors raise ValueError; main() prints `ERROR: <msg>` and exits 1."""
+    raise ValueError(msg)
 
 
 def rc():
@@ -124,11 +124,13 @@ def freeze_on():
     return m.group(1).strip('"') in ('true', '1', 'yes')
 
 
-def cmd_edit(a):
+# ── library (importable; the MCP server calls these) ───────────────────────
+def plan_edit(component=None, file=None):
+    """Copy-on-write decision for editing a component / file: edit in place or make the next version."""
     disk = rc().scan_versioned_components()
-    comp, rel_in = a.component, ''
-    if a.file:
-        fp = os.path.realpath(a.file)
+    comp, rel_in = component, ''
+    if file:
+        fp = os.path.realpath(file)
         for name, info in disk.items():
             base = str(rc().resolve_component_path(info['path']))
             if fp.startswith(base + os.sep):
@@ -136,48 +138,46 @@ def cmd_edit(a):
                 ver, rel_in = rest.split(os.sep, 1) if os.sep in rest else (rest, '')
                 break
         if not comp:
-            die(f'{a.file} is not inside a versioned component')
+            die(f'{file} is not inside a versioned component')
     if comp not in disk:
         die(f'{comp}: no such versioned component')
     base = str(rc().resolve_component_path(disk[comp]['path']))
     top = newest(base)
     rel = released_versions()
     locked = os.path.exists(os.path.join(base, top, '.locked'))
+    out = {'component': comp, 'base': base, 'top': top, 'rel_in': rel_in, 'locked': locked,
+           'target': os.path.join(base, top, rel_in)}
     if (comp, top) not in rel and not locked:
-        target = os.path.join(base, top, rel_in)
-        print(f'{comp} {top} is not in any release — edit in place: {os.path.relpath(target, ROOT)}')
-        return 0
+        out['action'] = 'in_place_unreleased'
+        return out
     if not freeze_on() and not locked:
-        target = os.path.join(base, top, rel_in)
-        print(f'{comp} {top} is released, but freezing is off (flow(release,freeze) false) — edit in place: '
-              f'{os.path.relpath(target, ROOT)} (shows as drift until the next release)')
-        return 0
+        out['action'] = 'in_place_freeze_off'
+        return out
     nxt = bump(top)
     while os.path.exists(os.path.join(base, nxt)):
         nxt = bump(nxt)
-    inrel = ', '.join(v for v in releases() if manifest(v)['components'].get(comp, {}).get('version') == top)
-    print(f'{comp} {top} is {"frozen (read-only)" if locked else "released"}{" in " + inrel if inrel else ""}'
-          f' — editing needs a new version: {top} -> {nxt}, then a new release')
-    if not a.apply:
-        print('dry run — --apply to create it (the user\'s go-ahead)')
-        return 0
-    copy_version(base, top, nxt)
-    print(f'created {os.path.relpath(os.path.join(base, nxt), ROOT)}; edit {os.path.relpath(os.path.join(base, nxt, rel_in), ROOT)}')
-    print(f'projects on releases pinning {top} keep {top}; to use {nxt}: cut a release (flowm.py cut / cbflow flow '
-          f'release create) and pin the project (flowm.py pin).')
-    return 0
+    out.update(action='new_version', next=nxt,
+               releases=[v for v in releases() if manifest(v)['components'].get(comp, {}).get('version') == top])
+    return out
 
 
-def cmd_cut(a):
-    if a.version in releases():
-        die(f'release {a.version} exists')
+def apply_edit(p):
+    if p['action'] != 'new_version':
+        die(f"{p['component']}: no new version needed ({p['action']})")
+    copy_version(p['base'], p['top'], p['next'])
+    return os.path.join(p['base'], p['next'], p['rel_in'])
+
+
+def plan_cut(version, components='cmds'):
+    if version in releases():
+        die(f'release {version} exists')
     disk = rc().scan_versioned_components()
-    if a.components == 'all':
+    if components == 'all':
         sel = sorted(disk)
-    elif a.components == 'cmds':
+    elif components == 'cmds':
         sel = sorted(k for k in disk if k.startswith('cmds.'))
     else:
-        sel = [x.strip() for x in a.components.split(',')]
+        sel = [x.strip() for x in components.split(',')]
         bad = [x for x in sel if x not in disk]
         if bad:
             die(f'unknown component(s): {", ".join(bad)}')
@@ -185,88 +185,79 @@ def cmd_cut(a):
     for name in sel:
         base = str(rc().resolve_component_path(disk[name]['path']))
         top = newest(base)
-        if top != a.version and not os.path.exists(os.path.join(base, a.version)):
+        if top != version and not os.path.exists(os.path.join(base, version)):
             plan.append((name, base, top))
-    frz = freeze_on()
-    print(f'release {a.version}: {"freeze" if frz else "copy (freezing off)"} {len(plan)} component(s) as {a.version} '
-          f'({a.components}); the rest are captured at their newest version')
-    for name, base, top in plan[:8]:
-        print(f'  {name:46s} {top} -> {a.version}')
-    if len(plan) > 8:
-        print(f'  … {len(plan) - 8} more')
-    if not a.apply:
-        print('dry run — --apply to copy and cut the release (the user\'s go-ahead)')
-        return 0
+    return {'version': version, 'components': components, 'disk': disk, 'sel': sel, 'plan': plan,
+            'freeze': freeze_on()}
+
+
+def apply_cut(c, desc, emit=print):
+    """Copy, `cbflow flow release create`, freeze. `emit` gets the progress lines."""
+    version, sel, plan, disk, frz = c['version'], c['sel'], c['plan'], c['disk'], c['freeze']
     for name, base, top in plan:
-        copy_version(base, top, a.version)
+        copy_version(base, top, version)
     # explicit component versions (release create would otherwise prefer a
-    # component's `current` symlink): selected -> a.version, the rest -> newest
+    # component's `current` symlink): selected -> version, the rest -> newest
     comps = {}
     for name, info in disk.items():
         base = str(rc().resolve_component_path(info['path']))
-        ver = a.version if (name in sel and os.path.isdir(os.path.join(base, a.version))) else newest(base)
+        ver = version if (name in sel and os.path.isdir(os.path.join(base, version))) else newest(base)
         comps[name] = {'version': ver, 'path': info['path']}
-    cfg_file = os.path.join(REL, f'.cut_{a.version}.json')
+    cfg_file = os.path.join(REL, f'.cut_{version}.json')
     with open(cfg_file, 'w') as fh:
-        json.dump({'release': {'version': a.version, 'description': a.desc, 'milestone': ''},
+        json.dump({'release': {'version': version, 'description': desc, 'milestone': ''},
                    'components': comps}, fh, indent=1)
     r = subprocess.run([CB, 'flow', 'release', 'create', '--config', cfg_file], capture_output=True, text=True)
     os.remove(cfg_file)
     out = r.stdout + r.stderr
     for l in out.splitlines():
         if re.search(r'Components linked|created|ERROR|Failed|already exists', l):
-            print(l)
-    if r.returncode or not os.path.exists(os.path.join(REL, a.version, 'MANIFEST.json')):
+            emit(l)
+    if r.returncode or not os.path.exists(os.path.join(REL, version, 'MANIFEST.json')):
         die(f'release create failed — the {len(plan)} copied version dirs are kept for inspection')
     # freeze: the released versions of the selected components become read-only
     # (release_cmd._lock_version: .locked + 444 / 555); the manifest records which
     # components are frozen (the others are captured at their current, still
     # editable, version — not selected by version at run time yet)
-    mf = os.path.join(REL, a.version, 'MANIFEST.json')
-    m = manifest(a.version)
+    mf = os.path.join(REL, version, 'MANIFEST.json')
+    m = manifest(version)
     frozen = []
-    for name, c in m['components'].items():
-        c['frozen'] = frz and name in sel and c['version'] == a.version
-        if c['frozen']:
+    for name, cc in m['components'].items():
+        cc['frozen'] = frz and name in sel and cc['version'] == version
+        if cc['frozen']:
             frozen.append(name)
-    m['frozen_scope'] = a.components
+    m['frozen_scope'] = c['components']
     with open(mf, 'w') as fh:
         json.dump(m, fh, indent=2)
     for name in frozen:
-        vd = rc().resolve_component_path(m['components'][name]['path']) / a.version
-        rc()._lock_version(str(vd), a.version)
+        vd = rc().resolve_component_path(m['components'][name]['path']) / version
+        rc()._lock_version(str(vd), version)
     if frz:
-        rc()._lock_version(os.path.join(REL, a.version), a.version)
-    print(f'release {a.version}: {len(m["components"])} components; {len(frozen)} frozen read-only at {a.version}; '
-          f'{len(m["components"]) - len(frozen)} captured unfrozen. Pin a project: flowm.py pin --project <p> '
-          f'--release {a.version} (or kickoff spec cbflow_release).')
-    return 0
+        rc()._lock_version(os.path.join(REL, version), version)
+    return {'components': len(m['components']), 'frozen': len(frozen)}
 
 
-def cmd_status(a):
+def status_data(count_disk=True):
     vs = releases()
     cur = current_release()
-    print(f'Flow releases ({os.path.relpath(REL, ROOT)}): {len(vs)}; current {cur or "-"}')
+    rels = []
     for v in vs:
         m = manifest(v)
-        hashed = sum(1 for c in m['components'].values() if c.get('hash'))
-        print(f'  {v:10s} {m.get("created", "")[:10]}  {len(m["components"]):4d} components '
-              f'({hashed} hashed)  {m.get("description", "")[:60]}' + ('   <- current' if v == cur else ''))
+        rels.append({'version': v, 'created': m.get('created', '')[:10], 'components': len(m['components']),
+                     'hashed': sum(1 for c in m['components'].values() if c.get('hash')),
+                     'description': m.get('description', ''), 'current': v == cur})
     latest = vs[-1] if vs else ''
-    print('\nProjects:')
+    projects = {}
     for p, v in sorted(project_pins().items()):
-        st = 'unset' if not v else ('missing release' if v not in vs else ('latest' if v == latest else f'behind {latest}'))
-        print(f'  {p:14s} project(cbflow_release) {v or "-":10s} {st}')
-    n_disk = len(rc().scan_versioned_components())
-    if latest:
-        n_rel = len(manifest(latest)['components'])
-        if n_disk != n_rel:
-            print(f'\nNOTE  {n_disk} versioned components on disk, {n_rel} in {latest} — `stale` lists the difference')
-    return 0
+        projects[p] = {'release': v, 'state': 'unset' if not v else (
+            'missing release' if v not in vs else ('latest' if v == latest else f'behind {latest}'))}
+    return {'current': cur, 'latest': latest, 'releases': rels, 'projects': projects,
+            'on_disk': len(rc().scan_versioned_components()) if count_disk else None,
+            'in_latest': len(manifest(latest)['components']) if latest else 0}
 
 
-def cmd_drift(a):
-    v = a.release or current_release() or (releases() or [''])[-1]
+def drift_data(release=None):
+    v = release or current_release() or (releases() or [''])[-1]
     if not v:
         die('no release')
     m = manifest(v)
@@ -288,112 +279,86 @@ def cmd_drift(a):
             n = len([l for l in r.stdout.splitlines() if l.strip()])
             if n:
                 changed.append((name, 'COMMITS', f'{n} commit(s) since {created[:10]} (pre-hash release: git history)'))
-    print(f'Drift of {v} (created {created[:10]}): {len(changed)} of {len(m["components"])} component(s) changed'
-          + (f'; {nohash} without hash (git history used)' if nohash else ''))
-    for name, kind, why in changed:
-        print(f'  {kind:8s} {name:44s} {why}')
-    if changed:
-        print('\nProjects pinned to this release run the edited files — cut a new release (cbflow flow release '
-              'create), or patch into a new version (flowm.py patch) so released content stays as released.')
-    return 1 if changed else 0
+    return {'release': v, 'created': created, 'total': len(m['components']), 'changed': changed, 'nohash': nohash}
 
 
-def cmd_stale(a):
-    v = a.release or (releases() or [''])[-1]
+def stale_data(release=None):
+    v = release or (releases() or [''])[-1]
     rel = manifest(v)['components'] if v else {}
     disk = rc().scan_versioned_components()
     new = sorted(k for k in disk if k not in rel)
     moved = sorted(k for k in disk if k in rel and disk[k]['current'] != rel[k]['version'])
     gone = sorted(k for k in rel if k not in disk and not os.path.exists(
         str(rc().resolve_component_path(rel[k]['path']) / rel[k]['version'])))
-    print(f'On disk vs {v or "(no release)"}: {len(new)} new, {len(moved)} newer version, {len(gone)} gone')
-    for k in new:
-        print(f'  NEW    {k:46s} {disk[k]["path"]} {disk[k]["current"]}')
-    for k in moved:
-        print(f'  NEWER  {k:46s} {rel[k]["version"]} -> {disk[k]["current"]}')
-    for k in gone:
-        print(f'  GONE   {k}')
-    if new or moved:
-        print(f'\nA new release would capture these: cbflow flow release create --type patch --desc "<what changed>"')
-    return 0
+    return {'release': v, 'new': [(k, disk[k]['path'], disk[k]['current']) for k in new],
+            'newer': [(k, rel[k]['version'], disk[k]['current']) for k in moved], 'gone': gone}
 
 
-def cmd_patch(a):
+def plan_patch(component, to, from_version=None):
     disk = rc().scan_versioned_components()
-    if a.component not in disk:
-        die(f'{a.component}: no such versioned component (flowm.py stale lists them)')
-    base = rc().resolve_component_path(disk[a.component]['path'])
-    frm = a.from_version or disk[a.component]['current']
-    src, dst = base / frm, base / a.to
+    if component not in disk:
+        die(f'{component}: no such versioned component (flowm.py stale lists them)')
+    base = rc().resolve_component_path(disk[component]['path'])
+    frm = from_version or disk[component]['current']
+    src, dst = base / frm, base / to
     if not src.exists():
         die(f'{src} does not exist')
     if dst.exists():
         die(f'{dst} exists — edit it, or pick another version')
-    print(f'{"copy" if a.apply else "would copy"} {os.path.relpath(src, ROOT)} -> {os.path.relpath(dst, ROOT)}')
-    if not a.apply:
-        print('dry run — --apply to create the new version (framework change: the user\'s explicit go-ahead)')
-        return 0
+    return {'component': component, 'from': frm, 'to': to, 'src': src, 'dst': dst}
+
+
+def apply_patch(p):
     import shutil
+    src, dst = p['src'], p['dst']
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns('.locked', '__pycache__'))
     for dp, dn, fn in os.walk(dst):
         os.chmod(dp, 0o755)
         for f in fn:
             os.chmod(os.path.join(dp, f), 0o644 | (os.stat(os.path.join(dp, f)).st_mode & 0o111))
-    print(f'created {os.path.relpath(dst, ROOT)} (writable; {frm} untouched)')
-    print('next: edit the files in the new version (cmd-manager skill for command files) -> '
-          f'cbflow flow release create --version <vX.Y.Z> --desc "..." (captures {a.to} as the newest) -> '
-          f'flowm.py pin --project <p> --release <vX.Y.Z>. Projects not pinned to it keep {frm}.')
-    return 0
+    return str(dst)
 
 
-def cmd_pin(a):
-    if a.release not in releases():
-        die(f'{a.release}: no such release ({", ".join(releases())})')
-    files = glob.glob(os.path.join(ROOT, '*', 'config', 'project', a.project, 'v1.0.0', '*.tcl'))
+def pin_run(project, release, reason, apply=False):
+    """config-manager `set` of project(cbflow_release) (owner gate, backup, check, log): (rc, its output)."""
+    if release not in releases():
+        die(f'{release}: no such release ({", ".join(releases())})')
+    files = glob.glob(os.path.join(ROOT, '*', 'config', 'project', project, 'v1.0.0', '*.tcl'))
     holder = [f for f in files if re.search(r'^\s*set\s+project\(cbflow_release\)', open(f, errors='replace').read(), re.M)]
     if not holder:
-        die(f'project(cbflow_release) not set in any {a.project} project config')
+        die(f'project(cbflow_release) not set in any {project} project config')
     cfgm = os.path.join(ROOT, '.claude', 'skills', 'config-manager', 'scripts', 'cfgm.py')
-    cmd = [cfgm, 'set', '--file', holder[-1], '--key', 'project(cbflow_release)', '--value', f'"{a.release}"',
-           '--project', a.project, '--reason', a.reason or ''] + (['--apply'] if a.apply else [])
+    cmd = [cfgm, 'set', '--file', holder[-1], '--key', 'project(cbflow_release)', '--value', f'"{release}"',
+           '--project', project, '--reason', reason or ''] + (['--apply'] if apply else [])
     r = subprocess.run(cmd, capture_output=True, text=True)
-    print(r.stdout + r.stderr, end='')
-    if r.returncode == 0 and a.apply:
-        print(f'{a.project} now runs flow release {a.release} for new runs (workspace create); existing runs keep '
-              f'their environment.')
-    return r.returncode
+    return r.returncode, r.stdout + r.stderr
 
 
-def cmd_watch(a):
-    pin = project_pins().get(a.project, '')
+WATCH_TREES = ('PD/cmds', 'PD/config/flow', 'DFT/cmds', 'DV/cmds', 'RTL/cmds', 'AD/cmds', 'AL/cmds',
+               'AD/config/flow', 'AL/config/flow', 'global/utils', 'global/config/flow', 'global/config/exit')
+
+
+def watch_data(project):
+    pin = project_pins().get(project, '')
     vs = releases()
     if pin not in vs:
-        print(f'{a.project}: project(cbflow_release) {pin or "unset"} is not a release ({", ".join(vs)})')
-        return 1
+        return {'project': project, 'pin': pin, 'releases': vs, 'ok': False}
     newer = vs[vs.index(pin) + 1:]
     created = manifest(pin).get('created', '')[:19]
-    print(f'{a.project} runs {pin} (created {created[:10]}); newer releases: {", ".join(newer) or "none"}')
-    for v in newer:
-        print(f'  {v}: {manifest(v).get("description", "")}')
-    trees = [d for d in ('PD/cmds', 'PD/config/flow', 'DFT/cmds', 'DV/cmds', 'RTL/cmds', 'AD/cmds', 'AL/cmds',
-                         'AD/config/flow', 'AL/config/flow', 'global/utils',
-                         'global/config/flow', 'global/config/exit') if os.path.exists(os.path.join(ROOT, d))]
+    trees = [d for d in WATCH_TREES if os.path.exists(os.path.join(ROOT, d))]
     r = subprocess.run(['git', 'log', '--oneline', f'--since={created}', '--'] + trees, cwd=ROOT,
                        capture_output=True, text=True)
-    commits = [l for l in r.stdout.splitlines() if l.strip()]
-    print(f'framework commits since {pin}: {len(commits)}')
-    for l in commits[:12]:
-        print(f'  {l}')
-    if len(commits) > 12:
-        print(f'  … {len(commits) - 12} more')
-    return 0
+    return {'project': project, 'pin': pin, 'ok': True, 'created': created,
+            'newer': [(v, manifest(v).get('description', '')) for v in newer],
+            'commits': [l for l in r.stdout.splitlines() if l.strip()]}
 
 
-def cmd_issues(a):
-    since = datetime.datetime.now() - datetime.timedelta(days=a.days)
+def issues_data(project=None, days=7):
+    """{(flow, stage, first error): [run, …]} of failed jobs in the RACE DBs touched in the last `days`."""
+    since = datetime.datetime.now() - datetime.timedelta(days=days)
     dbs = glob.glob(os.path.join(ROOT, '.race_area', '**', '*.db'), recursive=True)
-    if a.project:
-        dbs = [d for d in dbs if f'{os.sep}{a.project}{os.sep}' in d]
+    if project:
+        dbs = [d for d in dbs if f'{os.sep}{project}{os.sep}' in d]
     groups = {}
     for db in dbs:
         if os.path.getmtime(db) < since.timestamp():
@@ -418,16 +383,154 @@ def cmd_issues(a):
             first = next((l for l in lines if 'ERROR' in l), lines[0] if lines else '')
             key = (flow, stage, first[:100])
             groups.setdefault(key, []).append(os.path.basename(db).split('_vmerugu')[0])
+    return groups
+
+
+def audit_lines():
+    """The command-file audit's MISSING lines + its summary line (cmd-manager)."""
+    cmdm = os.path.join(ROOT, '.claude', 'skills', 'cmd-manager', 'scripts', 'cmdm.py')
+    r = subprocess.run([cmdm, 'audit'], capture_output=True, text=True)
+    return [l for l in r.stdout.splitlines() if l.startswith('[MISS')] + r.stdout.splitlines()[-1:]
+
+
+# ── commands (CLI) ─────────────────────────────────────────────────────────
+def cmd_edit(a):
+    p = plan_edit(a.component, a.file)
+    comp, top = p['component'], p['top']
+    if p['action'] == 'in_place_unreleased':
+        print(f'{comp} {top} is not in any release — edit in place: {os.path.relpath(p["target"], ROOT)}')
+        return 0
+    if p['action'] == 'in_place_freeze_off':
+        print(f'{comp} {top} is released, but freezing is off (flow(release,freeze) false) — edit in place: '
+              f'{os.path.relpath(p["target"], ROOT)} (shows as drift until the next release)')
+        return 0
+    nxt, inrel = p['next'], ', '.join(p['releases'])
+    print(f'{comp} {top} is {"frozen (read-only)" if p["locked"] else "released"}{" in " + inrel if inrel else ""}'
+          f' — editing needs a new version: {top} -> {nxt}, then a new release')
+    if not a.apply:
+        print('dry run — --apply to create it (the user\'s go-ahead)')
+        return 0
+    apply_edit(p)
+    base, rel_in = p['base'], p['rel_in']
+    print(f'created {os.path.relpath(os.path.join(base, nxt), ROOT)}; edit {os.path.relpath(os.path.join(base, nxt, rel_in), ROOT)}')
+    print(f'projects on releases pinning {top} keep {top}; to use {nxt}: cut a release (flowm.py cut / cbflow flow '
+          f'release create) and pin the project (flowm.py pin).')
+    return 0
+
+
+def cmd_cut(a):
+    c = plan_cut(a.version, a.components)
+    plan = c['plan']
+    print(f'release {a.version}: {"freeze" if c["freeze"] else "copy (freezing off)"} {len(plan)} component(s) as {a.version} '
+          f'({a.components}); the rest are captured at their newest version')
+    for name, base, top in plan[:8]:
+        print(f'  {name:46s} {top} -> {a.version}')
+    if len(plan) > 8:
+        print(f'  … {len(plan) - 8} more')
+    if not a.apply:
+        print('dry run — --apply to copy and cut the release (the user\'s go-ahead)')
+        return 0
+    r = apply_cut(c, a.desc)
+    print(f'release {a.version}: {r["components"]} components; {r["frozen"]} frozen read-only at {a.version}; '
+          f'{r["components"] - r["frozen"]} captured unfrozen. Pin a project: flowm.py pin --project <p> '
+          f'--release {a.version} (or kickoff spec cbflow_release).')
+    return 0
+
+
+def cmd_status(a):
+    s = status_data(count_disk=False)
+    print(f'Flow releases ({os.path.relpath(REL, ROOT)}): {len(s["releases"])}; current {s["current"] or "-"}')
+    for r in s['releases']:
+        print(f'  {r["version"]:10s} {r["created"]}  {r["components"]:4d} components '
+              f'({r["hashed"]} hashed)  {r["description"][:60]}' + ('   <- current' if r['current'] else ''))
+    print('\nProjects:')
+    for p, x in s['projects'].items():
+        print(f'  {p:14s} project(cbflow_release) {x["release"] or "-":10s} {x["state"]}')
+    n_disk = len(rc().scan_versioned_components())
+    if s['latest']:
+        if n_disk != s['in_latest']:
+            print(f'\nNOTE  {n_disk} versioned components on disk, {s["in_latest"]} in {s["latest"]} — `stale` lists the difference')
+    return 0
+
+
+def cmd_drift(a):
+    d = drift_data(a.release)
+    v, created, changed, nohash = d['release'], d['created'], d['changed'], d['nohash']
+    print(f'Drift of {v} (created {created[:10]}): {len(changed)} of {d["total"]} component(s) changed'
+          + (f'; {nohash} without hash (git history used)' if nohash else ''))
+    for name, kind, why in changed:
+        print(f'  {kind:8s} {name:44s} {why}')
+    if changed:
+        print('\nProjects pinned to this release run the edited files — cut a new release (cbflow flow release '
+              'create), or patch into a new version (flowm.py patch) so released content stays as released.')
+    return 1 if changed else 0
+
+
+def cmd_stale(a):
+    s = stale_data(a.release)
+    v = s['release']
+    print(f'On disk vs {v or "(no release)"}: {len(s["new"])} new, {len(s["newer"])} newer version, {len(s["gone"])} gone')
+    for k, path, cur in s['new']:
+        print(f'  NEW    {k:46s} {path} {cur}')
+    for k, old, cur in s['newer']:
+        print(f'  NEWER  {k:46s} {old} -> {cur}')
+    for k in s['gone']:
+        print(f'  GONE   {k}')
+    if s['new'] or s['newer']:
+        print(f'\nA new release would capture these: cbflow flow release create --type patch --desc "<what changed>"')
+    return 0
+
+
+def cmd_patch(a):
+    p = plan_patch(a.component, a.to, a.from_version)
+    src, dst, frm = p['src'], p['dst'], p['from']
+    print(f'{"copy" if a.apply else "would copy"} {os.path.relpath(src, ROOT)} -> {os.path.relpath(dst, ROOT)}')
+    if not a.apply:
+        print('dry run — --apply to create the new version (framework change: the user\'s explicit go-ahead)')
+        return 0
+    apply_patch(p)
+    print(f'created {os.path.relpath(dst, ROOT)} (writable; {frm} untouched)')
+    print('next: edit the files in the new version (cmd-manager skill for command files) -> '
+          f'cbflow flow release create --version <vX.Y.Z> --desc "..." (captures {a.to} as the newest) -> '
+          f'flowm.py pin --project <p> --release <vX.Y.Z>. Projects not pinned to it keep {frm}.')
+    return 0
+
+
+def cmd_pin(a):
+    code, out = pin_run(a.project, a.release, a.reason, a.apply)
+    print(out, end='')
+    if code == 0 and a.apply:
+        print(f'{a.project} now runs flow release {a.release} for new runs (workspace create); existing runs keep '
+              f'their environment.')
+    return code
+
+
+def cmd_watch(a):
+    w = watch_data(a.project)
+    if not w['ok']:
+        print(f'{a.project}: project(cbflow_release) {w["pin"] or "unset"} is not a release ({", ".join(w["releases"])})')
+        return 1
+    pin, created, commits = w['pin'], w['created'], w['commits']
+    print(f'{a.project} runs {pin} (created {created[:10]}); newer releases: {", ".join(v for v, _ in w["newer"]) or "none"}')
+    for v, desc in w['newer']:
+        print(f'  {v}: {desc}')
+    print(f'framework commits since {pin}: {len(commits)}')
+    for l in commits[:12]:
+        print(f'  {l}')
+    if len(commits) > 12:
+        print(f'  … {len(commits) - 12} more')
+    return 0
+
+
+def cmd_issues(a):
+    groups = issues_data(a.project, a.days)
     print(f'Failed jobs in the last {a.days} day(s){" for " + a.project if a.project else ""}: '
           f'{sum(len(v) for v in groups.values())} in {len(groups)} group(s)')
     for (flow, stage, err), runs in sorted(groups.items(), key=lambda kv: -len(kv[1]))[:25]:
         print(f'  {len(runs):3d}x {flow:12s} {stage:16s} {err or "(no error text)"}')
     if a.audit:
-        cmdm = os.path.join(ROOT, '.claude', 'skills', 'cmd-manager', 'scripts', 'cmdm.py')
-        r = subprocess.run([cmdm, 'audit'], capture_output=True, text=True)
-        tail = [l for l in r.stdout.splitlines() if l.startswith('[MISS')] + r.stdout.splitlines()[-1:]
         print('\ncommand-file audit:')
-        for l in tail:
+        for l in audit_lines():
             print(f'  {l}')
     return 0
 
@@ -464,8 +567,12 @@ def main():
     p.add_argument('--days', type=int, default=7)
     p.add_argument('--audit', action='store_true')
     a = ap.parse_args()
-    return {'status': cmd_status, 'drift': cmd_drift, 'stale': cmd_stale, 'patch': cmd_patch, 'pin': cmd_pin,
-            'watch': cmd_watch, 'issues': cmd_issues, 'edit': cmd_edit, 'cut': cmd_cut}[a.cmd](a)
+    try:
+        return {'status': cmd_status, 'drift': cmd_drift, 'stale': cmd_stale, 'patch': cmd_patch, 'pin': cmd_pin,
+                'watch': cmd_watch, 'issues': cmd_issues, 'edit': cmd_edit, 'cut': cmd_cut}[a.cmd](a)
+    except ValueError as e:
+        print(f'ERROR: {e}', file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':

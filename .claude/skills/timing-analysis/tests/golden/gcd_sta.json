@@ -1,0 +1,346 @@
+{
+ "case": "gcd_sta",
+ "kind": "STA",
+ "run": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/P3_run_STA_gcd_p3_pathgroups",
+ "scenario_names": [
+  "func_ff_1p95v_rc_min_100c",
+  "func_ff_1p95v_rc_min_m40c",
+  "func_ss_1p60v_rc_max_100c",
+  "func_ss_1p60v_rc_max_m40c"
+ ],
+ "scenarios": [
+  {
+   "name": "func_ff_1p95v_rc_min_100c",
+   "drv": {
+    "max_tran": 32,
+    "max_cap": 48,
+    "max_fanout": 39
+   },
+   "setup": {
+    "wns": 4.988,
+    "tns": 0.0,
+    "nvp": 0,
+    "group_tns_sum": 0.0
+   },
+   "hold": {
+    "wns": 0.003,
+    "tns": 0.0,
+    "nvp": 0,
+    "group_tns_sum": 0.0
+   }
+  },
+  {
+   "name": "func_ff_1p95v_rc_min_m40c",
+   "drv": {
+    "max_tran": 32,
+    "max_cap": 48,
+    "max_fanout": 39
+   },
+   "setup": {
+    "wns": 5.0,
+    "tns": 0.0,
+    "nvp": 0,
+    "group_tns_sum": 0.0
+   },
+   "hold": {
+    "wns": -0.011,
+    "tns": -0.038,
+    "nvp": 5,
+    "group_tns_sum": -0.038
+   }
+  },
+  {
+   "name": "func_ss_1p60v_rc_max_100c",
+   "drv": {
+    "max_tran": 211,
+    "max_cap": 76,
+    "max_fanout": 39
+   },
+   "setup": {
+    "wns": -0.732,
+    "tns": -12.134,
+    "nvp": 27,
+    "group_tns_sum": -12.134
+   },
+   "hold": {
+    "wns": 0.33,
+    "tns": 0.0,
+    "nvp": 0,
+    "group_tns_sum": 0.0
+   }
+  },
+  {
+   "name": "func_ss_1p60v_rc_max_m40c",
+   "drv": {
+    "max_tran": 337,
+    "max_cap": 102,
+    "max_fanout": 39
+   },
+   "setup": {
+    "wns": -3.644,
+    "tns": -103.623,
+    "nvp": 32,
+    "group_tns_sum": -103.623
+   },
+   "hold": {
+    "wns": 0.306,
+    "tns": 0.0,
+    "nvp": 0,
+    "group_tns_sum": 0.0
+   }
+  }
+ ],
+ "groups": {
+  "setup": {
+   "R2R": {
+    "wns": -3.644,
+    "tns": -103.623,
+    "nvp": 32,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "I2R": {
+    "wns": 10.675,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "R2O": {
+    "wns": 9.515,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "I2O": {
+    "wns": null,
+    "tns": null,
+    "nvp": null,
+    "scenario": null,
+    "scenarios_tied": []
+   },
+   "CG": {
+    "wns": null,
+    "tns": null,
+    "nvp": null,
+    "scenario": null,
+    "scenarios_tied": []
+   },
+   "MEM_IN": {
+    "wns": 14.97,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "MEM_OUT": {
+    "wns": 0.43,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   }
+  },
+  "hold": {
+   "R2R": {
+    "wns": 0.047,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "scenarios_tied": [
+     "func_ff_1p95v_rc_min_m40c"
+    ]
+   },
+   "I2R": {
+    "wns": 0.52,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ss_1p60v_rc_max_m40c",
+    "scenarios_tied": [
+     "func_ss_1p60v_rc_max_m40c"
+    ]
+   },
+   "R2O": {
+    "wns": 2.468,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "scenarios_tied": [
+     "func_ff_1p95v_rc_min_m40c"
+    ]
+   },
+   "I2O": {
+    "wns": null,
+    "tns": null,
+    "nvp": null,
+    "scenario": null,
+    "scenarios_tied": []
+   },
+   "CG": {
+    "wns": null,
+    "tns": null,
+    "nvp": null,
+    "scenario": null,
+    "scenarios_tied": []
+   },
+   "MEM_IN": {
+    "wns": -0.011,
+    "tns": -0.038,
+    "nvp": 5,
+    "scenario": "func_ff_1p95v_rc_min_m40c",
+    "scenarios_tied": [
+     "func_ff_1p95v_rc_min_m40c"
+    ]
+   },
+   "MEM_OUT": {
+    "wns": 10.752,
+    "tns": 0.0,
+    "nvp": 0,
+    "scenario": "func_ff_1p95v_rc_min_100c",
+    "scenarios_tied": [
+     "func_ff_1p95v_rc_min_100c"
+    ]
+   }
+  }
+ },
+ "groups_with_paths": {
+  "setup": [
+   "I2R",
+   "MEM_IN",
+   "MEM_OUT",
+   "R2O",
+   "R2R"
+  ],
+  "hold": [
+   "I2R",
+   "MEM_IN",
+   "MEM_OUT",
+   "R2O",
+   "R2R"
+  ]
+ },
+ "groups_in_design": [
+  "I2O",
+  "I2R",
+  "MEM_IN",
+  "MEM_OUT",
+  "R2O",
+  "R2R"
+ ],
+ "endpoints": {
+  "setup": {
+   "R2R": 366,
+   "I2R": 186,
+   "R2O": 38,
+   "I2O": 0,
+   "CG": 0,
+   "MEM_IN": 83,
+   "MEM_OUT": 48
+  },
+  "hold": {
+   "R2R": 366,
+   "I2R": 186,
+   "R2O": 38,
+   "I2O": 0,
+   "CG": 0,
+   "MEM_IN": 83,
+   "MEM_OUT": 48
+  }
+ },
+ "worst": {
+  "setup": {
+   "wns": -3.644,
+   "scenario": "func_ss_1p60v_rc_max_m40c"
+  },
+  "hold": {
+   "wns": -0.011,
+   "scenario": "func_ff_1p95v_rc_min_m40c"
+  }
+ },
+ "clocks": {
+  "core_clock": {
+   "period": 20.0,
+   "uncertainty": 0.25
+  }
+ },
+ "top_paths": {
+  "setup": {
+   "scenario": "func_ss_1p60v_rc_max_m40c",
+   "report_paths": 50,
+   "report_precision_ns": 0.01,
+   "top3": [
+    {
+     "slack": -3.64,
+     "group": "R2R",
+     "startpoint": "_2147_",
+     "endpoint": "_2132_"
+    },
+    {
+     "slack": -3.63,
+     "group": "R2R",
+     "startpoint": "_2147_",
+     "endpoint": "_2131_"
+    },
+    {
+     "slack": -3.61,
+     "group": "R2R",
+     "startpoint": "_2147_",
+     "endpoint": "_2144_"
+    }
+   ]
+  },
+  "hold": {
+   "scenario": "func_ff_1p95v_rc_min_m40c",
+   "report_paths": 50,
+   "report_precision_ns": 0.01,
+   "top3": [
+    {
+     "slack": -0.01,
+     "group": "MEM_IN",
+     "startpoint": "_2178_",
+     "endpoint": "u_sram_job"
+    },
+    {
+     "slack": -0.01,
+     "group": "MEM_IN",
+     "startpoint": "_2176_",
+     "endpoint": "u_sram_job"
+    },
+    {
+     "slack": -0.01,
+     "group": "MEM_IN",
+     "startpoint": "_2177_",
+     "endpoint": "u_sram_job"
+    }
+   ]
+  }
+ },
+ "required_findings": [
+  {
+   "route_to": "timing-eco",
+   "min_severity": "warning",
+   "group": "MEM_IN",
+   "check": "hold",
+   "why": "hold MEM_IN -0.011 ns, 5 endpoints, only at func_ff_1p95v_rc_min_m40c: a local hold fix"
+  },
+  {
+   "route_to": "timing-eco",
+   "min_severity": "warning",
+   "group": "R2R",
+   "check": "setup",
+   "why": "setup R2R -3.644 ns = 18.2 % of the 20 ns period, 32 / 366 R2R endpoints, only at the cold slow corner (-0.732 at 100C): below the systemic rule (>= 20 % of period or >= 100 NVP) -> local"
+  }
+ ],
+ "inconsistencies": []
+}

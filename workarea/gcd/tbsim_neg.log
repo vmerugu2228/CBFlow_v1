@@ -1,0 +1,57 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P3         ║
+  ║  Design:   gcd                  Flow:   RTL_LINT   ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (RTL_LINT)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete RTL_LINT Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+[INFO] RACE: 41 jobs, 9 stages
+  [formal1/run] FAILED (exit=1)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/gcd/P3_run_RTL_LINT_gcd_p3_lint_tbsim/work/RTL_LINT/formal1/run/formal1_run.log
+  ERRORS:
+  ERROR: wrapper-inside-xterm exited rc=1 for formal
+  
+  Log tail:
+  INFO: formal run...
+FAILED: formal1_run (exit=1)
+  [tbsim1/run] FAILED (exit=-15)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/gcd/P3_run_RTL_LINT_gcd_p3_lint_tbsim/work/RTL_LINT/tbsim1/run/tbsim1_run.log
+  Process exited with code -15 (no ERROR lines found)
+  
+  Log tail:
+  INFO: tbsim run...
+  INFO: Wrapper: /Users/vmerugu/projects/CBflow_clone/workarea/gcd/P3_run_RTL_LINT_gcd_p3_lint_tbsim/work/RTL_LINT/tbsim1/run/launch_tbsim.csh
+FAILED: tbsim1_run (exit=-15)
+
+FAILED. 33/41 completed, 2 failed.
+[INFO] Run completed: target=all result=FAIL
+
+============================================================
+  FAILURE REPORT
+============================================================
+  FAILED: formal1_run
+    Command: tclsh "/Users/vmerugu/projects/CBflow_clone/RTL/cmds/RTL_LINT/opensource/verilat...
+    Exit:    1
+    Started: 2026-12-06T22:35:22.801808
+  FAILED: tbsim1_run
+    Command: tclsh "/Users/vmerugu/projects/CBflow_clone/RTL/cmds/RTL_LINT/opensource/verilat...
+    Exit:    -15
+    Started: 2026-12-06T22:35:22.801790
+============================================================
+

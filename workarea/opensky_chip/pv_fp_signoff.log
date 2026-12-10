@@ -1,0 +1,58 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P1         ║
+  ║  Design:   opensky_chip         Flow:   PV         ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (PV)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete PV Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+RACE DB session limit reached (19/10)! Run 'cbflow manage delete-db' to free sessions.
+[INFO] RACE: 22 jobs, 6 stages
+  [drc1/run] FAILED (exit=1)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/opensky_chip/P1_run_PV_opensky_chip_p1_b1_fp/work/PV/drc1/run/drc1_run.log
+  ERRORS:
+  ERROR: wrapper-inside-xterm exited rc=1 for drc
+  
+  Log tail:
+  INFO: drc run...
+FAILED: drc1_run (exit=1)
+  [lvs1/run] FAILED (exit=-15)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/opensky_chip/P1_run_PV_opensky_chip_p1_b1_fp/work/PV/lvs1/run/lvs1_run.log
+  Process exited with code -15 (no ERROR lines found)
+  
+  Log tail:
+  INFO: lvs run...
+  INFO: Wrapper: /Users/vmerugu/projects/CBflow_clone/workarea/opensky_chip/P1_run_PV_opensky_chip_p1_b1_fp/work/PV/lvs1/run/launch_lvs.csh
+FAILED: lvs1_run (exit=-15)
+
+FAILED. 4/22 completed, 2 failed.
+[INFO] Run completed: target=all result=FAIL
+
+============================================================
+  FAILURE REPORT
+============================================================
+  FAILED: drc1_run
+    Command: tclsh "/Users/vmerugu/projects/CBflow_clone/PD/cmds/PV/opensource/magic/v1.0.0/d...
+    Exit:    1
+    Started: 2026-11-23T09:48:26.746765
+  FAILED: lvs1_run
+    Command: tclsh "/Users/vmerugu/projects/CBflow_clone/PD/cmds/PV/opensource/magic/v1.0.0/l...
+    Exit:    -15
+    Started: 2026-11-23T09:48:26.746785
+============================================================
+

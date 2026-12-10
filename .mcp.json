@@ -1,0 +1,139 @@
+{
+  "mcpServers": {
+    "cbflow-timing-eco": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/timing-eco/mcp/server.py"
+      ]
+    },
+    "cbflow-checklist": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/checklist/mcp/server.py"
+      ]
+    },
+    "cbflow-rtl2gds": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/rtl2gds/mcp/server.py"
+      ]
+    },
+    "cbflow-rfp2proposal": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/rfp2proposal/mcp/server.py"
+      ],
+      "env": {
+        "CBFLOW_MCP_EXTRA_ROOTS": "/Users/vmerugu/proposals"
+      }
+    },
+    "cbflow-config-manager": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/config-manager/mcp/server.py"
+      ]
+    },
+    "cbflow-flow-manager": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/flow-manager/mcp/server.py"
+      ]
+    },
+    "cbflow-user-manager": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/user-manager/mcp/server.py"
+      ]
+    },
+    "cbflow-project-kickoff": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/project-kickoff/mcp/server.py"
+      ]
+    },
+    "cbflow-spec2rtl": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/spec2rtl/mcp/server.py"
+      ]
+    },
+    "cbflow-reverse-engineering": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/reverse-engineering/mcp/server.py"
+      ]
+    },
+    "cbflow-openip": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/openip/mcp/server.py"
+      ]
+    },
+    "cbflow-flow-diagram": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/flow-diagram/mcp/server.py"
+      ]
+    },
+    "cbflow-mmmc-manager": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/mmmc-manager/mcp/server.py"
+      ]
+    },
+    "cbflow-library-manager": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/library-manager/mcp/server.py"
+      ]
+    },
+    "cbflow-lsf-manager": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/lsf-manager/mcp/server.py"
+      ]
+    },
+    "cbflow-cmd-manager": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/cmd-manager/mcp/server.py"
+      ]
+    },
+    "cbflow-drc-fix": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/drc-fix/mcp/server.py"
+      ]
+    },
+    "cbflow-rtl-timing": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/rtl-timing/mcp/server.py"
+      ]
+    },
+    "cbflow-floorplan": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/floorplan/mcp/server.py"
+      ]
+    },
+    "cbflow-fullchip-explorer": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/fullchip-explorer/mcp/server.py"
+      ]
+    },
+    "cbflow-timing-analysis": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/timing-analysis/mcp/server.py"
+      ]
+    },
+    "cbflow-software-architect": {
+      "command": "python3",
+      "args": [
+        "${CBFLOW_ROOT:-/Users/vmerugu/projects/CBflow_clone}/.claude/skills/software-architect/mcp/server.py"
+      ]
+    }
+  }
+}

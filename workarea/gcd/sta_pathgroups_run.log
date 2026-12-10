@@ -1,0 +1,16 @@
+  ╔═════════════════════════════════════════════════════╗
+  ║  CBflow — SmartSoC CAD                              ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P3         ║
+  ║  Design:   gcd                  Flow:   STA        ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (STA)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete STA Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+RACE DB session limit reached (17/10)! Run 'cbflow manage delete-db' to free sessions.
+[INFO] RACE: 28 jobs, 7 stages
+[INFO] Run completed: target=all result=PASS

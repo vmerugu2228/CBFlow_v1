@@ -1,0 +1,49 @@
+{
+ "source": {
+  "run": "/Users/vmerugu/projects/CBflow_clone/workarea/ctrl_subsys/P1_run_PV_ctrl_subsys_p1_drc1",
+  "design": "ctrl_subsys",
+  "phase": "P1",
+  "lib_tag": "OSS1",
+  "flow": "PV",
+  "kind": "pv",
+  "release_tag": "PRO_EXIT_ECO1",
+  "release_dir": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/ctrl_subsys/ECO/PRO_EXIT_ECO1",
+  "drc_report": "/Users/vmerugu/projects/CBflow_clone/workarea/ctrl_subsys/P1_run_PV_ctrl_subsys_p1_drc1/work/PV/drc1/outputs/drc.rpt",
+  "def": "/Users/vmerugu/projects/CBflow_clone/test_releases/P1/ctrl_subsys/ECO/PRO_EXIT_ECO1/def/ctrl_subsys.def"
+ },
+ "totals": {
+  "total": 0,
+  "by_rule": {},
+  "by_layer": {},
+  "child_total": 1,
+  "child_by_rule": {
+   "gcd:m1.2": 1
+  }
+ },
+ "hotspots": [
+  {
+   "rule": "m1.2",
+   "cell": "gcd",
+   "scope": "child",
+   "layer": "met1",
+   "count": 1,
+   "bbox": [
+    32.643,
+    140.35,
+    32.745,
+    140.46
+   ],
+   "nets": [],
+   "insts": [],
+   "note": "inside child cell gcd (gcd coordinates) \u2014 fix in gcd's release, then re-stream",
+   "samples": [
+    [
+     32.643,
+     140.35,
+     32.745,
+     140.46
+    ]
+   ]
+  }
+ ]
+}

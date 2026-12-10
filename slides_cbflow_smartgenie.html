@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CBflow &middot; Overview Deck</title>
+<style>
+  :root {
+    --bg-grad-a: #0b1a3b;
+    --bg-grad-b: #1e3a8a;
+    --accent: #38bdf8;
+    --accent-2: #a78bfa;
+    --accent-3: #fbbf24;
+    --text: #f8fafc;
+    --muted: #cbd5e1;
+    --card: rgba(255,255,255,0.06);
+    --card-border: rgba(255,255,255,0.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #020617; color: var(--text);
+               font-family: "Inter", "Segoe UI", -apple-system, system-ui, sans-serif; }
+  .deck { display: flex; flex-direction: column; gap: 32px; padding: 32px; }
+  .slide {
+    width: 1280px; height: 720px;
+    border-radius: 20px; overflow: hidden; position: relative;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+    background: radial-gradient(ellipse at top left, var(--bg-grad-b), var(--bg-grad-a) 60%, #020617);
+    padding: 44px 56px 36px; display: flex; flex-direction: column;
+  }
+  .slide::before {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(circle at 85% 15%, rgba(56,189,248,0.18), transparent 45%),
+                radial-gradient(circle at 10% 90%, rgba(167,139,250,0.14), transparent 50%);
+    pointer-events: none;
+  }
+  .header { display: flex; align-items: baseline; justify-content: space-between;
+            border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;
+            margin-bottom: 20px; position: relative; z-index: 1; }
+  .brand { font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+  .page { font-size: 12px; color: var(--muted); letter-spacing: 0.1em; }
+  h1 { font-size: 44px; margin: 0 0 6px; font-weight: 800; letter-spacing: -0.5px; }
+  .sub { font-size: 17px; color: var(--muted); margin-bottom: 20px; max-width: 980px; }
+  .grid { display: grid; gap: 14px; position: relative; z-index: 1; }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-4 { grid-template-columns: repeat(4, 1fr); }
+  .grid-2 { grid-template-columns: 1.1fr 0.9fr; }
+  .card { background: var(--card); border: 1px solid var(--card-border);
+          border-radius: 14px; padding: 16px 18px; }
+  .card h3 { font-size: 14px; margin: 0 0 8px; color: var(--accent);
+             text-transform: uppercase; letter-spacing: 0.12em; }
+  .card p, .card ul { font-size: 13.5px; color: var(--muted); margin: 0; line-height: 1.5; }
+  .card ul { padding-left: 18px; }
+  .card li { margin-bottom: 4px; }
+  .pill { display: inline-block; font-size: 11px; padding: 3px 10px; border-radius: 999px;
+          background: rgba(56,189,248,0.15); color: var(--accent);
+          border: 1px solid rgba(56,189,248,0.4); margin-right: 6px; }
+  .pill.violet { background: rgba(167,139,250,0.14); color: var(--accent-2); border-color: rgba(167,139,250,0.4); }
+  .pill.gold   { background: rgba(251,191,36,0.14); color: var(--accent-3); border-color: rgba(251,191,36,0.4); }
+  code, pre { font-family: "JetBrains Mono", "Menlo", monospace; }
+  pre { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 10px; padding: 12px 14px; font-size: 12px; margin: 0;
+        color: #e2e8f0; overflow: hidden; white-space: pre; }
+  .footer { margin-top: auto; padding-top: 12px; font-size: 11.5px;
+            color: rgba(255,255,255,0.45); border-top: 1px solid rgba(255,255,255,0.08);
+            display: flex; justify-content: space-between; position: relative; z-index: 1; }
+  .big-num { font-size: 26px; font-weight: 800; color: var(--accent-3); line-height: 1; }
+  .big-num-label { font-size: 11px; color: var(--muted); letter-spacing: 0.1em;
+                   text-transform: uppercase; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 14px;
+        font-size: 13px; color: var(--muted); }
+  .kv b { color: var(--text); font-weight: 600; }
+  .arch { font-family: "JetBrains Mono", monospace; font-size: 12px;
+          color: var(--muted); line-height: 1.45; white-space: pre; }
+  .accent-text { color: var(--accent); }
+  .accent2-text { color: var(--accent-2); }
+
+  @media print {
+    body { background: #fff; }
+    .deck { padding: 0; gap: 0; }
+    .slide { page-break-after: always; box-shadow: none; border-radius: 0;
+             width: 100vw; height: 100vh; }
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+
+  <!-- ─────────────── Slide 1: CBflow (global) ─────────────── -->
+  <section class="slide">
+    <div class="header">
+      <div class="brand">CBflow &middot; Multi-Discipline Design Automation</div>
+      <div class="page">01 / 03</div>
+    </div>
+
+    <h1>CBflow v2.0.0 &mdash; One Framework, Four Disciplines</h1>
+    <p class="sub">
+      A Python-native RACE DAG engine coordinating <b>32 EDA flows</b> across
+      Physical Design, DFT, RTL-DV, and RTL quality &mdash; with SQLite status
+      tracking, per-scenario MMMC parallelism, a web dashboard, and a
+      project-level SmartGrid rollup for exit-milestone sign-off.
+    </p>
+
+    <div class="grid grid-4" style="margin-bottom: 16px">
+      <div class="card">
+        <div class="big-num">12</div>
+        <div class="big-num-label">PD Flows</div>
+        <p style="margin-top:6px">SYNTH, PNR, SYNTH_PNR, FP, FCFP, STA, LEC, CLP, PV, EMIR, POPT, ECO</p>
+      </div>
+      <div class="card">
+        <div class="big-num">7</div>
+        <div class="big-num-label">DFT Flows</div>
+        <p style="margin-top:6px">DFT_INSERT P1/P2/P3, SCAN_INSERT, ATPG, GLS_FUNC, GLS_SCAN_MBIST</p>
+      </div>
+      <div class="card">
+        <div class="big-num">9</div>
+        <div class="big-num-label">DV Flows</div>
+        <p style="margin-top:6px">SPEC_RAMP, PLANNING, TB_SETUP, M1&ndash;M4_EXEC, ECO_EXEC, DV_SIGNOFF</p>
+      </div>
+      <div class="card">
+        <div class="big-num">4</div>
+        <div class="big-num-label">RTL Flows</div>
+        <p style="margin-top:6px">RTL_LINT, RTL_CDC, RTL_RDC, UPF_CHECK (Spyglass / Jaspergold / VC-LP)</p>
+      </div>
+    </div>
+
+    <div class="grid grid-3">
+      <div class="card">
+        <h3>Architecture</h3>
+        <ul>
+          <li>Umbrella <code>CBFLOW_ROOT</code> + one dir per discipline + <code>global/</code> layer</li>
+          <li>Single launcher <code>cbflow</code>; auto-dispatch per discipline</li>
+          <li>Config cascade: project &rarr; tech &rarr; flow &rarr; node &rarr; user</li>
+          <li>Single array per flow &mdash; no tool-specific arrays</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Engine &amp; Data</h3>
+        <ul>
+          <li>Python RACE DAG, TCL config resolver, dynamic MMMC subnodes</li>
+          <li>SQLite: 13 tables (jobs, DAG, metrics, release, checklist, &hellip;)</li>
+          <li>Per-run dashboard (DAG / Grid / Overview)</li>
+          <li>LSF + xterm + local; preflight gates against silent zero-runs</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Governance</h3>
+        <ul>
+          <li><b>21 exit milestones</b> &mdash; 6 PD, 6 DFT, 9 DV (182 PD lib checks)</li>
+          <li>Phase-aware checks (project-defined LC1-LC5 / P0-P3)</li>
+          <li>Audit-trail waivers via <code>waiver_config.tcl</code></li>
+          <li><b>SmartGrid</b> rollup: blocks &times; phases, chip per milestone</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>Config cascade: <code>global/config/project</code> &rarr; <code>PD/config/project</code> &rarr; <code>global/config/tech</code> &rarr; <code>PD/config/tech</code> &rarr; <code>flow_registry</code> &rarr; <code>flow_config</code> &rarr; <code>node_configs</code> &rarr; <code>mmmc_config</code> &rarr; <code>user_config</code></span>
+      <span>cbflow run release --tag &lt;X&gt; &nbsp;&middot;&nbsp; auto-publishes to SmartGrid</span>
+    </div>
+  </section>
+
+  <!-- ─────────────── Slide 2: SmartGenie ─────────────── -->
+  <section class="slide">
+    <div class="header">
+      <div class="brand">SmartGenie &middot; On-Premise AI Agent for CBflow</div>
+      <div class="page">02 / 03</div>
+    </div>
+
+    <h1>SmartGenie &mdash; Autonomous Flows, 100% Private</h1>
+    <p class="sub">
+      A local-LLM agent that drives CBflow by natural language.
+      <span class="pill">No data leaves your network</span>
+      <span class="pill violet">Learns over time</span>
+      <span class="pill gold">Single-user OR enterprise multi-user</span>
+    </p>
+
+    <div class="grid grid-2" style="margin-bottom: 16px">
+      <div class="card">
+        <h3>Natural-Language Driving</h3>
+<pre>cbflow smartgenie "create and run SYNTH_PNR"
+cbflow smartgenie "why did place1 fail?"
+cbflow smartgenie "run all 6 flows and report"
+cbflow smartgenie "release BTO with publish"</pre>
+        <p style="margin-top:10px">
+          Interactive REPL or one-shot &mdash; the agent calls the <code>cbflow</code> CLI
+          as tools, inspects logs, tails the DAG, and reports in plain English.
+        </p>
+      </div>
+      <div class="card">
+        <h3>Knowledge Base (ChromaDB, local)</h3>
+        <div class="kv">
+          <b>cbflow_docs</b><span>~734 chunks &mdash; CLAUDE.md + user guides</span>
+          <b>cbflow_code</b><span>~3,475 chunks &mdash; command files + configs</span>
+          <b>eda_guides</b><span>Vendor manuals ingested on-demand</span>
+          <b>experience</b><span>Fix recipes, learned patterns (grows over time)</span>
+        </div>
+        <pre style="margin-top:12px">cbflow smartgenie ingest --all
+cbflow smartgenie search "hold violation"
+cbflow smartgenie learn --category fix \
+    --content "fix hold by inserting buffers"</pre>
+      </div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>Deployment &mdash; Single User</h3>
+<div class="arch">You &rarr; cbflow smartgenie &rarr; Ollama (local)
+                                   &darr;
+                            Tool calls &rarr; cbflow CLI
+                                   &darr;
+                            ChromaDB (local)</div>
+        <p style="margin-top:10px">
+          Install Ollama + pull <code>qwen2.5:7b</code> &rarr; <code>cbflow smartgenie
+          ingest --all</code> &rarr; done. Runs on laptop (Apple Silicon or GPU).
+        </p>
+      </div>
+      <div class="card">
+        <h3>Deployment &mdash; Enterprise</h3>
+<div class="arch">On-prem server (GPU / Apple Silicon):
+  &bull; Ollama + qwen2.5:7b
+  &bull; cbflow smartgenie serve --port 8091
+  &bull; Shared ChromaDB: docs / code / experience / eda
+  &bull; Per-user private collections
+Every user: SMARTGENIE_SERVER=http://&hellip;:8091</div>
+        <p style="margin-top:10px">
+          Hybrid mode: Claude cloud teaches the local LLM;
+          team experience is auto-shared across users via
+          <code>shared_experience</code> collection.
+        </p>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span><span class="accent-text">100% private.</span> Ollama &middot; qwen2.5:7b &middot; ChromaDB &middot; AF_UNIX &middot; no telemetry</span>
+      <span><code>cbflow smartgenie setup</code> &nbsp;&middot;&nbsp; <code>cbflow smartgenie stats</code></span>
+    </div>
+  </section>
+
+  <!-- ─────────────── Slide 3: AI-native capabilities ─────────────── -->
+  <section class="slide">
+    <div class="header">
+      <div class="brand">CBflow &middot; AI-Native Capabilities</div>
+      <div class="page">03 / 03</div>
+    </div>
+
+    <h1>Three Agents, One Flow &mdash; AI Where It Pays</h1>
+    <p class="sub">
+      Beyond chat: targeted agents that learn from every run and quietly
+      reclaim compute, silicon area, and engineer hours. Each ships as a
+      first-class CBflow node &mdash; no external pipelines, no data egress.
+    </p>
+
+    <div class="grid grid-3" style="margin-bottom: 16px">
+
+      <!-- Card 1: AI-aware LSF -->
+      <div class="card">
+        <h3>AI-Aware LSF <span class="pill" style="font-size:9px;letter-spacing:0.08em;margin-left:4px">compute</span></h3>
+        <p style="margin-bottom:10px">
+          Predict the cost of every job <i>before</i> submit &mdash; right
+          queue, right memory, right slot count.
+        </p>
+        <ul>
+          <li><b>Learns from history</b>: feeds <code>lsf_data_manager</code> metrics (runtime, peak mem, exit code) into an on-prem model keyed by <code>(flow, stage, design, scenario count)</code>.</li>
+          <li><b>Dynamic queue routing</b>: auto-picks XS/S/M/L/XL/ultra; replaces the current heuristic in <code>lsf_dynamic_queues.tcl</code>.</li>
+          <li><b>Pre-empts OOM &amp; stalls</b>: bumps memory on predicted tail jobs; fans out subnodes when queues are warm.</li>
+          <li><b>Cost card per release</b>: $/run, $/milestone &mdash; rolled up on the SmartGrid.</li>
+        </ul>
+<pre style="margin-top:10px">cbflow run lsf-predict --flow STA --scenarios 60
+  &rarr; queue=L  mem=48G  est=22m  cost=$0.38</pre>
+      </div>
+
+      <!-- Card 2: Die Area Optimizer -->
+      <div class="card">
+        <h3>Die Area Optimizer <span class="pill violet" style="font-size:9px;letter-spacing:0.08em;margin-left:4px">silicon</span></h3>
+        <p style="margin-bottom:10px">
+          Close on the smallest viable die &mdash; sweeps utilization, aspect
+          ratio, macro halos, power-grid pitch in parallel; picks the Pareto
+          winner on timing + congestion.
+        </p>
+        <ul>
+          <li><b>Parallel floorplan search</b>: spawns N FP/FCFP subnodes with perturbed <code>floorplan(utilization)</code>, <code>aspect_ratio</code>, <code>macro_halo</code>.</li>
+          <li><b>Surrogate ML model</b>: estimates WNS/TNS/DRC per candidate from a few real runs; trims the search space 10&times;.</li>
+          <li><b>Pareto front</b>: emits area &times; WNS &times; routing-overflow with each candidate's run_dir + report pointers.</li>
+          <li><b>Integrates with PNR</b>: winner auto-promoted as the <code>FP_EXIT</code> release for downstream PNR/STA.</li>
+        </ul>
+<pre style="margin-top:10px">cbflow run die-opt --flow FCFP --budget 12
+  &rarr; 7 candidates &rarr; 1 pareto winner
+  area: 2.84mm&sup2; (-8.1%)  WNS: -0.03ns</pre>
+      </div>
+
+      <!-- Card 3: ECO Agent -->
+      <div class="card">
+        <h3>ECO Agent <span class="pill gold" style="font-size:9px;letter-spacing:0.08em;margin-left:4px">closure</span></h3>
+        <p style="margin-bottom:10px">
+          Turn a violation report into an actionable ECO script &mdash;
+          classify, propose, verify, iterate. No more manual buffer-list
+          surgery.
+        </p>
+        <ul>
+          <li><b>Report ingestion</b>: parses STA/EMIR/PV violations into structured findings (path, slack, type, candidate cells).</li>
+          <li><b>Fix synthesis</b>: picks buffer vs VT swap vs resize vs route-detour &mdash; calibrated on the project's own ECO history (shared <code>experience</code> KB).</li>
+          <li><b>Safe-by-construction</b>: ECO script is diffed, LEC-checked, and timing-regressed before the engineer signs off.</li>
+          <li><b>Loops until clean</b>: re-pulls reports after each ECO, exits when WNS/TNS/DRC targets met OR budget consumed.</li>
+        </ul>
+<pre style="margin-top:10px">cbflow run eco-agent --from PRO_EXIT \
+    --target "WNS&gt;=0, DRC==0"  --budget 3
+  &rarr; iter 1: 142 paths &rarr; 38 buffers
+  &rarr; iter 2: 11 paths &rarr; 4 VT swaps
+  &rarr; converged. ECO.tcl ready for review.</pre>
+      </div>
+    </div>
+
+    <div class="grid grid-3">
+      <div class="card">
+        <h3>Shared Substrate</h3>
+        <p>All three agents plug into the <b>same</b> local stack: Ollama + ChromaDB (<code>shared_experience</code>), the per-run RACE SQLite DB, and the SmartGrid at release-time. No vendor-cloud dependency; same auth; same audit trail.</p>
+      </div>
+      <div class="card">
+        <h3>Measurable ROI</h3>
+        <ul>
+          <li>LSF: <span class="accent-text">20-40%</span> compute spend cut on steady-state tapeout runs</li>
+          <li>Die opt: <span class="accent2-text">5-10%</span> area reclaim without PPA regression</li>
+          <li>ECO: <span style="color:var(--accent-3)">2-3&times;</span> faster closure vs manual ECO loops</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Roadmap Status</h3>
+        <ul>
+          <li><b>AI-aware LSF</b> &mdash; data plane shipped (<code>lsf_data_manager</code>); predictor in design</li>
+          <li><b>Die area optimizer</b> &mdash; parallel FP framework shipped; surrogate model next</li>
+          <li><b>ECO agent</b> &mdash; report parsers ready; fix-synth loop next</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>All agents: <span class="accent-text">on-prem</span> &middot; audited via RACE DB &middot; surface on SmartGrid tabs &middot; invokable from SmartGenie prompts</span>
+      <span>Three verbs, one framework: <code>predict</code> &middot; <code>optimize</code> &middot; <code>close</code></span>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

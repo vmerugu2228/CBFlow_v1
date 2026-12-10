@@ -1,0 +1,9 @@
+Spec check — gcd (/Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/out/spec/gcd.spec.yaml)
+  Ports       : 19
+  Clocks      : 1
+  Interfaces  : 3
+  Registers   : /Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/out/spec/gcd_regs.rdl
+  Memories    : 2
+  Features    : 6
+  Errors      : 0
+  Warnings    : 0

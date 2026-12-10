@@ -1,0 +1,3 @@
+rule,severity,file,line,message,tool,status
+UPF-SUPPLY-PORT,info,/Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/gen.upf,8,supply port VPWR (not an RTL port — inserted by PD),upf_check,open
+UPF-SUPPLY-PORT,info,/Users/vmerugu/projects/CBflow_clone/workarea/gcd/reverse_blind/gen.upf,9,supply port VGND (not an RTL port — inserted by PD),upf_check,open

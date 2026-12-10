@@ -177,15 +177,10 @@ def cluster(viols, radius):
     return spots
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('run_dir')
-    ap.add_argument('--def', dest='def_file')
-    ap.add_argument('--window', type=float, default=1.0, help='um around a violation searched for nets / instances')
-    ap.add_argument('--cluster', type=float, default=20.0, help='um: violations of a rule this close form one hotspot')
-    ap.add_argument('-o', '--output')
-    a = ap.parse_args()
-    run = os.path.abspath(a.run_dir)
+def summarize(run_dir, def_file=None, window=1.0, cluster_um=20.0):
+    """The summary document of a run (see the module doc); ValueError when the
+    run has no DRC report."""
+    run = os.path.abspath(run_dir)
     uc = tcl_sets(os.path.join(run, 'setup', 'user_config.tcl'))
     ri = tcl_sets(os.path.join(run, 'setup', 'resolved_inputs.tcl'))
     src = {'run': run, 'design': uc.get('flow(design_name)', ''), 'phase': uc.get('project(phase)', ''),
@@ -210,8 +205,8 @@ def main():
             viols += router_violations(f)
         src['reports'] = rrp
     else:
-        sys.exit(f'drc_summary: no DRC report under {run} (PV drc_klayout.lyrdb or *route_drc.rpt)')
-    deff = a.def_file
+        raise ValueError(f'drc_summary: no DRC report under {run} (PV drc_klayout.lyrdb or *route_drc.rpt)')
+    deff = def_file
     if not deff and src.get('release_dir'):
         cand = os.path.join(src['release_dir'], 'def', f"{src['design']}.def")
         deff = cand if os.path.isfile(cand) else ''
@@ -236,7 +231,7 @@ def main():
     spots = []
     for v in viols:
         v['rule_key'] = v['rule'] if v['scope'] == 'own' else f"{v['cell']}:{v['rule']}"
-    for h in cluster([dict(v, rule=v['rule_key']) for v in viols], a.cluster):
+    for h in cluster([dict(v, rule=v['rule_key']) for v in viols], cluster_um):
         if ':' in h['rule']:          # child-cell violation: no parent-net mapping
             cell, rule = h['rule'].split(':', 1)
             spots.append({'rule': rule, 'cell': cell, 'scope': 'child', 'layer': h['layer'], 'count': len(h['members']),
@@ -244,7 +239,7 @@ def main():
                           'note': f'inside child cell {cell} ({cell} coordinates) — fix in {cell}\'s release, then re-stream',
                           'samples': [[round(x, 3) for x in m['bbox']] for m in h['members'][:5]]})
             continue
-        nets, insts = d.near(h['bbox'], h['layer'], a.window)
+        nets, insts = d.near(h['bbox'], h['layer'], window)
         nets = sorted(set(nets) | {n for m in h['members'] for n in m.get('nets', [])})
         spots.append({'rule': h['rule'], 'scope': 'own', 'layer': h['layer'], 'count': len(h['members']),
                       'bbox': [round(x, 3) for x in h['bbox']], 'nets': nets[:30], 'insts': insts,
@@ -254,6 +249,21 @@ def main():
            'totals': {'total': sum(by_rule.values()), 'by_rule': by_rule, 'by_layer': by_layer,
                       'child_total': sum(child_rule.values()), 'child_by_rule': child_rule},
            'hotspots': spots}
+    return doc
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('run_dir')
+    ap.add_argument('--def', dest='def_file')
+    ap.add_argument('--window', type=float, default=1.0, help='um around a violation searched for nets / instances')
+    ap.add_argument('--cluster', type=float, default=20.0, help='um: violations of a rule this close form one hotspot')
+    ap.add_argument('-o', '--output')
+    a = ap.parse_args()
+    try:
+        doc = summarize(a.run_dir, a.def_file, a.window, a.cluster)
+    except ValueError as e:
+        sys.exit(str(e))
     out = json.dumps(doc, indent=1)
     if a.output:
         with open(a.output, 'w') as f:

@@ -1,0 +1,1 @@
+{{bottom:3066-3067 rst_n} {bottom:3067-3068 scan_enable_0} {bottom:3068-3069 scan_in_0} {bottom:4069-4070 gcd_pwr_en} {bottom:4070-4078 host_addr?[0-9]*} {bottom:4078-4108 host_rdata?[0-9]*} {bottom:4108-4109 host_re} {bottom:4109-4139 host_wdata?[0-9]*} {bottom:4139-4140 host_we} {bottom:4140-4141 irq} {bottom:4141-4142 mac_pwr_en}}

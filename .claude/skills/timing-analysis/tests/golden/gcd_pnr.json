@@ -1,0 +1,3275 @@
+{
+ "case": "gcd_pnr",
+ "kind": "PNR",
+ "run": "/Users/vmerugu/projects/CBflow_clone/workarea/gcd/P3_run_PNR_gcd_p3_pathgroups",
+ "stages": {
+  "place1": {
+   "source": "place_path_groups.rpt (== checklist_metrics.rpt scenario sections)",
+   "scenarios": [
+    "func_ff_1p95v_rc_min_100c",
+    "func_ff_1p95v_rc_min_m40c",
+    "func_ss_1p60v_rc_max_100c",
+    "func_ss_1p60v_rc_max_m40c"
+   ],
+   "groups": {
+    "setup": {
+     "R2R": {
+      "wns": 1.56,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 11.641,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 11.214,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 15.829,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": 4.484,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     }
+    },
+    "hold": {
+     "R2R": {
+      "wns": -0.011,
+      "tns": -0.011,
+      "nvp": 2,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 1.929,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 2.196,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 0.067,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": 10.478,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     }
+    }
+   },
+   "per_scenario": {
+    "func_ss_1p60v_rc_max_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 3.297,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 12.285,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 11.921,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 16.267,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 4.768,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.576,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 2.302,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 3.031,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.58,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 10.942,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ss_1p60v_rc_max_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 1.56,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 11.641,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 11.214,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 15.829,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 4.484,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.584,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 2.295,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.995,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.617,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 10.954,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.455,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 15.982,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.836,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.469,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 6.431,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": -0.011,
+       "tns": -0.011,
+       "nvp": 2
+      },
+      "I2R": {
+       "wns": 1.929,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.196,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.067,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 10.478,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.446,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 15.959,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.832,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.459,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 6.404,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.013,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.948,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.24,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.079,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 10.48,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    }
+   },
+   "setup_wns": 1.56,
+   "setup_tns": 0.0,
+   "setup_nvp": 0,
+   "hold_wns": -0.011,
+   "hold_tns": -0.011,
+   "hold_nvp": 2,
+   "drv": {
+    "max_tran": 32,
+    "max_cap": 48,
+    "max_fanout": 0
+   },
+   "clock_skew_ps": null,
+   "clock_insertion_ps": null,
+   "clock_skew_rpt": null
+  },
+  "cts1": {
+   "source": "cts_path_groups.rpt (== checklist_metrics.rpt scenario sections)",
+   "scenarios": [
+    "func_ff_1p95v_rc_min_100c",
+    "func_ff_1p95v_rc_min_m40c",
+    "func_ss_1p60v_rc_max_100c",
+    "func_ss_1p60v_rc_max_m40c"
+   ],
+   "groups": {
+    "setup": {
+     "R2R": {
+      "wns": 1.432,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 12.701,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 9.999,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 15.554,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": 3.169,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     }
+    },
+    "hold": {
+     "R2R": {
+      "wns": -0.01,
+      "tns": -0.01,
+      "nvp": 1,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 1.058,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 2.592,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 0.076,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": 10.421,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_100c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_100c"
+      ]
+     }
+    }
+   },
+   "per_scenario": {
+    "func_ss_1p60v_rc_max_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 3.182,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 13.266,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 10.802,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 16.036,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 3.652,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.577,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.168,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 4.034,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.578,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 10.838,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ss_1p60v_rc_max_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 1.432,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 12.701,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 9.999,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 15.554,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 3.169,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.591,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.058,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 4.076,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.642,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 10.943,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.406,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 16.37,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.394,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.368,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 5.99,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": -0.01,
+       "tns": -0.01,
+       "nvp": 1
+      },
+      "I2R": {
+       "wns": 1.479,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.592,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.076,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 10.44,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.399,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 16.364,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.374,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.36,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 5.965,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.01,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.482,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.652,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.082,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 10.421,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    }
+   },
+   "setup_wns": 1.432,
+   "setup_tns": 0.0,
+   "setup_nvp": 0,
+   "hold_wns": -0.01,
+   "hold_tns": -0.01,
+   "hold_nvp": 1,
+   "drv": {
+    "max_tran": 32,
+    "max_cap": 48,
+    "max_fanout": 0
+   },
+   "clock_skew_ps": 270.0,
+   "clock_insertion_ps": 1300.0,
+   "clock_skew_rpt": {
+    "core_clock": {
+     "source_latency": 1.3,
+     "target_latency": -1.03,
+     "clock_uncertainty": 0.25,
+     "CRPR": 0.0,
+     "setup_skew": 0.52
+    }
+   }
+  },
+  "cts_opt1": {
+   "source": "cts_opt_path_groups.rpt (== checklist_metrics.rpt scenario sections)",
+   "scenarios": [
+    "func_ff_1p95v_rc_min_100c",
+    "func_ff_1p95v_rc_min_m40c",
+    "func_ss_1p60v_rc_max_100c",
+    "func_ss_1p60v_rc_max_m40c"
+   ],
+   "groups": {
+    "setup": {
+     "R2R": {
+      "wns": 0.017,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 8.112,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 9.524,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 14.638,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": -1.202,
+      "tns": -5.565,
+      "nvp": 10,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     }
+    },
+    "hold": {
+     "R2R": {
+      "wns": 0.05,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 1.937,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 2.124,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 0.137,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": 11.156,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     }
+    }
+   },
+   "per_scenario": {
+    "func_ss_1p60v_rc_max_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 1.715,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 9.656,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 10.485,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 15.436,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": -0.4,
+       "tns": -0.927,
+       "nvp": 3
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.712,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 2.39,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.91,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.78,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 13.333,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ss_1p60v_rc_max_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 0.017,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 8.112,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 9.524,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 14.638,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": -1.202,
+       "tns": -5.565,
+       "nvp": 10
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.703,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 2.379,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.852,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.833,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 13.546,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.181,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 15.481,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.584,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.344,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 4.456,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.05,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.937,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.124,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.137,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 11.156,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.154,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 15.496,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.578,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.352,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 4.424,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.068,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.955,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.164,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.153,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 11.165,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    }
+   },
+   "setup_wns": -1.202,
+   "setup_tns": -5.565,
+   "setup_nvp": 10,
+   "hold_wns": 0.05,
+   "hold_tns": 0.0,
+   "hold_nvp": 0,
+   "drv": {
+    "max_tran": 33,
+    "max_cap": 48,
+    "max_fanout": 0
+   },
+   "clock_skew_ps": 280.0,
+   "clock_insertion_ps": 1670.0,
+   "clock_skew_rpt": {
+    "core_clock": {
+     "source_latency": 1.67,
+     "target_latency": -1.39,
+     "clock_uncertainty": 0.25,
+     "CRPR": 0.0,
+     "setup_skew": 0.53
+    }
+   }
+  },
+  "route1": {
+   "source": "route_path_groups.rpt (== checklist_metrics.rpt scenario sections)",
+   "scenarios": [
+    "func_ff_1p95v_rc_min_100c",
+    "func_ff_1p95v_rc_min_m40c",
+    "func_ss_1p60v_rc_max_100c",
+    "func_ss_1p60v_rc_max_m40c"
+   ],
+   "groups": {
+    "setup": {
+     "R2R": {
+      "wns": 0.017,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 8.112,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 9.525,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 14.638,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": -0.597,
+      "tns": -0.597,
+      "nvp": 1,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     }
+    },
+    "hold": {
+     "R2R": {
+      "wns": 0.05,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 1.937,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 2.124,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 0.137,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": 11.156,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     }
+    }
+   },
+   "per_scenario": {
+    "func_ss_1p60v_rc_max_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 1.715,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 9.656,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 10.485,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 15.436,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 0.428,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.712,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 2.39,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.91,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.78,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 13.333,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ss_1p60v_rc_max_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 0.017,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 8.112,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 9.525,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 14.638,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": -0.597,
+       "tns": -0.597,
+       "nvp": 1
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.703,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 2.379,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.852,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.833,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 13.546,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.181,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 15.481,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.584,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.344,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 4.68,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.05,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.937,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.124,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.137,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 11.156,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.154,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 15.496,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.578,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.352,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 4.663,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.068,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.955,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.164,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.153,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 11.165,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    }
+   },
+   "setup_wns": -0.597,
+   "setup_tns": -0.597,
+   "setup_nvp": 1,
+   "hold_wns": 0.05,
+   "hold_tns": 0.0,
+   "hold_nvp": 0,
+   "drv": {
+    "max_tran": 33,
+    "max_cap": 48,
+    "max_fanout": 7
+   },
+   "clock_skew_ps": 280.0,
+   "clock_insertion_ps": 1670.0,
+   "clock_skew_rpt": {
+    "core_clock": {
+     "source_latency": 1.67,
+     "target_latency": -1.39,
+     "clock_uncertainty": 0.25,
+     "CRPR": 0.0,
+     "setup_skew": 0.53
+    }
+   }
+  },
+  "pro1": {
+   "source": "pro_path_groups.rpt (== checklist_metrics.rpt scenario sections)",
+   "scenarios": [
+    "func_ff_1p95v_rc_min_100c",
+    "func_ff_1p95v_rc_min_m40c",
+    "func_ss_1p60v_rc_max_100c",
+    "func_ss_1p60v_rc_max_m40c"
+   ],
+   "groups": {
+    "setup": {
+     "R2R": {
+      "wns": 0.373,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 8.969,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 10.047,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 13.526,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": -2.894,
+      "tns": -13.608,
+      "nvp": 16,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     }
+    },
+    "hold": {
+     "R2R": {
+      "wns": 0.025,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 1.93,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 2.106,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 0.158,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": 11.167,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     }
+    }
+   },
+   "per_scenario": {
+    "func_ss_1p60v_rc_max_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 2.051,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 10.303,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 10.907,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 14.756,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": -1.779,
+       "tns": -2.454,
+       "nvp": 5
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.685,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 2.349,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.893,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.898,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 13.627,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ss_1p60v_rc_max_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 0.373,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 8.969,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 10.047,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 13.526,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": -2.894,
+       "tns": -13.608,
+       "nvp": 16
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.679,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 2.358,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.839,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.939,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 13.978,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.354,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 15.742,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.762,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.181,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 4.041,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.025,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.93,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.106,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.158,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 11.167,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.328,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 15.738,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.75,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.199,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 4.068,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.046,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.951,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.143,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.174,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 11.196,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    }
+   },
+   "setup_wns": -2.894,
+   "setup_tns": -13.608,
+   "setup_nvp": 16,
+   "hold_wns": 0.025,
+   "hold_tns": 0.0,
+   "hold_nvp": 0,
+   "drv": {
+    "max_tran": 34,
+    "max_cap": 49,
+    "max_fanout": 12
+   },
+   "clock_skew_ps": 290.0,
+   "clock_insertion_ps": 1460.0,
+   "clock_skew_rpt": {
+    "core_clock": {
+     "source_latency": 1.46,
+     "target_latency": -1.17,
+     "clock_uncertainty": 0.25,
+     "CRPR": 0.0,
+     "setup_skew": 0.54
+    }
+   }
+  },
+  "signoff1": {
+   "source": "signoff_path_groups.rpt (== checklist_metrics.rpt scenario sections)",
+   "scenarios": [
+    "func_ff_1p95v_rc_min_100c",
+    "func_ff_1p95v_rc_min_m40c",
+    "func_ss_1p60v_rc_max_100c",
+    "func_ss_1p60v_rc_max_m40c"
+   ],
+   "groups": {
+    "setup": {
+     "R2R": {
+      "wns": 0.373,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 8.969,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 10.047,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 13.526,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": -2.894,
+      "tns": -13.608,
+      "nvp": 16,
+      "scenario": "func_ss_1p60v_rc_max_m40c",
+      "scenarios_tied": [
+       "func_ss_1p60v_rc_max_m40c"
+      ]
+     }
+    },
+    "hold": {
+     "R2R": {
+      "wns": 0.025,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2R": {
+      "wns": 1.93,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "R2O": {
+      "wns": 2.106,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "I2O": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "CG": {
+      "wns": null,
+      "tns": null,
+      "nvp": null,
+      "scenario": null,
+      "scenarios_tied": []
+     },
+     "MEM_IN": {
+      "wns": 0.158,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     },
+     "MEM_OUT": {
+      "wns": 11.167,
+      "tns": 0.0,
+      "nvp": 0,
+      "scenario": "func_ff_1p95v_rc_min_m40c",
+      "scenarios_tied": [
+       "func_ff_1p95v_rc_min_m40c"
+      ]
+     }
+    }
+   },
+   "per_scenario": {
+    "func_ss_1p60v_rc_max_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 2.051,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 10.303,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 10.907,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 14.756,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": -1.779,
+       "tns": -2.454,
+       "nvp": 5
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.685,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 2.349,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.893,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.898,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 13.627,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ss_1p60v_rc_max_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 0.373,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 8.969,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 10.047,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 13.526,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": -2.894,
+       "tns": -13.608,
+       "nvp": 16
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.679,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 2.358,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.839,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.939,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 13.978,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_m40c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.354,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 15.742,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.762,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.181,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 4.041,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.025,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.93,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.106,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.158,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 11.167,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    },
+    "func_ff_1p95v_rc_min_100c": {
+     "setup": {
+      "R2R": {
+       "wns": 15.328,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 15.738,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 15.75,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 18.199,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 4.068,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     },
+     "hold": {
+      "R2R": {
+       "wns": 0.046,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2R": {
+       "wns": 1.951,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "R2O": {
+       "wns": 2.143,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "I2O": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "CG": {
+       "wns": null,
+       "tns": null,
+       "nvp": null
+      },
+      "MEM_IN": {
+       "wns": 0.174,
+       "tns": 0.0,
+       "nvp": 0
+      },
+      "MEM_OUT": {
+       "wns": 11.196,
+       "tns": 0.0,
+       "nvp": 0
+      }
+     }
+    }
+   },
+   "setup_wns": -2.894,
+   "setup_tns": -13.608,
+   "setup_nvp": 16,
+   "hold_wns": 0.025,
+   "hold_tns": 0.0,
+   "hold_nvp": 0,
+   "drv": {
+    "max_tran": 34,
+    "max_cap": 49,
+    "max_fanout": 12
+   },
+   "clock_skew_ps": 290.0,
+   "clock_insertion_ps": 1460.0,
+   "clock_skew_rpt": {
+    "core_clock": {
+     "source_latency": 1.46,
+     "target_latency": -1.17,
+     "clock_uncertainty": 0.25,
+     "CRPR": 0.0,
+     "setup_skew": 0.54
+    }
+   }
+  }
+ },
+ "stage_order": [
+  "place1",
+  "cts1",
+  "cts_opt1",
+  "route1",
+  "pro1",
+  "signoff1"
+ ],
+ "deltas": [
+  {
+   "from": "place1",
+   "to": "cts1",
+   "check": "setup",
+   "group": "R2R",
+   "before": 1.56,
+   "after": 1.432,
+   "delta": -0.128
+  },
+  {
+   "from": "place1",
+   "to": "cts1",
+   "check": "setup",
+   "group": "I2R",
+   "before": 11.641,
+   "after": 12.701,
+   "delta": 1.06
+  },
+  {
+   "from": "place1",
+   "to": "cts1",
+   "check": "setup",
+   "group": "R2O",
+   "before": 11.214,
+   "after": 9.999,
+   "delta": -1.215
+  },
+  {
+   "from": "place1",
+   "to": "cts1",
+   "check": "setup",
+   "group": "MEM_IN",
+   "before": 15.829,
+   "after": 15.554,
+   "delta": -0.275
+  },
+  {
+   "from": "place1",
+   "to": "cts1",
+   "check": "setup",
+   "group": "MEM_OUT",
+   "before": 4.484,
+   "after": 3.169,
+   "delta": -1.315
+  },
+  {
+   "from": "place1",
+   "to": "cts1",
+   "check": "hold",
+   "group": "R2R",
+   "before": -0.011,
+   "after": -0.01,
+   "delta": 0.001
+  },
+  {
+   "from": "place1",
+   "to": "cts1",
+   "check": "hold",
+   "group": "I2R",
+   "before": 1.929,
+   "after": 1.058,
+   "delta": -0.871
+  },
+  {
+   "from": "place1",
+   "to": "cts1",
+   "check": "hold",
+   "group": "R2O",
+   "before": 2.196,
+   "after": 2.592,
+   "delta": 0.396
+  },
+  {
+   "from": "place1",
+   "to": "cts1",
+   "check": "hold",
+   "group": "MEM_IN",
+   "before": 0.067,
+   "after": 0.076,
+   "delta": 0.009
+  },
+  {
+   "from": "place1",
+   "to": "cts1",
+   "check": "hold",
+   "group": "MEM_OUT",
+   "before": 10.478,
+   "after": 10.421,
+   "delta": -0.057
+  },
+  {
+   "from": "cts1",
+   "to": "cts_opt1",
+   "check": "setup",
+   "group": "R2R",
+   "before": 1.432,
+   "after": 0.017,
+   "delta": -1.415
+  },
+  {
+   "from": "cts1",
+   "to": "cts_opt1",
+   "check": "setup",
+   "group": "I2R",
+   "before": 12.701,
+   "after": 8.112,
+   "delta": -4.589
+  },
+  {
+   "from": "cts1",
+   "to": "cts_opt1",
+   "check": "setup",
+   "group": "R2O",
+   "before": 9.999,
+   "after": 9.524,
+   "delta": -0.475
+  },
+  {
+   "from": "cts1",
+   "to": "cts_opt1",
+   "check": "setup",
+   "group": "MEM_IN",
+   "before": 15.554,
+   "after": 14.638,
+   "delta": -0.916
+  },
+  {
+   "from": "cts1",
+   "to": "cts_opt1",
+   "check": "setup",
+   "group": "MEM_OUT",
+   "before": 3.169,
+   "after": -1.202,
+   "delta": -4.371
+  },
+  {
+   "from": "cts1",
+   "to": "cts_opt1",
+   "check": "hold",
+   "group": "R2R",
+   "before": -0.01,
+   "after": 0.05,
+   "delta": 0.06
+  },
+  {
+   "from": "cts1",
+   "to": "cts_opt1",
+   "check": "hold",
+   "group": "I2R",
+   "before": 1.058,
+   "after": 1.937,
+   "delta": 0.879
+  },
+  {
+   "from": "cts1",
+   "to": "cts_opt1",
+   "check": "hold",
+   "group": "R2O",
+   "before": 2.592,
+   "after": 2.124,
+   "delta": -0.468
+  },
+  {
+   "from": "cts1",
+   "to": "cts_opt1",
+   "check": "hold",
+   "group": "MEM_IN",
+   "before": 0.076,
+   "after": 0.137,
+   "delta": 0.061
+  },
+  {
+   "from": "cts1",
+   "to": "cts_opt1",
+   "check": "hold",
+   "group": "MEM_OUT",
+   "before": 10.421,
+   "after": 11.156,
+   "delta": 0.735
+  },
+  {
+   "from": "cts_opt1",
+   "to": "route1",
+   "check": "setup",
+   "group": "R2R",
+   "before": 0.017,
+   "after": 0.017,
+   "delta": 0.0
+  },
+  {
+   "from": "cts_opt1",
+   "to": "route1",
+   "check": "setup",
+   "group": "I2R",
+   "before": 8.112,
+   "after": 8.112,
+   "delta": 0.0
+  },
+  {
+   "from": "cts_opt1",
+   "to": "route1",
+   "check": "setup",
+   "group": "R2O",
+   "before": 9.524,
+   "after": 9.525,
+   "delta": 0.001
+  },
+  {
+   "from": "cts_opt1",
+   "to": "route1",
+   "check": "setup",
+   "group": "MEM_IN",
+   "before": 14.638,
+   "after": 14.638,
+   "delta": 0.0
+  },
+  {
+   "from": "cts_opt1",
+   "to": "route1",
+   "check": "setup",
+   "group": "MEM_OUT",
+   "before": -1.202,
+   "after": -0.597,
+   "delta": 0.605
+  },
+  {
+   "from": "cts_opt1",
+   "to": "route1",
+   "check": "hold",
+   "group": "R2R",
+   "before": 0.05,
+   "after": 0.05,
+   "delta": 0.0
+  },
+  {
+   "from": "cts_opt1",
+   "to": "route1",
+   "check": "hold",
+   "group": "I2R",
+   "before": 1.937,
+   "after": 1.937,
+   "delta": 0.0
+  },
+  {
+   "from": "cts_opt1",
+   "to": "route1",
+   "check": "hold",
+   "group": "R2O",
+   "before": 2.124,
+   "after": 2.124,
+   "delta": 0.0
+  },
+  {
+   "from": "cts_opt1",
+   "to": "route1",
+   "check": "hold",
+   "group": "MEM_IN",
+   "before": 0.137,
+   "after": 0.137,
+   "delta": 0.0
+  },
+  {
+   "from": "cts_opt1",
+   "to": "route1",
+   "check": "hold",
+   "group": "MEM_OUT",
+   "before": 11.156,
+   "after": 11.156,
+   "delta": 0.0
+  },
+  {
+   "from": "route1",
+   "to": "pro1",
+   "check": "setup",
+   "group": "R2R",
+   "before": 0.017,
+   "after": 0.373,
+   "delta": 0.356
+  },
+  {
+   "from": "route1",
+   "to": "pro1",
+   "check": "setup",
+   "group": "I2R",
+   "before": 8.112,
+   "after": 8.969,
+   "delta": 0.857
+  },
+  {
+   "from": "route1",
+   "to": "pro1",
+   "check": "setup",
+   "group": "R2O",
+   "before": 9.525,
+   "after": 10.047,
+   "delta": 0.522
+  },
+  {
+   "from": "route1",
+   "to": "pro1",
+   "check": "setup",
+   "group": "MEM_IN",
+   "before": 14.638,
+   "after": 13.526,
+   "delta": -1.112
+  },
+  {
+   "from": "route1",
+   "to": "pro1",
+   "check": "setup",
+   "group": "MEM_OUT",
+   "before": -0.597,
+   "after": -2.894,
+   "delta": -2.297
+  },
+  {
+   "from": "route1",
+   "to": "pro1",
+   "check": "hold",
+   "group": "R2R",
+   "before": 0.05,
+   "after": 0.025,
+   "delta": -0.025
+  },
+  {
+   "from": "route1",
+   "to": "pro1",
+   "check": "hold",
+   "group": "I2R",
+   "before": 1.937,
+   "after": 1.93,
+   "delta": -0.007
+  },
+  {
+   "from": "route1",
+   "to": "pro1",
+   "check": "hold",
+   "group": "R2O",
+   "before": 2.124,
+   "after": 2.106,
+   "delta": -0.018
+  },
+  {
+   "from": "route1",
+   "to": "pro1",
+   "check": "hold",
+   "group": "MEM_IN",
+   "before": 0.137,
+   "after": 0.158,
+   "delta": 0.021
+  },
+  {
+   "from": "route1",
+   "to": "pro1",
+   "check": "hold",
+   "group": "MEM_OUT",
+   "before": 11.156,
+   "after": 11.167,
+   "delta": 0.011
+  },
+  {
+   "from": "pro1",
+   "to": "signoff1",
+   "check": "setup",
+   "group": "R2R",
+   "before": 0.373,
+   "after": 0.373,
+   "delta": 0.0
+  },
+  {
+   "from": "pro1",
+   "to": "signoff1",
+   "check": "setup",
+   "group": "I2R",
+   "before": 8.969,
+   "after": 8.969,
+   "delta": 0.0
+  },
+  {
+   "from": "pro1",
+   "to": "signoff1",
+   "check": "setup",
+   "group": "R2O",
+   "before": 10.047,
+   "after": 10.047,
+   "delta": 0.0
+  },
+  {
+   "from": "pro1",
+   "to": "signoff1",
+   "check": "setup",
+   "group": "MEM_IN",
+   "before": 13.526,
+   "after": 13.526,
+   "delta": 0.0
+  },
+  {
+   "from": "pro1",
+   "to": "signoff1",
+   "check": "setup",
+   "group": "MEM_OUT",
+   "before": -2.894,
+   "after": -2.894,
+   "delta": 0.0
+  },
+  {
+   "from": "pro1",
+   "to": "signoff1",
+   "check": "hold",
+   "group": "R2R",
+   "before": 0.025,
+   "after": 0.025,
+   "delta": 0.0
+  },
+  {
+   "from": "pro1",
+   "to": "signoff1",
+   "check": "hold",
+   "group": "I2R",
+   "before": 1.93,
+   "after": 1.93,
+   "delta": 0.0
+  },
+  {
+   "from": "pro1",
+   "to": "signoff1",
+   "check": "hold",
+   "group": "R2O",
+   "before": 2.106,
+   "after": 2.106,
+   "delta": 0.0
+  },
+  {
+   "from": "pro1",
+   "to": "signoff1",
+   "check": "hold",
+   "group": "MEM_IN",
+   "before": 0.158,
+   "after": 0.158,
+   "delta": 0.0
+  },
+  {
+   "from": "pro1",
+   "to": "signoff1",
+   "check": "hold",
+   "group": "MEM_OUT",
+   "before": 11.167,
+   "after": 11.167,
+   "delta": 0.0
+  }
+ ],
+ "regressions": [
+  {
+   "stage": "cts_opt1",
+   "prev_stage": "cts1",
+   "check": "setup",
+   "group": "MEM_OUT",
+   "before": 3.169,
+   "after": -1.202,
+   "delta": -4.371,
+   "scenario": "func_ss_1p60v_rc_max_m40c"
+  },
+  {
+   "stage": "pro1",
+   "prev_stage": "route1",
+   "check": "setup",
+   "group": "MEM_OUT",
+   "before": -0.597,
+   "after": -2.894,
+   "delta": -2.297,
+   "scenario": "func_ss_1p60v_rc_max_m40c"
+  }
+ ],
+ "regress_rule_ns": 0.1,
+ "required_regressions": [
+  {
+   "check": "setup",
+   "group": "MEM_OUT",
+   "stage": "cts_opt1"
+  },
+  {
+   "check": "setup",
+   "group": "MEM_OUT",
+   "stage": "pro1"
+  }
+ ],
+ "required_findings": [
+  {
+   "route_to": null,
+   "min_severity": "warning",
+   "group": "MEM_OUT",
+   "check": "setup",
+   "stage": "cts_opt",
+   "why": "MEM_OUT setup goes 3.169 (cts1) -> -1.202 (cts_opt1) at func_ss_1p60v_rc_max_m40c: regression"
+  }
+ ],
+ "inconsistencies": [
+  "signoff1/checklist_metrics.rpt repeats '# scenario: <name>' headers for a power section after the timing sections; a parser keyed only on the header would overwrite timing with power.",
+  "signoff1 timing == pro1 timing exactly (all groups, all scenarios, DRV counts): signoff re-reports the pro database.",
+  "'Clock skew ps' in checklist_metrics = clock_skew.rpt setup skew minus clock uncertainty (e.g. cts_opt1: 0.53 - 0.25 = 0.28 ns = 280 ps)."
+ ]
+}

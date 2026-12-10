@@ -65,18 +65,33 @@ def main():
     ap.add_argument('-o', '--output')
     a = ap.parse_args()
     d = json.load(open(a.inputs))
-    x0, y0, x1, y1 = (float(v) for v in a.die.split())
-    side, why = a.side, 'given'
-    if not side and a.parent_def:
-        side = side_from_parent(a.parent_def, d['block'], d['block'])
-        why = f'faces the parent core centre ({a.parent_def})'
-    if not side and a.arrangement in ('bottom_row', 'left_column'):
-        side, why = {'bottom_row': 'top', 'left_column': 'right'}[a.arrangement], 'opposite the macros (next to the logic band)'
+    try:
+        doc = pins(d, a.die, a.side, a.parent_def, a.arrangement)
+    except ValueError as e:
+        sys.exit(str(e))
+    out = doc['groups']
+    print(f"fp_pins: {len(out)} groups, {sum(o['bits'] for o in out)} bits on {doc['side']} ({doc['why']})", file=sys.stderr)
+    s = json.dumps(doc, indent=1)
+    if a.output:
+        open(a.output, 'w').write(s + '\n')
+    else:
+        print(s)
+
+
+def pins(d, die, side=None, parent_def=None, arrangement=''):
+    """Pin groups of an inputs document on one die edge (die = "x0 y0 x1 y1" um)."""
+    x0, y0, x1, y1 = (float(v) for v in die.split())
+    side, why = side, 'given'
+    if not side and parent_def:
+        side = side_from_parent(parent_def, d['block'], d['block'])
+        why = f'faces the parent core centre ({parent_def})'
+    if not side and arrangement in ('bottom_row', 'left_column'):
+        side, why = {'bottom_row': 'top', 'left_column': 'right'}[arrangement], 'opposite the macros (next to the logic band)'
     if not side:
         side, why = 'top', 'default'
     pl = ports(d['netlist'], d['block'])
     if not pl:
-        sys.exit(f"fp_pins: no ports of module {d['block']} in {d['netlist']}")
+        raise ValueError(f"fp_pins: no ports of module {d['block']} in {d['netlist']}")
     groups = {}
     for n, bits in pl:
         base = re.sub(r'(_\d+|\d+)$', '', n) if bits == 1 else n
@@ -100,12 +115,7 @@ def main():
     tcl = ' '.join('{%s %s}' % (o['region'], ' '.join(o['pins'])) for o in out)
     doc = {'block': d['block'], 'side': side, 'why': why, 'edge_um': round(length, 2), 'pins_um': round(need, 1),
            'groups': out, 'uc': {'fp(oss,pins,constraints)': '{%s}' % tcl}}
-    print(f"fp_pins: {len(out)} groups, {sum(o['bits'] for o in out)} bits on {side} ({why})", file=sys.stderr)
-    s = json.dumps(doc, indent=1)
-    if a.output:
-        open(a.output, 'w').write(s + '\n')
-    else:
-        print(s)
+    return doc
 
 
 if __name__ == '__main__':

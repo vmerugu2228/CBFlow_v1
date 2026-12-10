@@ -11,7 +11,7 @@
 #
 # Cross-domain flow subcommands (types, info, stages, project, release,
 # metrics, dashboard, plugin, config, dev, version, qor-report, trending,
-# lsf-manager) are NOT listed here — the global cbflow-flow handles them
+# lsf-manager, access, db, process) are NOT listed here — the global cbflow-flow handles them
 # in-tree. This file only lists the subcommands that need to route out to
 # a discipline-specific launcher.
 #

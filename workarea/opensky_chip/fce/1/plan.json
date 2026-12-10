@@ -1,0 +1,4421 @@
+{
+ "top": "opensky_chip",
+ "die": [
+  0.0,
+  0.0,
+  4300.0,
+  4400.0
+ ],
+ "core": [
+  10.120000000000001,
+  10.88,
+  4289.88,
+  4389.12
+ ],
+ "screened": 8,
+ "routed": 8,
+ "grid": 120,
+ "channel_usage": 0.5,
+ "ft_ratio": 0.5,
+ "wire_layer": "met2",
+ "rank": "rules PASS > timing failures > channel overflow > detours > rule warnings > weighted wirelength",
+ "candidates": [
+  {
+   "family": "rows",
+   "order": [
+    "u_ai_subsys",
+    "u_ctrl_subsys"
+   ],
+   "variant": "end",
+   "aspect": 1.0,
+   "placement": {
+    "u_ai_subsys": {
+     "x": 140.3,
+     "y": 54.4,
+     "w": 3779.58,
+     "h": 4260.9,
+     "orient": "R0"
+    },
+    "u_ctrl_subsys": {
+     "x": 3930.24,
+     "y": 54.4,
+     "w": 350.28,
+     "h": 350.28,
+     "orient": "R0"
+    }
+   },
+   "gaps": {},
+   "macro_channel": 60.0,
+   "wwl": 6220,
+   "timing": {
+    "fails": 0,
+    "worst_slack": 7.154,
+    "timed": 14,
+    "failing": []
+   },
+   "overflow_cells": 0,
+   "overflow": [],
+   "channel_cap_bits": {
+    "H": 86.27450980392155,
+    "V": 59.782608695652165
+   },
+   "rules": [
+    {
+     "level": "WARN",
+     "rule": "u_ai_subsys: 130 um pocket between its left side and the core edge (logic area beside a band at the edge \u2014 move it to the edge strip)"
+    },
+    {
+     "level": "WARN",
+     "rule": "u_ai_subsys: 74 um pocket between its top side and the core edge (logic area beside a band at the edge \u2014 move it to the edge strip)"
+    }
+   ],
+   "free_logic_um2": 1626778,
+   "detours": [],
+   "grid_um": 36.7,
+   "routes": [
+    {
+     "bus": "b0",
+     "src": "IO:host_wdata",
+     "dst": "u_ctrl_subsys",
+     "bits": 32,
+     "weight": 32.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        54.4
+       ]
+      },
+      "IO:host_wdata": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b1",
+     "src": "u_ai_subsys",
+     "dst": "u_ctrl_subsys",
+     "bits": 32,
+     "weight": 130.18,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3930.2,
+      229.5
+     ],
+     "pa": [
+      3919.9,
+      229.5
+     ],
+     "pb": [
+      3930.2,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3919.9,
+        229.5
+       ]
+      },
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3930.2,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b2",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:host_rdata",
+     "bits": 32,
+     "weight": 130.18,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        54.4
+       ]
+      },
+      "IO:host_rdata": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b3",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 32,
+     "weight": 94.78,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3919.9,
+      229.5
+     ],
+     "pa": [
+      3930.2,
+      229.5
+     ],
+     "pb": [
+      3919.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3930.2,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3919.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b4",
+     "src": "IO:host_addr",
+     "dst": "u_ctrl_subsys",
+     "bits": 8,
+     "weight": 23.7,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        54.4
+       ]
+      },
+      "IO:host_addr": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b5",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 6,
+     "weight": 17.77,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3919.9,
+      229.5
+     ],
+     "pa": [
+      3930.2,
+      229.5
+     ],
+     "pb": [
+      3919.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3930.2,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3919.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b6",
+     "src": "IO:host_re",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        54.4
+       ]
+      },
+      "IO:host_re": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b7",
+     "src": "IO:host_we",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        54.4
+       ]
+      },
+      "IO:host_we": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b9",
+     "src": "IO:rst_n",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        2030.1,
+        54.4
+       ]
+      },
+      "IO:rst_n": {
+       "side": "bottom",
+       "pt": [
+        2030.1,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b10",
+     "src": "IO:rst_n",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        54.4
+       ]
+      },
+      "IO:rst_n": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b12",
+     "src": "IO:scan_enable_0",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        2030.1,
+        54.4
+       ]
+      },
+      "IO:scan_enable_0": {
+       "side": "bottom",
+       "pt": [
+        2030.1,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b13",
+     "src": "IO:scan_enable_0",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        54.4
+       ]
+      },
+      "IO:scan_enable_0": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b15",
+     "src": "IO:scan_in_0",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        2030.1,
+        54.4
+       ]
+      },
+      "IO:scan_in_0": {
+       "side": "bottom",
+       "pt": [
+        2030.1,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b16",
+     "src": "IO:scan_in_0",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        54.4
+       ]
+      },
+      "IO:scan_in_0": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b17",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:gcd_pwr_en",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        54.4
+       ]
+      },
+      "IO:gcd_pwr_en": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b18",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:irq",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        54.4
+       ]
+      },
+      "IO:irq": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b19",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:mac_pwr_en",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        54.4
+       ]
+      },
+      "IO:mac_pwr_en": {
+       "side": "bottom",
+       "pt": [
+        4105.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b20",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3919.9,
+      229.5
+     ],
+     "pa": [
+      3930.2,
+      229.5
+     ],
+     "pb": [
+      3919.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3930.2,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3919.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b21",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3919.9,
+      229.5
+     ],
+     "pa": [
+      3930.2,
+      229.5
+     ],
+     "pb": [
+      3919.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3930.2,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3919.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b22",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3919.9,
+      229.5
+     ],
+     "pa": [
+      3930.2,
+      229.5
+     ],
+     "pb": [
+      3919.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3930.2,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3919.9,
+        229.5
+       ]
+      }
+     }
+    }
+   ],
+   "timing_detail": {
+    "b0": {
+     "arr": 4.498,
+     "delay": 0.4981,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.616,
+     "slack": 13.118,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 4623.0,
+     "verdict": "ok"
+    },
+    "b1": {
+     "arr": 5.2,
+     "delay": 5.2005,
+     "n": 0,
+     "ok_slew": true,
+     "req": 12.354,
+     "slack": 7.154,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 10.4,
+     "l_max_um": 3481.3,
+     "verdict": "ok"
+    },
+    "b2": {
+     "arr": 6.668,
+     "delay": 1.4672,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 8.832,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 4308.4,
+     "verdict": "ok"
+    },
+    "b3": {
+     "arr": 5.23,
+     "delay": 0.7321,
+     "n": 0,
+     "ok_slew": true,
+     "req": 19.096,
+     "slack": 13.866,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4879.8,
+     "verdict": "ok"
+    },
+    "b4": {
+     "arr": 4.309,
+     "delay": 0.3086,
+     "n": 0,
+     "ok_slew": true,
+     "req": 13.561,
+     "slack": 9.252,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3338.8,
+     "verdict": "ok"
+    },
+    "b5": {
+     "arr": 4.804,
+     "delay": 0.4955,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.802,
+     "slack": 9.998,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 3595.7,
+     "verdict": "ok"
+    },
+    "b6": {
+     "arr": 4.281,
+     "delay": 0.2809,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.991,
+     "slack": 10.71,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3850.7,
+     "verdict": "ok"
+    },
+    "b7": {
+     "arr": 4.321,
+     "delay": 0.3213,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.985,
+     "slack": 10.664,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3830.1,
+     "verdict": "ok"
+    },
+    "b12": {
+     "arr": 4.485,
+     "delay": 0.4849,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b13": {
+     "arr": 4.249,
+     "delay": 0.249,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b15": {
+     "arr": 4.485,
+     "delay": 0.4849,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b16": {
+     "arr": 4.249,
+     "delay": 0.249,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b17": {
+     "arr": 2.868,
+     "delay": 2.8683,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 12.632,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6112.2,
+     "verdict": "ok"
+    },
+    "b18": {
+     "arr": 2.201,
+     "delay": 2.2006,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 13.299,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6415.4,
+     "verdict": "ok"
+    },
+    "b19": {
+     "arr": 2.833,
+     "delay": 2.8325,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 12.667,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6133.9,
+     "verdict": "ok"
+    },
+    "b20": {
+     "arr": 5.531,
+     "delay": 1.2221,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.704,
+     "slack": 12.173,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4347.6,
+     "verdict": "ok"
+    },
+    "b21": {
+     "arr": 4.748,
+     "delay": 0.4265,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.685,
+     "slack": 12.937,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4612.4,
+     "verdict": "ok"
+    },
+    "b22": {
+     "arr": 2.776,
+     "delay": 2.7764,
+     "n": 1,
+     "ok_slew": false,
+     "req": 14.754,
+     "slack": 11.978,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4260.6,
+     "verdict": "ok (slew limit hit: more repeaters)"
+    },
+    "b9": {
+     "arr": null,
+     "delay": null,
+     "n": null,
+     "ok_slew": true,
+     "view": null,
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b10": {
+     "arr": null,
+     "delay": null,
+     "n": null,
+     "ok_slew": true,
+     "view": null,
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    }
+   },
+   "valid": true,
+   "score": [
+    0,
+    0,
+    0,
+    0,
+    2,
+    6220
+   ],
+   "name": "A"
+  },
+  {
+   "family": "rows",
+   "order": [
+    "u_ctrl_subsys",
+    "u_ai_subsys"
+   ],
+   "variant": "start",
+   "aspect": 1.0,
+   "placement": {
+    "u_ctrl_subsys": {
+     "x": 20.24,
+     "y": 54.4,
+     "w": 350.28,
+     "h": 350.28,
+     "orient": "R0"
+    },
+    "u_ai_subsys": {
+     "x": 380.88,
+     "y": 54.4,
+     "w": 3779.58,
+     "h": 4260.9,
+     "orient": "R0"
+    }
+   },
+   "gaps": {},
+   "macro_channel": 60.0,
+   "wwl": 6220,
+   "timing": {
+    "fails": 0,
+    "worst_slack": 7.154,
+    "timed": 14,
+    "failing": []
+   },
+   "overflow_cells": 0,
+   "overflow": [],
+   "channel_cap_bits": {
+    "H": 86.27450980392155,
+    "V": 59.782608695652165
+   },
+   "rules": [
+    {
+     "level": "WARN",
+     "rule": "u_ai_subsys: 129 um pocket between its right side and the core edge (logic area beside a band at the edge \u2014 move it to the edge strip)"
+    },
+    {
+     "level": "WARN",
+     "rule": "u_ai_subsys: 74 um pocket between its top side and the core edge (logic area beside a band at the edge \u2014 move it to the edge strip)"
+    }
+   ],
+   "free_logic_um2": 1478889,
+   "detours": [],
+   "grid_um": 36.7,
+   "routes": [
+    {
+     "bus": "b0",
+     "src": "IO:host_wdata",
+     "dst": "u_ctrl_subsys",
+     "bits": 32,
+     "weight": 32.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        54.4
+       ]
+      },
+      "IO:host_wdata": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b1",
+     "src": "u_ai_subsys",
+     "dst": "u_ctrl_subsys",
+     "bits": 32,
+     "weight": 130.18,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      370.5,
+      229.5
+     ],
+     "pa": [
+      380.9,
+      229.5
+     ],
+     "pb": [
+      370.5,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        380.9,
+        229.5
+       ]
+      },
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        370.5,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b2",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:host_rdata",
+     "bits": 32,
+     "weight": 130.18,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        54.4
+       ]
+      },
+      "IO:host_rdata": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b3",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 32,
+     "weight": 94.78,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      380.9,
+      229.5
+     ],
+     "pa": [
+      370.5,
+      229.5
+     ],
+     "pb": [
+      380.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        370.5,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        380.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b4",
+     "src": "IO:host_addr",
+     "dst": "u_ctrl_subsys",
+     "bits": 8,
+     "weight": 23.7,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        54.4
+       ]
+      },
+      "IO:host_addr": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b5",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 6,
+     "weight": 17.77,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      380.9,
+      229.5
+     ],
+     "pa": [
+      370.5,
+      229.5
+     ],
+     "pb": [
+      380.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        370.5,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        380.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b6",
+     "src": "IO:host_re",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        54.4
+       ]
+      },
+      "IO:host_re": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b7",
+     "src": "IO:host_we",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        54.4
+       ]
+      },
+      "IO:host_we": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b9",
+     "src": "IO:rst_n",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        2270.7,
+        54.4
+       ]
+      },
+      "IO:rst_n": {
+       "side": "bottom",
+       "pt": [
+        2270.7,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b10",
+     "src": "IO:rst_n",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        54.4
+       ]
+      },
+      "IO:rst_n": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b12",
+     "src": "IO:scan_enable_0",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        2270.7,
+        54.4
+       ]
+      },
+      "IO:scan_enable_0": {
+       "side": "bottom",
+       "pt": [
+        2270.7,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b13",
+     "src": "IO:scan_enable_0",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        54.4
+       ]
+      },
+      "IO:scan_enable_0": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b15",
+     "src": "IO:scan_in_0",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        2270.7,
+        54.4
+       ]
+      },
+      "IO:scan_in_0": {
+       "side": "bottom",
+       "pt": [
+        2270.7,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b16",
+     "src": "IO:scan_in_0",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        54.4
+       ]
+      },
+      "IO:scan_in_0": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b17",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:gcd_pwr_en",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        54.4
+       ]
+      },
+      "IO:gcd_pwr_en": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b18",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:irq",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        54.4
+       ]
+      },
+      "IO:irq": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b19",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:mac_pwr_en",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        54.4
+       ]
+      },
+      "IO:mac_pwr_en": {
+       "side": "bottom",
+       "pt": [
+        195.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b20",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      380.9,
+      229.5
+     ],
+     "pa": [
+      370.5,
+      229.5
+     ],
+     "pb": [
+      380.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        370.5,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        380.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b21",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      380.9,
+      229.5
+     ],
+     "pa": [
+      370.5,
+      229.5
+     ],
+     "pb": [
+      380.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        370.5,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        380.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b22",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      380.9,
+      229.5
+     ],
+     "pa": [
+      370.5,
+      229.5
+     ],
+     "pb": [
+      380.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        370.5,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        380.9,
+        229.5
+       ]
+      }
+     }
+    }
+   ],
+   "timing_detail": {
+    "b0": {
+     "arr": 4.498,
+     "delay": 0.4981,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.616,
+     "slack": 13.118,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 4623.0,
+     "verdict": "ok"
+    },
+    "b1": {
+     "arr": 5.2,
+     "delay": 5.2005,
+     "n": 0,
+     "ok_slew": true,
+     "req": 12.354,
+     "slack": 7.154,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 10.4,
+     "l_max_um": 3481.3,
+     "verdict": "ok"
+    },
+    "b2": {
+     "arr": 6.668,
+     "delay": 1.4672,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 8.832,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 4308.4,
+     "verdict": "ok"
+    },
+    "b3": {
+     "arr": 5.23,
+     "delay": 0.7321,
+     "n": 0,
+     "ok_slew": true,
+     "req": 19.096,
+     "slack": 13.866,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4879.8,
+     "verdict": "ok"
+    },
+    "b4": {
+     "arr": 4.309,
+     "delay": 0.3086,
+     "n": 0,
+     "ok_slew": true,
+     "req": 13.561,
+     "slack": 9.252,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3338.8,
+     "verdict": "ok"
+    },
+    "b5": {
+     "arr": 4.804,
+     "delay": 0.4955,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.802,
+     "slack": 9.998,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 3595.7,
+     "verdict": "ok"
+    },
+    "b6": {
+     "arr": 4.281,
+     "delay": 0.2809,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.991,
+     "slack": 10.71,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3850.7,
+     "verdict": "ok"
+    },
+    "b7": {
+     "arr": 4.321,
+     "delay": 0.3213,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.985,
+     "slack": 10.664,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3830.1,
+     "verdict": "ok"
+    },
+    "b12": {
+     "arr": 4.485,
+     "delay": 0.4849,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b13": {
+     "arr": 4.249,
+     "delay": 0.249,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b15": {
+     "arr": 4.485,
+     "delay": 0.4849,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b16": {
+     "arr": 4.249,
+     "delay": 0.249,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b17": {
+     "arr": 2.868,
+     "delay": 2.8683,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 12.632,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6112.2,
+     "verdict": "ok"
+    },
+    "b18": {
+     "arr": 2.201,
+     "delay": 2.2006,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 13.299,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6415.4,
+     "verdict": "ok"
+    },
+    "b19": {
+     "arr": 2.833,
+     "delay": 2.8325,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 12.667,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6133.9,
+     "verdict": "ok"
+    },
+    "b20": {
+     "arr": 5.531,
+     "delay": 1.2221,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.704,
+     "slack": 12.173,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4347.6,
+     "verdict": "ok"
+    },
+    "b21": {
+     "arr": 4.748,
+     "delay": 0.4265,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.685,
+     "slack": 12.937,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4612.4,
+     "verdict": "ok"
+    },
+    "b22": {
+     "arr": 2.776,
+     "delay": 2.7764,
+     "n": 1,
+     "ok_slew": false,
+     "req": 14.754,
+     "slack": 11.978,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4260.6,
+     "verdict": "ok (slew limit hit: more repeaters)"
+    },
+    "b9": {
+     "arr": null,
+     "delay": null,
+     "n": null,
+     "ok_slew": true,
+     "view": null,
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b10": {
+     "arr": null,
+     "delay": null,
+     "n": null,
+     "ok_slew": true,
+     "view": null,
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    }
+   },
+   "valid": true,
+   "score": [
+    0,
+    0,
+    0,
+    0,
+    2,
+    6220
+   ],
+   "name": "B"
+  },
+  {
+   "family": "rows",
+   "order": [
+    "u_ctrl_subsys",
+    "u_ai_subsys"
+   ],
+   "variant": "end",
+   "aspect": 1.0,
+   "placement": {
+    "u_ctrl_subsys": {
+     "x": 140.3,
+     "y": 54.4,
+     "w": 350.28,
+     "h": 350.28,
+     "orient": "R0"
+    },
+    "u_ai_subsys": {
+     "x": 500.94,
+     "y": 54.4,
+     "w": 3779.58,
+     "h": 4260.9,
+     "orient": "R0"
+    }
+   },
+   "gaps": {},
+   "macro_channel": 60.0,
+   "wwl": 6220,
+   "timing": {
+    "fails": 0,
+    "worst_slack": 7.154,
+    "timed": 14,
+    "failing": []
+   },
+   "overflow_cells": 0,
+   "overflow": [],
+   "channel_cap_bits": {
+    "H": 86.27450980392155,
+    "V": 59.782608695652165
+   },
+   "rules": [
+    {
+     "level": "WARN",
+     "rule": "u_ctrl_subsys: 130 um pocket between its left side and the core edge (logic area beside a band at the edge \u2014 move it to the edge strip)"
+    },
+    {
+     "level": "WARN",
+     "rule": "u_ai_subsys: 74 um pocket between its top side and the core edge (logic area beside a band at the edge \u2014 move it to the edge strip)"
+    }
+   ],
+   "free_logic_um2": 2070444,
+   "detours": [],
+   "grid_um": 36.7,
+   "routes": [
+    {
+     "bus": "b0",
+     "src": "IO:host_wdata",
+     "dst": "u_ctrl_subsys",
+     "bits": 32,
+     "weight": 32.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        54.4
+       ]
+      },
+      "IO:host_wdata": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b1",
+     "src": "u_ai_subsys",
+     "dst": "u_ctrl_subsys",
+     "bits": 32,
+     "weight": 130.18,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      490.6,
+      229.5
+     ],
+     "pa": [
+      500.9,
+      229.5
+     ],
+     "pb": [
+      490.6,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        500.9,
+        229.5
+       ]
+      },
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        490.6,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b2",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:host_rdata",
+     "bits": 32,
+     "weight": 130.18,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        54.4
+       ]
+      },
+      "IO:host_rdata": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b3",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 32,
+     "weight": 94.78,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      500.9,
+      229.5
+     ],
+     "pa": [
+      490.6,
+      229.5
+     ],
+     "pb": [
+      500.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        490.6,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        500.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b4",
+     "src": "IO:host_addr",
+     "dst": "u_ctrl_subsys",
+     "bits": 8,
+     "weight": 23.7,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        54.4
+       ]
+      },
+      "IO:host_addr": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b5",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 6,
+     "weight": 17.77,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      500.9,
+      229.5
+     ],
+     "pa": [
+      490.6,
+      229.5
+     ],
+     "pb": [
+      500.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        490.6,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        500.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b6",
+     "src": "IO:host_re",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        54.4
+       ]
+      },
+      "IO:host_re": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b7",
+     "src": "IO:host_we",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        54.4
+       ]
+      },
+      "IO:host_we": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b9",
+     "src": "IO:rst_n",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        2390.7,
+        54.4
+       ]
+      },
+      "IO:rst_n": {
+       "side": "bottom",
+       "pt": [
+        2390.7,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b10",
+     "src": "IO:rst_n",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        54.4
+       ]
+      },
+      "IO:rst_n": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b12",
+     "src": "IO:scan_enable_0",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        2390.7,
+        54.4
+       ]
+      },
+      "IO:scan_enable_0": {
+       "side": "bottom",
+       "pt": [
+        2390.7,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b13",
+     "src": "IO:scan_enable_0",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        54.4
+       ]
+      },
+      "IO:scan_enable_0": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b15",
+     "src": "IO:scan_in_0",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 19.5,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        2390.7,
+        54.4
+       ]
+      },
+      "IO:scan_in_0": {
+       "side": "bottom",
+       "pt": [
+        2390.7,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b16",
+     "src": "IO:scan_in_0",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        54.4
+       ]
+      },
+      "IO:scan_in_0": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b17",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:gcd_pwr_en",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        54.4
+       ]
+      },
+      "IO:gcd_pwr_en": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b18",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:irq",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        54.4
+       ]
+      },
+      "IO:irq": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b19",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:mac_pwr_en",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        54.4
+       ]
+      },
+      "IO:mac_pwr_en": {
+       "side": "bottom",
+       "pt": [
+        315.4,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b20",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      500.9,
+      229.5
+     ],
+     "pa": [
+      490.6,
+      229.5
+     ],
+     "pb": [
+      500.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        490.6,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        500.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b21",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      500.9,
+      229.5
+     ],
+     "pa": [
+      490.6,
+      229.5
+     ],
+     "pb": [
+      500.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        490.6,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        500.9,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b22",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      500.9,
+      229.5
+     ],
+     "pa": [
+      490.6,
+      229.5
+     ],
+     "pb": [
+      500.9,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        490.6,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "left",
+       "pt": [
+        500.9,
+        229.5
+       ]
+      }
+     }
+    }
+   ],
+   "timing_detail": {
+    "b0": {
+     "arr": 4.498,
+     "delay": 0.4981,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.616,
+     "slack": 13.118,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 4623.0,
+     "verdict": "ok"
+    },
+    "b1": {
+     "arr": 5.2,
+     "delay": 5.2005,
+     "n": 0,
+     "ok_slew": true,
+     "req": 12.354,
+     "slack": 7.154,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 10.4,
+     "l_max_um": 3481.3,
+     "verdict": "ok"
+    },
+    "b2": {
+     "arr": 6.668,
+     "delay": 1.4672,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 8.832,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 4308.4,
+     "verdict": "ok"
+    },
+    "b3": {
+     "arr": 5.23,
+     "delay": 0.7321,
+     "n": 0,
+     "ok_slew": true,
+     "req": 19.096,
+     "slack": 13.866,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4879.8,
+     "verdict": "ok"
+    },
+    "b4": {
+     "arr": 4.309,
+     "delay": 0.3086,
+     "n": 0,
+     "ok_slew": true,
+     "req": 13.561,
+     "slack": 9.252,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3338.8,
+     "verdict": "ok"
+    },
+    "b5": {
+     "arr": 4.804,
+     "delay": 0.4955,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.802,
+     "slack": 9.998,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 3595.7,
+     "verdict": "ok"
+    },
+    "b6": {
+     "arr": 4.281,
+     "delay": 0.2809,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.991,
+     "slack": 10.71,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3850.7,
+     "verdict": "ok"
+    },
+    "b7": {
+     "arr": 4.321,
+     "delay": 0.3213,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.985,
+     "slack": 10.664,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3830.1,
+     "verdict": "ok"
+    },
+    "b12": {
+     "arr": 4.485,
+     "delay": 0.4849,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b13": {
+     "arr": 4.249,
+     "delay": 0.249,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b15": {
+     "arr": 4.485,
+     "delay": 0.4849,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b16": {
+     "arr": 4.249,
+     "delay": 0.249,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b17": {
+     "arr": 2.868,
+     "delay": 2.8683,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 12.632,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6112.2,
+     "verdict": "ok"
+    },
+    "b18": {
+     "arr": 2.201,
+     "delay": 2.2006,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 13.299,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6415.4,
+     "verdict": "ok"
+    },
+    "b19": {
+     "arr": 2.833,
+     "delay": 2.8325,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 12.667,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6133.9,
+     "verdict": "ok"
+    },
+    "b20": {
+     "arr": 5.531,
+     "delay": 1.2221,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.704,
+     "slack": 12.173,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4347.6,
+     "verdict": "ok"
+    },
+    "b21": {
+     "arr": 4.748,
+     "delay": 0.4265,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.685,
+     "slack": 12.937,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4612.4,
+     "verdict": "ok"
+    },
+    "b22": {
+     "arr": 2.776,
+     "delay": 2.7764,
+     "n": 1,
+     "ok_slew": false,
+     "req": 14.754,
+     "slack": 11.978,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4260.6,
+     "verdict": "ok (slew limit hit: more repeaters)"
+    },
+    "b9": {
+     "arr": null,
+     "delay": null,
+     "n": null,
+     "ok_slew": true,
+     "view": null,
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b10": {
+     "arr": null,
+     "delay": null,
+     "n": null,
+     "ok_slew": true,
+     "view": null,
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    }
+   },
+   "valid": true,
+   "score": [
+    0,
+    0,
+    0,
+    0,
+    2,
+    6220
+   ],
+   "name": "C"
+  },
+  {
+   "family": "rows",
+   "order": [
+    "u_ai_subsys",
+    "u_ctrl_subsys"
+   ],
+   "variant": "start",
+   "aspect": 1.0,
+   "placement": {
+    "u_ai_subsys": {
+     "x": 20.24,
+     "y": 54.4,
+     "w": 3779.58,
+     "h": 4260.9,
+     "orient": "R0"
+    },
+    "u_ctrl_subsys": {
+     "x": 3810.18,
+     "y": 54.4,
+     "w": 350.28,
+     "h": 350.28,
+     "orient": "R0"
+    }
+   },
+   "gaps": {},
+   "macro_channel": 60.0,
+   "wwl": 6220,
+   "timing": {
+    "fails": 0,
+    "worst_slack": 7.154,
+    "timed": 14,
+    "failing": []
+   },
+   "overflow_cells": 0,
+   "overflow": [],
+   "channel_cap_bits": {
+    "H": 86.27450980392155,
+    "V": 59.782608695652165
+   },
+   "rules": [
+    {
+     "level": "WARN",
+     "rule": "u_ai_subsys: 74 um pocket between its top side and the core edge (logic area beside a band at the edge \u2014 move it to the edge strip)"
+    },
+    {
+     "level": "WARN",
+     "rule": "u_ctrl_subsys: 129 um pocket between its right side and the core edge (logic area beside a band at the edge \u2014 move it to the edge strip)"
+    }
+   ],
+   "free_logic_um2": 2070444,
+   "detours": [],
+   "grid_um": 36.7,
+   "routes": [
+    {
+     "bus": "b0",
+     "src": "IO:host_wdata",
+     "dst": "u_ctrl_subsys",
+     "bits": 32,
+     "weight": 32.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        54.4
+       ]
+      },
+      "IO:host_wdata": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b1",
+     "src": "u_ai_subsys",
+     "dst": "u_ctrl_subsys",
+     "bits": 32,
+     "weight": 130.18,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3810.2,
+      229.5
+     ],
+     "pa": [
+      3799.8,
+      229.5
+     ],
+     "pb": [
+      3810.2,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3799.8,
+        229.5
+       ]
+      },
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3810.2,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b2",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:host_rdata",
+     "bits": 32,
+     "weight": 130.18,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        54.4
+       ]
+      },
+      "IO:host_rdata": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b3",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 32,
+     "weight": 94.78,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3799.8,
+      229.5
+     ],
+     "pa": [
+      3810.2,
+      229.5
+     ],
+     "pb": [
+      3799.8,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3810.2,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3799.8,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b4",
+     "src": "IO:host_addr",
+     "dst": "u_ctrl_subsys",
+     "bits": 8,
+     "weight": 23.7,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        54.4
+       ]
+      },
+      "IO:host_addr": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b5",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 6,
+     "weight": 17.77,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3799.8,
+      229.5
+     ],
+     "pa": [
+      3810.2,
+      229.5
+     ],
+     "pb": [
+      3799.8,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3810.2,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3799.8,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b6",
+     "src": "IO:host_re",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        54.4
+       ]
+      },
+      "IO:host_re": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b7",
+     "src": "IO:host_we",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        54.4
+       ]
+      },
+      "IO:host_we": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b9",
+     "src": "IO:rst_n",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        1910.0,
+        54.4
+       ]
+      },
+      "IO:rst_n": {
+       "side": "bottom",
+       "pt": [
+        1910.0,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b10",
+     "src": "IO:rst_n",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        54.4
+       ]
+      },
+      "IO:rst_n": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b12",
+     "src": "IO:scan_enable_0",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        1910.0,
+        54.4
+       ]
+      },
+      "IO:scan_enable_0": {
+       "side": "bottom",
+       "pt": [
+        1910.0,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b13",
+     "src": "IO:scan_enable_0",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        54.4
+       ]
+      },
+      "IO:scan_enable_0": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b15",
+     "src": "IO:scan_in_0",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 20.2,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        1910.0,
+        54.4
+       ]
+      },
+      "IO:scan_in_0": {
+       "side": "bottom",
+       "pt": [
+        1910.0,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b16",
+     "src": "IO:scan_in_0",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        54.4
+       ]
+      },
+      "IO:scan_in_0": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b17",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:gcd_pwr_en",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        54.4
+       ]
+      },
+      "IO:gcd_pwr_en": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b18",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:irq",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        54.4
+       ]
+      },
+      "IO:irq": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b19",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:mac_pwr_en",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 54.4,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        54.4
+       ]
+      },
+      "IO:mac_pwr_en": {
+       "side": "bottom",
+       "pt": [
+        3985.3,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b20",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3799.8,
+      229.5
+     ],
+     "pa": [
+      3810.2,
+      229.5
+     ],
+     "pb": [
+      3799.8,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3810.2,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3799.8,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b21",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3799.8,
+      229.5
+     ],
+     "pa": [
+      3810.2,
+      229.5
+     ],
+     "pb": [
+      3799.8,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3810.2,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3799.8,
+        229.5
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b22",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 10.4,
+     "crossing": [],
+     "l_corner": [
+      3799.8,
+      229.5
+     ],
+     "pa": [
+      3810.2,
+      229.5
+     ],
+     "pb": [
+      3799.8,
+      229.5
+     ],
+     "length_um": 10.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3810.2,
+        229.5
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3799.8,
+        229.5
+       ]
+      }
+     }
+    }
+   ],
+   "timing_detail": {
+    "b0": {
+     "arr": 4.498,
+     "delay": 0.4981,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.616,
+     "slack": 13.118,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 4623.0,
+     "verdict": "ok"
+    },
+    "b1": {
+     "arr": 5.2,
+     "delay": 5.2005,
+     "n": 0,
+     "ok_slew": true,
+     "req": 12.354,
+     "slack": 7.154,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 10.4,
+     "l_max_um": 3481.3,
+     "verdict": "ok"
+    },
+    "b2": {
+     "arr": 6.668,
+     "delay": 1.4672,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 8.832,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 4308.4,
+     "verdict": "ok"
+    },
+    "b3": {
+     "arr": 5.23,
+     "delay": 0.7321,
+     "n": 0,
+     "ok_slew": true,
+     "req": 19.096,
+     "slack": 13.866,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4879.8,
+     "verdict": "ok"
+    },
+    "b4": {
+     "arr": 4.309,
+     "delay": 0.3086,
+     "n": 0,
+     "ok_slew": true,
+     "req": 13.561,
+     "slack": 9.252,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3338.8,
+     "verdict": "ok"
+    },
+    "b5": {
+     "arr": 4.804,
+     "delay": 0.4955,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.802,
+     "slack": 9.998,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 3595.7,
+     "verdict": "ok"
+    },
+    "b6": {
+     "arr": 4.281,
+     "delay": 0.2809,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.991,
+     "slack": 10.71,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3850.7,
+     "verdict": "ok"
+    },
+    "b7": {
+     "arr": 4.321,
+     "delay": 0.3213,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.985,
+     "slack": 10.664,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 18.3,
+     "l_max_um": 3830.1,
+     "verdict": "ok"
+    },
+    "b12": {
+     "arr": 4.485,
+     "delay": 0.4849,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b13": {
+     "arr": 4.249,
+     "delay": 0.249,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b15": {
+     "arr": 4.485,
+     "delay": 0.4849,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b16": {
+     "arr": 4.249,
+     "delay": 0.249,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b17": {
+     "arr": 2.868,
+     "delay": 2.8683,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 12.632,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6112.2,
+     "verdict": "ok"
+    },
+    "b18": {
+     "arr": 2.201,
+     "delay": 2.2006,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 13.299,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6415.4,
+     "verdict": "ok"
+    },
+    "b19": {
+     "arr": 2.833,
+     "delay": 2.8325,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 12.667,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "l_max_um": 6133.9,
+     "verdict": "ok"
+    },
+    "b20": {
+     "arr": 5.531,
+     "delay": 1.2221,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.704,
+     "slack": 12.173,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4347.6,
+     "verdict": "ok"
+    },
+    "b21": {
+     "arr": 4.748,
+     "delay": 0.4265,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.685,
+     "slack": 12.937,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4612.4,
+     "verdict": "ok"
+    },
+    "b22": {
+     "arr": 2.776,
+     "delay": 2.7764,
+     "n": 1,
+     "ok_slew": false,
+     "req": 14.754,
+     "slack": 11.978,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 10.4,
+     "l_max_um": 4260.6,
+     "verdict": "ok (slew limit hit: more repeaters)"
+    },
+    "b9": {
+     "arr": null,
+     "delay": null,
+     "n": null,
+     "ok_slew": true,
+     "view": null,
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b10": {
+     "arr": null,
+     "delay": null,
+     "n": null,
+     "ok_slew": true,
+     "view": null,
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    }
+   },
+   "valid": true,
+   "score": [
+    0,
+    0,
+    0,
+    0,
+    2,
+    6220
+   ],
+   "name": "D"
+  },
+  {
+   "family": "current",
+   "order": [
+    "u_ai_subsys",
+    "u_ctrl_subsys"
+   ],
+   "variant": "current",
+   "aspect": 1.0,
+   "placement": {
+    "u_ai_subsys": {
+     "x": 40.0,
+     "y": 54.4,
+     "w": 3779.58,
+     "h": 4260.9,
+     "orient": "R0"
+    },
+    "u_ctrl_subsys": {
+     "x": 3880.0,
+     "y": 544.0,
+     "w": 350.28,
+     "h": 350.28,
+     "orient": "R0"
+    }
+   },
+   "gaps": {},
+   "macro_channel": 62,
+   "wwl": 33031,
+   "timing": {
+    "fails": 0,
+    "worst_slack": 7.0,
+    "timed": 14,
+    "failing": []
+   },
+   "overflow_cells": 0,
+   "overflow": [],
+   "channel_cap_bits": {
+    "H": 86.27450980392155,
+    "V": 59.782608695652165
+   },
+   "rules": [
+    {
+     "level": "WARN",
+     "rule": "u_ai_subsys: 74 um pocket between its top side and the core edge (logic area beside a band at the edge \u2014 move it to the edge strip)"
+    },
+    {
+     "level": "WARN",
+     "rule": "u_ai_subsys / u_ctrl_subsys: 60 um apart > macro_channel 60 \u2014 a logic channel unless fp(oss,fp,macro_channel) of this candidate covers it"
+    }
+   ],
+   "free_logic_um2": 1825756,
+   "detours": [],
+   "grid_um": 36.7,
+   "routes": [
+    {
+     "bus": "b0",
+     "src": "IO:host_wdata",
+     "dst": "u_ctrl_subsys",
+     "bits": 32,
+     "weight": 32.0,
+     "length_um": 91.7,
+     "direct_um": 69.7,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        4230.3,
+        719.1
+       ]
+      },
+      "IO:host_wdata": {
+       "side": "right",
+       "pt": [
+        4300.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b1",
+     "src": "u_ai_subsys",
+     "dst": "u_ctrl_subsys",
+     "bits": 32,
+     "weight": 130.18,
+     "direct_um": 60.4,
+     "crossing": [],
+     "l_corner": [
+      3880.0,
+      719.1
+     ],
+     "pa": [
+      3819.6,
+      719.1
+     ],
+     "pb": [
+      3880.0,
+      719.1
+     ],
+     "length_um": 60.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3819.6,
+        719.1
+       ]
+      },
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3880.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b2",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:host_rdata",
+     "bits": 32,
+     "weight": 130.18,
+     "length_um": 91.7,
+     "direct_um": 69.7,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        4230.3,
+        719.1
+       ]
+      },
+      "IO:host_rdata": {
+       "side": "right",
+       "pt": [
+        4300.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b3",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 32,
+     "weight": 94.78,
+     "direct_um": 60.4,
+     "crossing": [],
+     "l_corner": [
+      3819.6,
+      719.1
+     ],
+     "pa": [
+      3880.0,
+      719.1
+     ],
+     "pb": [
+      3819.6,
+      719.1
+     ],
+     "length_um": 60.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3880.0,
+        719.1
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3819.6,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b4",
+     "src": "IO:host_addr",
+     "dst": "u_ctrl_subsys",
+     "bits": 8,
+     "weight": 23.7,
+     "length_um": 91.7,
+     "direct_um": 69.7,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        4230.3,
+        719.1
+       ]
+      },
+      "IO:host_addr": {
+       "side": "right",
+       "pt": [
+        4300.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b5",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 6,
+     "weight": 17.77,
+     "direct_um": 60.4,
+     "crossing": [],
+     "l_corner": [
+      3819.6,
+      719.1
+     ],
+     "pa": [
+      3880.0,
+      719.1
+     ],
+     "pb": [
+      3819.6,
+      719.1
+     ],
+     "length_um": 60.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3880.0,
+        719.1
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3819.6,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b6",
+     "src": "IO:host_re",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 91.7,
+     "direct_um": 69.7,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        4230.3,
+        719.1
+       ]
+      },
+      "IO:host_re": {
+       "side": "right",
+       "pt": [
+        4300.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b7",
+     "src": "IO:host_we",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 91.7,
+     "direct_um": 69.7,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        4230.3,
+        719.1
+       ]
+      },
+      "IO:host_we": {
+       "side": "right",
+       "pt": [
+        4300.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b9",
+     "src": "IO:rst_n",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 40.0,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        1929.8,
+        54.4
+       ]
+      },
+      "IO:rst_n": {
+       "side": "bottom",
+       "pt": [
+        1929.8,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b10",
+     "src": "IO:rst_n",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 91.7,
+     "direct_um": 69.7,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        4230.3,
+        719.1
+       ]
+      },
+      "IO:rst_n": {
+       "side": "right",
+       "pt": [
+        4300.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b12",
+     "src": "IO:scan_enable_0",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 40.0,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        1929.8,
+        54.4
+       ]
+      },
+      "IO:scan_enable_0": {
+       "side": "bottom",
+       "pt": [
+        1929.8,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b13",
+     "src": "IO:scan_enable_0",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 91.7,
+     "direct_um": 69.7,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        4230.3,
+        719.1
+       ]
+      },
+      "IO:scan_enable_0": {
+       "side": "right",
+       "pt": [
+        4300.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b15",
+     "src": "IO:scan_in_0",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 18.3,
+     "direct_um": 40.0,
+     "ends": {
+      "u_ai_subsys": {
+       "side": "bottom",
+       "pt": [
+        1929.8,
+        54.4
+       ]
+      },
+      "IO:scan_in_0": {
+       "side": "bottom",
+       "pt": [
+        1929.8,
+        0.0
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b16",
+     "src": "IO:scan_in_0",
+     "dst": "u_ctrl_subsys",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 91.7,
+     "direct_um": 69.7,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        4230.3,
+        719.1
+       ]
+      },
+      "IO:scan_in_0": {
+       "side": "right",
+       "pt": [
+        4300.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b17",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:gcd_pwr_en",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 91.7,
+     "direct_um": 69.7,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        4230.3,
+        719.1
+       ]
+      },
+      "IO:gcd_pwr_en": {
+       "side": "right",
+       "pt": [
+        4300.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b18",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:irq",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 91.7,
+     "direct_um": 69.7,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        4230.3,
+        719.1
+       ]
+      },
+      "IO:irq": {
+       "side": "right",
+       "pt": [
+        4300.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b19",
+     "src": "u_ctrl_subsys",
+     "dst": "IO:mac_pwr_en",
+     "bits": 1,
+     "weight": 1.0,
+     "length_um": 91.7,
+     "direct_um": 69.7,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "right",
+       "pt": [
+        4230.3,
+        719.1
+       ]
+      },
+      "IO:mac_pwr_en": {
+       "side": "right",
+       "pt": [
+        4300.0,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b20",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 60.4,
+     "crossing": [],
+     "l_corner": [
+      3819.6,
+      719.1
+     ],
+     "pa": [
+      3880.0,
+      719.1
+     ],
+     "pb": [
+      3819.6,
+      719.1
+     ],
+     "length_um": 60.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3880.0,
+        719.1
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3819.6,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b21",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 60.4,
+     "crossing": [],
+     "l_corner": [
+      3819.6,
+      719.1
+     ],
+     "pa": [
+      3880.0,
+      719.1
+     ],
+     "pb": [
+      3819.6,
+      719.1
+     ],
+     "length_um": 60.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3880.0,
+        719.1
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3819.6,
+        719.1
+       ]
+      }
+     }
+    },
+    {
+     "bus": "b22",
+     "src": "u_ctrl_subsys",
+     "dst": "u_ai_subsys",
+     "bits": 1,
+     "weight": 2.96,
+     "direct_um": 60.4,
+     "crossing": [],
+     "l_corner": [
+      3819.6,
+      719.1
+     ],
+     "pa": [
+      3880.0,
+      719.1
+     ],
+     "pb": [
+      3819.6,
+      719.1
+     ],
+     "length_um": 60.4,
+     "detour_um": 0.0,
+     "ends": {
+      "u_ctrl_subsys": {
+       "side": "left",
+       "pt": [
+        3880.0,
+        719.1
+       ]
+      },
+      "u_ai_subsys": {
+       "side": "right",
+       "pt": [
+        3819.6,
+        719.1
+       ]
+      }
+     }
+    }
+   ],
+   "timing_detail": {
+    "b0": {
+     "arr": 4.605,
+     "delay": 0.6048,
+     "n": 0,
+     "ok_slew": false,
+     "req": 17.129,
+     "slack": 12.524,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 91.7,
+     "l_max_um": 4453.9,
+     "verdict": "ok (slew limit hit: more repeaters)"
+    },
+    "b1": {
+     "arr": 5.293,
+     "delay": 5.2935,
+     "n": 0,
+     "ok_slew": true,
+     "req": 12.293,
+     "slack": 7.0,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 60.4,
+     "l_max_um": 3438.2,
+     "verdict": "ok"
+    },
+    "b2": {
+     "arr": 6.822,
+     "delay": 1.5283,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 8.678,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 91.7,
+     "l_max_um": 4250.5,
+     "verdict": "ok"
+    },
+    "b3": {
+     "arr": 5.824,
+     "delay": 1.2193,
+     "n": 2,
+     "ok_slew": true,
+     "req": 19.096,
+     "slack": 13.272,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 60.4,
+     "l_max_um": 4703.1,
+     "verdict": "ok"
+    },
+    "b4": {
+     "arr": 4.409,
+     "delay": 0.4091,
+     "n": 0,
+     "ok_slew": true,
+     "req": 13.49,
+     "slack": 9.081,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 91.7,
+     "l_max_um": 3297.7,
+     "verdict": "ok"
+    },
+    "b5": {
+     "arr": 4.975,
+     "delay": 0.5662,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.802,
+     "slack": 9.827,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 60.4,
+     "l_max_um": 3545.8,
+     "verdict": "ok"
+    },
+    "b6": {
+     "arr": 4.341,
+     "delay": 0.3411,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.92,
+     "slack": 10.579,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 91.7,
+     "l_max_um": 3814.1,
+     "verdict": "ok"
+    },
+    "b7": {
+     "arr": 4.426,
+     "delay": 0.426,
+     "n": 0,
+     "ok_slew": true,
+     "req": 14.913,
+     "slack": 10.487,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 91.7,
+     "l_max_um": 3772.9,
+     "verdict": "ok"
+    },
+    "b12": {
+     "arr": 4.485,
+     "delay": 0.4849,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b13": {
+     "arr": 4.306,
+     "delay": 0.3062,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 91.7,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b15": {
+     "arr": 4.485,
+     "delay": 0.4849,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b16": {
+     "arr": 4.306,
+     "delay": 0.3062,
+     "n": 0,
+     "ok_slew": true,
+     "view": "func_ss_1p60v_rc_max_100c",
+     "length_um": 91.7,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b17": {
+     "arr": 3.052,
+     "delay": 3.0516,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 12.448,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 91.7,
+     "l_max_um": 4420.1,
+     "verdict": "ok"
+    },
+    "b18": {
+     "arr": 2.376,
+     "delay": 2.376,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 13.124,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 91.7,
+     "l_max_um": 4645.9,
+     "verdict": "ok"
+    },
+    "b19": {
+     "arr": 3.013,
+     "delay": 3.0125,
+     "n": 0,
+     "ok_slew": true,
+     "req": 15.5,
+     "slack": 12.487,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 91.7,
+     "l_max_um": 4437.5,
+     "verdict": "ok"
+    },
+    "b20": {
+     "arr": 5.703,
+     "delay": 1.2939,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.704,
+     "slack": 12.001,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 60.4,
+     "l_max_um": 4287.8,
+     "verdict": "ok"
+    },
+    "b21": {
+     "arr": 4.924,
+     "delay": 0.4983,
+     "n": 0,
+     "ok_slew": true,
+     "req": 17.685,
+     "slack": 12.761,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 60.4,
+     "l_max_um": 4550.9,
+     "verdict": "ok"
+    },
+    "b22": {
+     "arr": 2.918,
+     "delay": 2.9178,
+     "n": 1,
+     "ok_slew": false,
+     "req": 14.754,
+     "slack": 11.836,
+     "view": "func_ss_1p60v_rc_max_m40c",
+     "length_um": 60.4,
+     "l_max_um": 4214.1,
+     "verdict": "ok (slew limit hit: more repeaters)"
+    },
+    "b9": {
+     "arr": null,
+     "delay": null,
+     "n": null,
+     "ok_slew": true,
+     "view": null,
+     "length_um": 18.3,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    },
+    "b10": {
+     "arr": null,
+     "delay": null,
+     "n": null,
+     "ok_slew": true,
+     "view": null,
+     "length_um": 91.7,
+     "verdict": "untimed",
+     "why": "no launch / capture data (false path, SDC exception, or no timing model)"
+    }
+   },
+   "valid": true,
+   "score": [
+    0,
+    0,
+    0,
+    0,
+    2,
+    33031
+   ],
+   "name": "current",
+   "note": "inline coordinates in fp(oss,macro,placement) (should be a place_macro file) \u2014 evaluated for comparison, never recommended over a better candidate"
+  }
+ ],
+ "recommended": "A"
+}

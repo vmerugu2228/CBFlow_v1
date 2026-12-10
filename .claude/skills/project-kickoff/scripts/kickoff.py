@@ -41,8 +41,8 @@ ASK = 'ASK'
 
 
 def die(msg):
-    print(f'ERROR: {msg}', file=sys.stderr)
-    sys.exit(1)
+    """Library errors raise ValueError; main() prints `ERROR: <msg>` and exits 1."""
+    raise ValueError(msg)
 
 
 def tcl(script):
@@ -141,7 +141,12 @@ def _newest_release():
     return max(vs, key=lambda v: [int(x) if x.isdigit() else x for x in re.split(r'[.\-]', v[1:])]) if vs else ASK
 
 
-def cmd_template(a):
+def template_spec(like, name=None):
+    """The spec dict: ASK fields for the user, the rest from the reference project."""
+    class _A:
+        pass
+    a = _A()
+    a.like, a.name = like, name
     r = read_reference(a.like)
     rp = r['p']
     entry = registry().get('projects', {}).get(a.like, {})
@@ -193,6 +198,11 @@ def cmd_template(a):
             'paths': 'workarea / release / race_db outside the CBflow tree; release_disks optional',
         },
     }
+    return spec
+
+
+def cmd_template(a):
+    spec = template_spec(a.like, a.name)
     with open(a.out, 'w') as fh:
         json.dump(spec, fh, indent=2)
     print(f'spec template: {a.out}  (from {a.like}; ASK fields need the user; _assumed came from {a.like})')
@@ -624,8 +634,12 @@ def gen_workarea(spec, ref, ref_paths):
     return out, notes
 
 
-def cmd_generate(a):
-    spec = json.load(open(a.spec))
+def generate_stage(spec, spec_path, stage_dir):
+    """Render the whole project into stage_dir (must be empty / absent): {'files', 'notes', 'warnings'}."""
+    class _A:
+        pass
+    a = _A()
+    a.spec, a.stage = spec_path, stage_dir
     missing, errs, warns = check_spec(spec)
     if missing or errs:
         die(f'spec not ready ({len(missing)} to ask, {len(errs)} invalid) — run check')
@@ -659,25 +673,43 @@ def cmd_generate(a):
              'notes': notes, 'warnings': warns, 'spec': os.path.abspath(a.spec)}
     with open(os.path.join(a.stage, 'STAGE.json'), 'w') as fh:
         json.dump(stage, fh, indent=2)
-    print(f'Staged {len(files)} file(s) in {a.stage}:')
-    for rel in sorted(files):
+    return {'files': sorted(files), 'notes': notes, 'warnings': warns}
+
+
+def cmd_generate(a):
+    g = generate_stage(json.load(open(a.spec)), a.spec, a.stage)
+    print(f'Staged {len(g["files"])} file(s) in {a.stage}:')
+    for rel in g['files']:
         print(f'  {rel}')
-    for n in notes + warns:
+    for n in g['notes'] + g['warnings']:
         print(f'NOTE  {n}')
     return 0
 
 
 # ── apply ───────────────────────────────────────────────────────────────────
-def cmd_apply(a):
-    st = json.load(open(os.path.join(a.stage, 'STAGE.json')))
-    files = [os.path.relpath(os.path.join(dp, f), a.stage) for dp, _, fs in os.walk(a.stage) for f in fs
+def apply_plan(stage_dir):
+    """What apply would do (nothing written): STAGE.json, {staged rel: repo / workarea target}, clashes."""
+    st = json.load(open(os.path.join(stage_dir, 'STAGE.json')))
+    files = [os.path.relpath(os.path.join(dp, f), stage_dir) for dp, _, fs in os.walk(stage_dir) for f in fs
              if f not in ('STAGE.json', 'APPLIED.json')]
     targets = {rel: os.path.join(st['workarea'], rel.split('/', 1)[1]) if rel.startswith('@WORKAREA@/')
                else os.path.join(ROOT, rel) for rel in files}
     clash = [t for t in targets.values() if os.path.exists(t)]
+    registered = st['project'] in registry().get('projects', {})
+    return st, targets, clash, registered
+
+
+def apply_stage(stage_dir, emit=print):
+    """Copy the staged project into the repo / workarea (new files only), register it, make the view
+    definition and the project library tag; record everything in <stage>/APPLIED.json. Returns `made`."""
+    class _A:
+        pass
+    a = _A()
+    a.stage = stage_dir
+    st, targets, clash, registered = apply_plan(a.stage)
     if clash:
         die('would overwrite: ' + ', '.join(clash))
-    if st['project'] in registry().get('projects', {}):
+    if registered:
         die(f'project {st["project"]} already in master_projects.json')
     made = []
     for d in st['mkdirs']:
@@ -700,8 +732,8 @@ def cmd_apply(a):
     vd = os.path.join(ROOT, 'global', 'config', 'project', st['project'], 'v1.0.0', 'mmmc_view_definition.tcl')
     r = subprocess.run([CB, 'flow', 'mmmc-manager', 'generate-view-def', '--style', 'flow', '--tech', st['technology'],
                         '--project', st['project'], '--output', vd], capture_output=True, text=True)
-    print(('view definition: ' + vd) if r.returncode == 0 and os.path.exists(vd)
-          else f'WARN  generate-view-def failed: {(r.stdout + r.stderr).strip()[-300:]}')
+    emit(('view definition: ' + vd) if r.returncode == 0 and os.path.exists(vd)
+         else f'WARN  generate-view-def failed: {(r.stdout + r.stderr).strip()[-300:]}')
     if os.path.exists(vd):
         made.append(vd)
     # project library tag
@@ -710,13 +742,18 @@ def cmd_apply(a):
         r = subprocess.run([CB, 'flow', 'library-manager', 'project-tag', 'create', '--tech', st['technology'],
                             '--project', st['project'], '--tag', lib['project_tag'], '--base', lib['base_tag']],
                            capture_output=True, text=True)
-        print(f'project tag {lib["project_tag"]}: ' + ('created' if r.returncode == 0 else
-                                                       f'FAILED {(r.stdout + r.stderr).strip()[-300:]}'))
+        emit(f'project tag {lib["project_tag"]}: ' + ('created' if r.returncode == 0 else
+                                                      f'FAILED {(r.stdout + r.stderr).strip()[-300:]}'))
         if r.returncode == 0:
             made.append(os.path.join(st['lib_tag_root'], st['technology'], 'projects', st['project'],
                                      lib['project_tag']))
     with open(os.path.join(a.stage, 'APPLIED.json'), 'w') as fh:
         json.dump({'at': datetime.datetime.now().isoformat(timespec='seconds'), 'made': made}, fh, indent=2)
+    return made
+
+
+def cmd_apply(a):
+    made = apply_stage(a.stage)
     print(f'Applied: {len(made)} item(s) (list in {a.stage}/APPLIED.json)')
     return 0
 
@@ -727,14 +764,15 @@ def run(cmd, cwd=None, timeout=900):
     return r.returncode, r.stdout + r.stderr
 
 
-def cmd_validate(a):
-    p = a.project
+def validate_static(p, emit=print):
+    """Read-only checks: configs source, project info, mmmc-manager validate, library-manager check.
+    [(name, ok, detail)]"""
     f = proj_files(p)
     results = []
 
     def res(name, ok, detail=''):
         results.append((name, ok, detail))
-        print(f'[{"PASS" if ok else "FAIL"}] {name}' + (f' — {detail}' if detail else ''))
+        emit(f'[{"PASS" if ok else "FAIL"}] {name}' + (f' — {detail}' if detail else ''))
     srcs = ' '.join('{%s}' % f[k] for k in ['global', *DISCS, 'mmmc', 'node_scen'] if os.path.exists(f[k]))
     r = subprocess.run(['tclsh'], input=f'foreach f {{{srcs}}} {{ source $f }}\n'
                        'puts "$project(name) [llength [dict keys $project(design_hierarchy)]] blocks '
@@ -748,11 +786,32 @@ def cmd_validate(a):
     res('mmmc-manager validate', rc == 0, re.findall(r'(PASSED.*|FAILED.*)', o)[-1:] and re.findall(r'(PASSED.*|FAILED.*)', o)[-1] or o.strip()[-200:])
     rc, o = run([CB, 'flow', 'library-manager', 'check', '--tech', tech, '--project', p, '--lib_tag', ltag])
     res(f'library-manager check --lib_tag {ltag}', rc == 0, (re.findall(r'Overall: (.*)', o) or [o.strip()[-200:]])[-1])
-    # smoke: SYNTH of a leaf block in test mode
+    return results
+
+
+def smoke_plan(p, smoke_block=None):
+    """(workarea, block, user configs) the smoke SYNTH would use."""
+    f = proj_files(p)
     wa = tcl(f'source {{{f["PD"]}}}\nputs $project(workarea_path)').strip()
     hier = read_hierarchy(p)
-    blk = a.smoke_block or next((b for b, d in hier.items() if not d['children']), None)
+    blk = smoke_block or next((b for b, d in hier.items() if not d["children"]), None)
     ucs = sorted(glob.glob(os.path.join(wa, blk or '_', 'uc_SYNTH*.tcl')))
+    return wa, blk, ucs
+
+
+def validate_smoke(p, smoke_block=None, keep_smoke=False, emit=print):
+    """Test-mode SYNTH workspace + run all on a leaf block (creates a run; removed unless keep_smoke).
+    [(name, ok, detail)]"""
+    class _A:
+        pass
+    a = _A()
+    a.smoke_block, a.keep_smoke = smoke_block, keep_smoke
+    results = []
+
+    def res(name, ok, detail=''):
+        results.append((name, ok, detail))
+        emit(f'[{"PASS" if ok else "FAIL"}] {name}' + (f' — {detail}' if detail else ''))
+    wa, blk, ucs = smoke_plan(p, a.smoke_block)
     if not ucs:
         res('smoke SYNTH (test mode)', False, f'no workarea/{blk}/uc_SYNTH*.tcl')
     else:
@@ -777,6 +836,11 @@ def cmd_validate(a):
                 run([CB, 'run', 'db-manage', '--delete', os.path.basename(new[0])], cwd=os.path.join(wa, blk))
                 shutil.rmtree(new[0], ignore_errors=True)
         os.remove(smoke_uc)
+    return results
+
+
+def cmd_validate(a):
+    results = validate_static(a.project) + validate_smoke(a.project, a.smoke_block, a.keep_smoke)
     bad = [r for r in results if not r[1]]
     print(f'\n{len(results) - len(bad)}/{len(results)} passed')
     return 1 if bad else 0
@@ -801,8 +865,12 @@ def main():
     p.add_argument('--smoke-block')
     p.add_argument('--keep-smoke', action='store_true')
     a = ap.parse_args()
-    return {'template': cmd_template, 'check': cmd_check, 'generate': cmd_generate, 'apply': cmd_apply,
-            'validate': cmd_validate}[a.cmd](a)
+    try:
+        return {'template': cmd_template, 'check': cmd_check, 'generate': cmd_generate, 'apply': cmd_apply,
+                'validate': cmd_validate}[a.cmd](a)
+    except ValueError as e:
+        print(f'ERROR: {e}', file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':

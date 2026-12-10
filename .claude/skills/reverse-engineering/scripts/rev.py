@@ -68,6 +68,10 @@ def save_json(path, obj):
         json.dump(obj, fh, indent=1)
 
 
+RUNNER = None          # MCP server: runs the (python-only) command lines on the host instead
+EXTERNAL_GATES = None  # MCP server: {gate: (status, detail)} for the gates proven by CBflow runs
+
+
 def oss(ctx, cmd, timeout=3600):
     """Run a bash command line in the tool container; (rc, output)."""
     # run rule (user, 2026-12-06): EDA tool runs are CBflow runs in the workarea, never launched
@@ -76,6 +80,8 @@ def oss(ctx, cmd, timeout=3600):
                  re.sub(r'\S*/', '', cmd)):
         die('EDA tool runs are CBflow runs only (run rule): use the RTL_SPEC / RTL_LINT / TB_SETUP runs '
             'of the workarea (reverse-engineering SKILL.md)')
+    if RUNNER:
+        return RUNNER(ctx, cmd, timeout)
     env = dict(os.environ)
     mounts = sorted({ROOT} | set(ctx['mounts']))
     env['CBFLOW_OSS_MOUNTS'] = ':'.join(mounts)
@@ -695,6 +701,29 @@ def run_spec_check(ctx):
 def cmd_regtb(a):
     ctx = load(a.work)
     w = ctx['work']
+    r = write_regtb(ctx)
+    if r is None:
+        return 0
+    tb, regs = r
+    srcs = ' '.join(ctx['mem_verilog'] + ctx['sources'])
+    inc = ' '.join(f'-I{d}' for d in ctx['incdirs'])
+    rc, out = oss(ctx, f'cd {w} && rm -rf regtb_obj && verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style '
+                       f'--top-module rev_regtb -Mdir regtb_obj {inc} {srcs} {tb} > regtb_build.log 2>&1 && '
+                       f'./regtb_obj/Vrev_regtb > regtb_sim.log 2>&1; echo rc=$?')
+    log = open(f'{w}/regtb_sim.log').read() if os.path.isfile(f'{w}/regtb_sim.log') else ''
+    m = re.search(r'REGTB checks=(\d+) errors=(\d+)', log)
+    res = {'registers': len(regs), 'checks': int(m.group(1)) if m else 0, 'errors': int(m.group(2)) if m else -1,
+           'fails': [l for l in log.splitlines() if l.startswith('REGFAIL')][:20],
+           'build_log': f'{w}/regtb_build.log', 'sim_log': f'{w}/regtb_sim.log'}
+    save_json(f'{w}/regtb.json', res)
+    print(f'regtb: {res["registers"]} register(s), {res["checks"]} check(s), {res["errors"]} error(s)'
+          + ('' if m else f' — testbench did not run, see {w}/regtb_build.log'))
+    return 0 if m and res['errors'] == 0 else 1
+
+
+def write_regtb(ctx):
+    """<work>/rev_regtb.sv from the spec + RDL -> (tb, regs), None without an APB4 register interface"""
+    w = ctx['work']
     rc, rep = run_spec_check(ctx)
     if rc:
         die(f'spec check fails — fix it first:\n{rep[-600:]}')
@@ -702,7 +731,7 @@ def cmd_regtb(a):
     rif = [i for i in spec.get('interfaces', []) if i.get('protocol') == 'apb4' and i.get('registers')]
     if not rif:
         print('regtb: no APB4 register interface with registers in the spec — nothing to read back')
-        return 0
+        return None
     rif = rif[0]
     rdl = spec.get('_registers_rdl') or rif['registers']
     open(f'{w}/rdl_dump.py', 'w').write(RDL_DUMP)
@@ -773,20 +802,7 @@ def cmd_regtb(a):
     L.append('endmodule')
     tb = f'{w}/rev_regtb.sv'
     open(tb, 'w').write('\n'.join(L) + '\n')
-    srcs = ' '.join(ctx['mem_verilog'] + ctx['sources'])
-    inc = ' '.join(f'-I{d}' for d in ctx['incdirs'])
-    rc, out = oss(ctx, f'cd {w} && rm -rf regtb_obj && verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style '
-                       f'--top-module rev_regtb -Mdir regtb_obj {inc} {srcs} {tb} > regtb_build.log 2>&1 && '
-                       f'./regtb_obj/Vrev_regtb > regtb_sim.log 2>&1; echo rc=$?')
-    log = open(f'{w}/regtb_sim.log').read() if os.path.isfile(f'{w}/regtb_sim.log') else ''
-    m = re.search(r'REGTB checks=(\d+) errors=(\d+)', log)
-    res = {'registers': len(regs), 'checks': int(m.group(1)) if m else 0, 'errors': int(m.group(2)) if m else -1,
-           'fails': [l for l in log.splitlines() if l.startswith('REGFAIL')][:20],
-           'build_log': f'{w}/regtb_build.log', 'sim_log': f'{w}/regtb_sim.log'}
-    save_json(f'{w}/regtb.json', res)
-    print(f'regtb: {res["registers"]} register(s), {res["checks"]} check(s), {res["errors"]} error(s)'
-          + ('' if m else f' — testbench did not run, see {w}/regtb_build.log'))
-    return 0 if m and res['errors'] == 0 else 1
+    return tb, regs
 
 
 # ── verify ──────────────────────────────────────────────────────────────────
@@ -847,7 +863,10 @@ def cmd_verify(a):
     else:
         gate('upf', True, 'no UPF / power section', 'SKIP')
     rif = [i for i in spec.get('interfaces', []) if i.get('protocol') == 'apb4' and i.get('registers')]
-    if rif:
+    if rif and EXTERNAL_GATES is not None:      # proven by CBflow runs (MCP server)
+        for g in ('register_readback', 'regs_regen'):
+            gate(g, None, EXTERNAL_GATES[g][1], EXTERNAL_GATES[g][0])
+    elif rif:
         rr = cmd_regtb(argparse.Namespace(work=a.work))
         res = json.load(open(f'{w}/regtb.json'))
         gate('register_readback', rr == 0, f'{res["checks"]} check(s) on the original RTL, {res["errors"]} error(s)'
@@ -856,7 +875,7 @@ def cmd_verify(a):
         gate('register_readback', True, 'no APB4 register interface in the spec', 'SKIP')
     # the register block regenerated from the recovered RDL must fit the core
     # RTL's hwif use (every hwif_in / hwif_out field it reads or drives)
-    if rif:
+    if rif and EXTERNAL_GATES is None:
         rdl = rif[0]['registers']
         shutil.rmtree(f'{w}/regen', ignore_errors=True)
         rc, out = oss(ctx, f'PYTHONPATH=$CBFLOW_OSS_PYTHON python3 {SPEC_TOOL} regs --rdl {rdl} --out {w}/regen')

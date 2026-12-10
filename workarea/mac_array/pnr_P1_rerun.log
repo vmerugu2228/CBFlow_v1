@@ -1,0 +1,80 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P1         ║
+  ║  Design:   mac_array            Flow:   PNR        ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO] 
+[INFO]   Retrace from place1
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+[INFO]   Stages to invalidate (8):
+[INFO]     [CLEAR] place1
+[INFO]     [CLEAR] cts1
+[INFO]     [CLEAR] cts_opt1
+[INFO]     [CLEAR] route1
+[INFO]     [CLEAR] pro1
+[INFO]     [CLEAR] signoff1
+[INFO]     [CLEAR] export_data1
+[INFO]     [CLEAR] release_data1
+[INFO] 
+RACE DB session limit reached (19/10)! Run 'cbflow manage delete-db' to free sessions.
+  [[32m#####[0m-----------------------------------]  12%  Invalidating place1...  [[32m##########[0m------------------------------]  25%  Invalidating cts1...  [[32m###############[0m-------------------------]  37%  Invalidating cts_opt1...  [[32m####################[0m--------------------]  50%  Invalidating route1...  [[32m#########################[0m---------------]  62%  Invalidating pro1...  [[32m##############################[0m----------]  75%  Invalidating signoff1...  [[32m###################################[0m-----]  87%  Invalidating export_data1...  [[32m########################################[0m] 100%  Invalidating release_data1...  [[32m########################################[0m] 100%  Complete.                              
+[INFO] 
+[INFO]   Retrace Summary
+[INFO]   ─────────────────────────────────
+[INFO]   Stages cleared:  8
+[INFO]   Jobs invalidated: 40
+[INFO]   From stage:      place1
+[INFO]   Status:          Ready to rerun
+[INFO] 
+[INFO]   To rerun: cbflow run all
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  Project:  opensky              Phase:  P1         ║
+  ║  Design:   mac_array            Flow:   PNR        ║
+  ║  Tech:     skywater_130nm                            ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Dashboard: run registered (PNR)
+[INFO] 
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO]   Running Complete PNR Flow
+[INFO]   ═══════════════════════════════════════════════════════════
+[INFO] 
+RACE DB session limit reached (19/10)! Run 'cbflow manage delete-db' to free sessions.
+[INFO] RACE: 49 jobs, 13 stages
+
+SIGTERM received — killing running jobs and stopping...
+  [place1/run] FAILED (exit=-15)
+  Log: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P1_run_PNR_mac_array_p1_b1/work/PNR/place1/run/place1_run.log
+  Process exited with code -15 (no ERROR lines found)
+  
+  Log tail:
+  INFO: place run...
+  INFO: Wrapper: /Users/vmerugu/projects/CBflow_clone/workarea/mac_array/P1_run_PNR_mac_array_p1_b1/work/PNR/place1/run/launch_place.csh
+FAILED: place1_run (exit=-15)
+
+Interrupted. Completed 10/49 jobs.
+[INFO] Run completed: target=all result=FAIL

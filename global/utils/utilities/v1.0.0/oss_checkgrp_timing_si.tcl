@@ -85,12 +85,18 @@ proc oss_tsichk_nvp_hist {} {
 # slack per configured path group (<flow>(oss,path_groups)), all corners;
 # worst group first (the checks read the first line).
 proc oss_tsichk_groups {} {
-    set _groups [oss_get [oss_flow_arr] oss,path_groups]
+    # the groups defined in this design (one with nothing in it is left out)
+    set _groups [oss_define_path_groups]
     foreach {_mm _tag} {max "WNS" min "Hold WNS"} {
         set _rows {}
-        foreach {_g _ft} $_groups {
-            lassign $_ft _from _to
-            set _w [oss_tsichk_wns [$_from] [$_to] $_mm]
+        foreach _g $_groups {
+            set _w ""
+            if {[catch {find_timing_paths -path_group $_g -path_delay $_mm -group_path_count 1 \
+                            -endpoint_path_count 1 -sort_by_slack} _pes]} continue
+            foreach _pe $_pes {
+                set _s [get_property $_pe slack]
+                if {[oss_tsichk_ok $_s] && ($_w eq "" || $_s < $_w)} { set _w $_s }
+            }
             if {$_w ne ""} { lappend _rows [list $_g $_w] }
         }
         foreach _r [lsort -real -index 1 $_rows] {

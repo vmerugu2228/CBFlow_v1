@@ -1,0 +1,7 @@
+[13:00:47] gcd LEC: start (P2, input BTO)
+[13:00:47] gcd STA: start (P2, input BTO)
+[13:01:18] gcd LEC: run done, verdict PASS -> release gcd/LEC/BTO
+gcd P2_run_LEC_gcd_p2_b1: [ERROR]   Not published: gcd / P2 has no BTO entry to attach LEC to — publish the BTO release first.
+[13:01:26] gcd STA: run done, verdict PASS -> release gcd/STA/BTO
+gcd P2_run_STA_gcd_p2_b1: [ERROR]   Not published: gcd / P2 has no BTO entry to attach STA to — publish the BTO release first.
+[13:01:27] gcd signoff done

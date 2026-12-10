@@ -1,0 +1,5 @@
+RTL vs spec ports — gcd
+  Spec ports : 19
+  RTL ports  : 19
+  Spec memories : 2
+  Mismatches : 0

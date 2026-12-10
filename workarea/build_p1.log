@@ -1,0 +1,10 @@
+[21:40:26] start: P1 DL3 blocks (p1_b1, from FP)
+[21:40:26] mac_array FP: start
+[21:41:41] mac_array FP: PASS
+mac_array P1_run_FP_mac_array_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/75
+[21:41:53] mac_array PNR: start
+[23:43:26] mac_array PNR: PASS
+mac_array P1_run_PNR_mac_array_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/77
+[23:43:44] P1 DL3 done
+[08:33:00] mac_array PV: start (alone)
+[08:59:31] ai_subsys die {0 0 3759.38 4260.90} (mac_array 3739.135 x 3739.135; OSS1 --pv-pending)

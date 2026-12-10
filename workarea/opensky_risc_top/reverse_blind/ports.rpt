@@ -1,0 +1,5 @@
+RTL vs spec ports — opensky_risc_top
+  Spec ports : 38
+  RTL ports  : 38
+  Spec memories : 16
+  Mismatches : 0

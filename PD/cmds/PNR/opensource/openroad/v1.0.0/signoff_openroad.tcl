@@ -25,7 +25,7 @@ set blocks      [hier_children $design_name]
 if {![namespace exists ::flow]} { namespace eval ::flow { variable exec_mode "auto"; variable start_time [clock seconds]; variable flow_errors {} } }
 set ::flow::exec_mode "auto"
 
-# Load: timing views + previous stage's database (SDC: read_constraints), propagated clocks,
+# Load: timing views + previous stage's database (SDC + propagated clocks: read_constraints),
 # the pro node's SPEF per view
 flow_proc load_design {
     global blocks
@@ -58,7 +58,6 @@ flow_proc load_design {
     }
     set_wire_rc -signal -layer [oss_ms wire_rc_signal_layer]
     set_wire_rc -clock  -layer [oss_ms wire_rc_clock_layer]
-    set_propagated_clock [all_clocks]
     foreach _v [oss_node_views $::NODE_NAME] {
         read_spef -corner $_v [oss_node_output [oss_upstream_node] final_[oss_view_attr $_v rc_corner].spef]
     }
@@ -77,11 +76,15 @@ flow_proc read_constraints {
     set_timing_derate -early $::mmmc_config(timing_derate_early)
     set_timing_derate -late  $::mmmc_config(timing_derate_late)
     handle_info "OCV derate early $::mmmc_config(timing_derate_early) late $::mmmc_config(timing_derate_late)"
-    # Path groups pnr(oss,path_groups): R2R / I2R / R2O / I2O (NAME {from to},
-    # from / to: all_registers | all_inputs | all_outputs)
+    # Propagated clocks (the clock tree exists): after read_sdc — its create_clock
+    # re-creates the clocks as ideal, so setting them in load_design was undone
+    set_propagated_clock [all_clocks]
+    # Path groups pnr(oss,path_groups): R2R I2R R2O I2O CG MEM_IN MEM_OUT
+    # (NAME {from to}; regs / inputs / outputs / mems / icgs / any — every
+    # timed path in one group); a group with nothing in the design is skipped
     foreach {_g _ft} [oss_get pnr oss,path_groups] {
-        lassign $_ft _from _to
-        group_path -name $_g -from [$_from] -to [$_to]
+        set _a [oss_path_group_args {*}$_ft]
+        if {[llength $_a]} { group_path -name $_g {*}$_a } else { handle_info "path group $_g: [join $_ft { -> }] has nothing in this design" }
     }
     # Design-rule limits: pnr(oss,drv,max_fanout) from overrides, when set,
     # becomes a design max-fanout constraint (unset = SDC / library limits only)

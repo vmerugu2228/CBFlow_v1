@@ -1,0 +1,20 @@
+
+  ╔═════════════════════════════════════════════════════╗
+  ║  ██████╗██████╗ ███████╗██╗      ██████╗ ██╗    ██╗║
+  ║ ██╔════╝██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║║
+  ║ ██║     ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║║
+  ║ ██║     ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║║
+  ║ ╚██████╗██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝║
+  ║  ╚═════╝╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝║
+  ║  Physical Design Flow Management System  v2.0.0    ║
+  ╠═════════════════════════════════════════════════════╣
+  ║  SmartSoC CAD                                       ║
+  ║  Author: Varun Reddy Merugu <varun@smartsocs.com>   ║
+  ╚═════════════════════════════════════════════════════╝
+[INFO]   Handshake: release_tag → PRO_EXIT
+[ERROR] 
+[ERROR]   Mandatory input validation failed:
+[ERROR]     - Release directory not found: /Users/vmerugu/projects/CBflow_clone/test_releases/P2/gcd/SYNTH/PRO_EXIT
+[ERROR]     -   Run 'cbflow run release --tag PRO_EXIT' from workspace first
+[ERROR] 
+[ERROR]   Edit /Users/vmerugu/projects/CBflow_clone/workarea/gcd/uc_PV_signoff_P2_PRO_EXIT.tcl and set the required values before creating a run.

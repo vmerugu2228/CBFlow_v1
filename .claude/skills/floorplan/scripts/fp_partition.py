@@ -55,6 +55,21 @@ def main():
     ap.add_argument('-o', '--output')
     a = ap.parse_args()
     d = json.load(open(a.inputs))
+    doc = partition(d, a.rtl)
+    kids, rtl, cands = doc['children'], doc['rtl_modules'], doc['rtl_hardening_candidates']
+    print(f"fp_partition: {d['block']} ({d['hier'].get('level', '')}): {len(kids)} hard child(ren), "
+          f"{len(rtl)} RTL modules, {len(cands)} hardening candidate(s)", file=sys.stderr)
+    for k in kids:
+        print(f"  {k['master']:<34} {k['share_pct']:>5}%  {'; '.join(k['advice'])}", file=sys.stderr)
+    s = json.dumps(doc, indent=1)
+    if a.output:
+        open(a.output, 'w').write(s + '\n')
+    else:
+        print(s)
+
+
+def partition(d, rtl_list=None):
+    """Partitioning advice of an inputs document (+ the RTL filelist's modules)."""
     std = d['synth'].get('std_area_um2', 0.0)
     kids = []
     tot_macro = sum(m['size'][0] * m['size'][1] * len(m['instances']) for m in d['macros'] if m.get('size'))
@@ -75,20 +90,12 @@ def main():
             adv.append('dominates the block: floorplan around it (corner / edge, pins toward the logic)')
         kids.append({'master': m['master'], 'kind': m['kind'], 'instances': m['instances'], 'size_um': m['size'],
                      'area_um2': round(area, 1), 'share_pct': round(share, 1), 'pins': m.get('pins', 0), 'advice': adv})
-    rtl = rtl_modules(a.rtl) if a.rtl and os.path.isfile(a.rtl) else []
+    rtl = rtl_modules(rtl_list) if rtl_list and os.path.isfile(rtl_list) else []
     cands = [r for r in rtl if r['instances'] > 1 or r['sequential_blocks'] >= 8]
     doc = {'block': d['block'], 'hier': d['hier'], 'std_area_um2': std, 'children': kids, 'rtl_modules': rtl,
            'rtl_hardening_candidates': cands,
            'note': 'advisory — project(design_hierarchy) and the block structure are the user\'s decision'}
-    print(f"fp_partition: {d['block']} ({d['hier'].get('level', '')}): {len(kids)} hard child(ren), "
-          f"{len(rtl)} RTL modules, {len(cands)} hardening candidate(s)", file=sys.stderr)
-    for k in kids:
-        print(f"  {k['master']:<34} {k['share_pct']:>5}%  {'; '.join(k['advice'])}", file=sys.stderr)
-    s = json.dumps(doc, indent=1)
-    if a.output:
-        open(a.output, 'w').write(s + '\n')
-    else:
-        print(s)
+    return doc
 
 
 if __name__ == '__main__':

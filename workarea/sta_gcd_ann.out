@@ -1,0 +1,4 @@
+[10:03:15] gcd STA: start (P1, input PRO_EXIT)
+[10:03:52] gcd STA: run done, verdict PASS -> release gcd/STA/PRO_EXIT
+gcd P1_run_STA_gcd_p1_b1: [INFO]   Published: http://127.0.0.1:25890/published/87
+[10:03:53] gcd signoff done

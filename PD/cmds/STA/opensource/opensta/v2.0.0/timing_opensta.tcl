@@ -141,6 +141,13 @@ flow_proc ideal_buffering {
 # scenario QoR (read by merge_reports)
 flow_proc report {
     file mkdir $::SCEN_REPORTS
+    # Path groups sta(oss,path_groups) (R2R I2R R2O I2O CG MEM_IN MEM_OUT; regs /
+    # inputs / outputs / mems / icgs / any) before any report: the full setup /
+    # hold reports then list the worst paths of every group under its name
+    foreach {_g _ft} [oss_get sta oss,path_groups] {
+        set _a [oss_path_group_args {*}$_ft]
+        if {[llength $_a]} { group_path -name $_g {*}$_a } else { handle_info "path group $_g: [join $_ft { -> }] has nothing in this design" }
+    }
     set _n [oss_get sta oss,report,group_path_count]
     report_checks -path_delay max -group_path_count $_n -format full_clock_expanded > "$::SCEN_REPORTS/setup.rpt"
     report_checks -path_delay min -group_path_count $_n -format full_clock_expanded > "$::SCEN_REPORTS/hold.rpt"

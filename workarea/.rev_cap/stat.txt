@@ -1,0 +1,96 @@
+
+6. Printing statistics.
+
+=== gcd_regs$gcd.u_regs ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      352 wires
+     2005 wire bits
+       41 public wires
+      531 public wire bits
+       14 ports
+      200 port bits
+      218 cells
+       35   $and
+       34   $buf
+       13   $dff
+       15   $eq
+        9   $logic_and
+       10   $logic_not
+        1   $logic_or
+       83   $mux
+        9   $not
+        8   $or
+        1   $reduce_or
+
+=== gcd ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      355 wires
+     1981 wire bits
+       45 public wires
+      462 public wire bits
+       19 ports
+      137 port bits
+      223 cells
+        4   $add
+        1   $and
+       24   $buf
+       11   $dff
+       28   $eq
+       10   $logic_and
+       25   $logic_not
+        3   $logic_or
+        1   $lt
+      100   $mux
+        1   $ne
+        3   $not
+        6   $pmux
+        2   $reduce_bool
+        2   $sub
+        2   sky130_sram_1kbyte_1rw1r_32x256_8
+        1 submodules
+        1   gcd_regs$gcd.u_regs
+
+=== design hierarchy ===
+
+        +----------Count including submodules.
+        | 
+      441 gcd
+      218 gcd_regs$gcd.u_regs
+
+        +----------Count including submodules.
+        | 
+      707 wires
+     3986 wire bits
+       86 public wires
+      993 public wire bits
+       33 ports
+      337 port bits
+        - memories
+        - memory bits
+        - processes
+      441 cells
+        4   $add
+       36   $and
+       58   $buf
+       24   $dff
+       43   $eq
+       19   $logic_and
+       35   $logic_not
+        4   $logic_or
+        1   $lt
+      183   $mux
+        1   $ne
+       12   $not
+        8   $or
+        6   $pmux
+        2   $reduce_bool
+        1   $reduce_or
+        2   $sub
+        2   sky130_sram_1kbyte_1rw1r_32x256_8
+        1 submodules
+        1   gcd_regs$gcd.u_regs
+
